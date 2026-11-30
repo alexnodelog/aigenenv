@@ -13,6 +13,12 @@ somewhere, a call that needs a secret, a login, data shared between visitors
 (`web-python` or `web-ts`). Wrong archetype if the UI keeps client-side state across views
 or needs a component framework (`web-ts`).
 
+The host follows `PRD.md` Constraints. **Personal use** — only the human and people close
+to them, for no job, organization or income — with code that may be public: GitHub Pages.
+Every other case: Cloudflare Workers. Work for an employer or a public body is not
+personal use, even when nothing is charged. Where this file says "Cloudflare" or "GitHub
+Pages", the line applies to that host only.
+
 ---
 
 ## 1. Stack
@@ -30,7 +36,7 @@ or needs a component framework (`web-ts`).
 | Lint / format | Biome | ESLint + Prettier | — |
 | Type check | `tsc --noEmit` on both configs (§3); Astro: `astro check` | — | Treating a passing `vite build` as a type check |
 | Tests | Vitest; DOM code runs in real Chromium through Vitest browser mode (`@vitest/browser-playwright`) | — | jsdom, happy-dom; Jest |
-| Hosting | Cloudflare Workers, assets only: `wrangler.jsonc` with `assets` and no `main` | Netlify Free; GitHub Pages — public repository and non-commercial sites only | Vercel Hobby; a Worker script, Pages Functions or any edge function; form-backend services; `not_found_handling = "single-page-application"` |
+| Hosting | Personal use with public code: GitHub Pages, deployed by `actions/deploy-pages`. Otherwise: Cloudflare Workers, assets only: `wrangler.jsonc` with `assets` and no `main` | Netlify Free | GitHub Pages for work or revenue use, or with a private repository; Vercel Hobby; a Worker script, Pages Functions or any edge function; form-backend services; `not_found_handling = "single-page-application"` |
 
 ---
 
@@ -42,9 +48,10 @@ or needs a component framework (`web-ts`).
 |---|---|
 | pnpm | System, standalone, installed first. The exact version in `packageManager` |
 | Node.js | Installed by pnpm from `devEngines.runtime`. No separate Node installer |
-| Cloudflare account | Account. Free plan |
-| Cloudflare API token | Account. Stored only as a CI secret, scoped to deploying Workers on one account |
 | Chromium for tests | Project, downloaded once by `pnpm exec playwright install chromium`; tests then run offline |
+| Cloudflare account | Account, Cloudflare only. Free plan |
+| Cloudflare API token | Account, Cloudflare only. Stored only as a CI secret, scoped to deploying Workers on one account |
+| Pages source | Repository setting, GitHub Pages only: Settings → Pages → Source "GitHub Actions"; the repository public; the `github-pages` environment allows tags `v*` — by default it allows only the default branch, and a tag's deploy is refused |
 
 ---
 
@@ -59,11 +66,11 @@ or needs a component framework (`web-ts`).
 ├── tsconfig.lib.json     src/lib/ only, no DOM library
 ├── vite.config.ts        build input (every page); Vitest projects: lib in Node, ui in Chromium
 ├── biome.json
-├── wrangler.jsonc        assets only; no main
+├── wrangler.jsonc        Cloudflare only: assets only; no main
 ├── index.html            one HTML file per URL: <name>/index.html serves /<name>/
 ├── 404.html
 ├── <name>/index.html
-├── public/               copied verbatim: _headers, _redirects, robots.txt, favicon, fonts
+├── public/               copied verbatim: robots.txt, favicon, fonts; Cloudflare: _headers, _redirects
 ├── src/
 │   ├── styles/app.css    Tailwind entry
 │   ├── config.ts         the only reader of import.meta.env
@@ -125,13 +132,19 @@ or needs a component framework (`web-ts`).
   `public/`. Vite `base` is `/`, or the sub-path a GitHub Pages project site requires. A
   relative `base` (`./`) is PROHIBITED: the 404 page and nested pages resolve assets
   against the wrong directory.
-- `404.html` exists at the root and is served with status 404
-  (`not_found_handling = "404-page"`). A fallback that answers unknown paths with 200 hides
-  every broken link.
-- A published URL is a contract. Renaming or merging a page adds a `301` line to
-  `public/_redirects` in the same commit, pointing at the page that replaced it; the file's
-  default status is 302. A page removed with no replacement answers 404 — it is not
-  redirected to the home page.
+- `404.html` exists at the root and is served with status 404 — Cloudflare:
+  `not_found_handling = "404-page"`; GitHub Pages serves it so by default. A fallback that
+  answers unknown paths with 200 hides every broken link.
+- A published URL is a contract. Renaming or merging a page keeps its old URL working in
+  the same commit:
+  - Cloudflare: a `301` line in `public/_redirects`, pointing at the page that replaced it;
+    the file's default status is 302.
+  - GitHub Pages, which has no redirect rules: a stub page at the old path, in the build
+    input, holding only `<meta http-equiv="refresh" content="0; url=<new path>">`,
+    `<link rel="canonical" href="<new path>">`, the CSP of §4.4, and a visible link to the
+    new page. It answers 200, not 301.
+
+  A page removed with no replacement answers 404 — it is not redirected to the home page.
 - Everything in `dist/` is public, including what preview deployments upload. There is no
   access control: a draft, an internal note or an "unlisted" page MUST NOT be in it.
 
@@ -157,21 +170,24 @@ or needs a component framework (`web-ts`).
   validated there for presence, type and format; a missing or empty required value, or
   one in the wrong format, fails the build. Every `VITE_` value ships to every visitor,
   so none of them is a secret. Widening Vite's `envPrefix` is PROHIBITED.
-- The site has no deployment secrets at runtime. The host's deploy token is the project's
-  only secret and exists only in CI.
+- The site has no deployment secrets at runtime. Cloudflare: the host's deploy token is the
+  project's only secret and exists only in CI. GitHub Pages: the project has no secret.
 - There are no accounts and no credentials. A password checked in JavaScript, content hidden
   by CSS or script, and an unguessable URL are not access control; content that needs it
   needs a server.
-- `public/_headers` sets, for `/*`, a Content-Security-Policy with exactly these
-  directives: `default-src 'self'`, `script-src 'self'`, `style-src 'self'`,
-  `img-src 'self' data:`, `font-src 'self' data:` (Vite inlines small assets as `data:`
-  URLs), `object-src 'none'`, `base-uri 'self'`, `form-action 'none'`,
-  `frame-ancestors 'none'`, and `connect-src` listing exactly the origins the site fetches
-  (`'none'` if it fetches nothing); no `'unsafe-inline'` or `'unsafe-eval'` anywhere. Also
-  `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
-- A host that cannot set response headers is allowed only for a content-only site; there
-  the CSP goes in a `<meta http-equiv>` on every page, without `frame-ancestors`, which a
-  meta tag cannot carry.
+- The Content-Security-Policy has exactly these directives: `default-src 'self'`,
+  `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `font-src 'self' data:`
+  (Vite inlines small assets as `data:` URLs), `object-src 'none'`, `base-uri 'self'`,
+  `form-action 'none'`, `frame-ancestors 'none'`, and `connect-src` listing exactly the
+  origins the site fetches (`'none'` if it fetches nothing); no `'unsafe-inline'` or
+  `'unsafe-eval'` anywhere.
+  - Cloudflare: `public/_headers` sets it for `/*`, together with
+    `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+  - GitHub Pages, which cannot set response headers: every page carries it in
+    `<meta http-equiv="Content-Security-Policy">` in `<head>`, before any script or
+    stylesheet, without `frame-ancestors`, which a meta tag cannot carry; and
+    `<meta name="referrer" content="strict-origin-when-cross-origin">`. `nosniff` cannot be
+    set there.
 - Invalid input is reported next to its field, in words. An unexpected exception is caught
   at `mount()` and the page shows what failed and what to try. No error-reporting service
   is used by default.
@@ -190,15 +206,15 @@ Procedure: skill `static-site-release`.
 - Dependency install scripts run only for packages named in `allowBuilds` in
   `pnpm-workspace.yaml`. Allowing every package, or setting `minimumReleaseAge` to 0 to get
   a just-published version, is PROHIBITED.
-- wrangler is a locked devDependency and every deploy runs that copy.
+- Cloudflare: wrangler is a locked devDependency and every deploy runs that copy.
 
 ### 5.2 Build
 
 - `pnpm build` runs `tsc --noEmit` on both configs, then `vite build`. Vite strips types
   without checking them.
-- Every page, `404.html` included, is listed in `build.rolldownOptions.input`
-  (`rollupOptions` is Vite 8's deprecated alias). The dev server serves any HTML file; the
-  build emits only listed ones.
+- Every page, `404.html` and every GitHub Pages redirect stub included, is listed in
+  `build.rolldownOptions.input` (`rollupOptions` is Vite 8's deprecated alias). The dev
+  server serves any HTML file; the build emits only listed ones.
 - Tailwind v4 is configured in `src/styles/app.css` (`@import "tailwindcss";`). There is no
   `tailwind.config.js`.
 - Astro: `astro check` replaces the `tsconfig.json` check (`tsconfig.lib.json` is still
@@ -206,10 +222,11 @@ Procedure: skill `static-site-release`.
   so there is no input list; wherever this file says "build input", Astro reads
   `src/pages/`.
 - Fonts are self-hosted, from a package or `public/`.
-- `dist/` stays within the host's per-deployment limits — on Workers Free, 20,000 files and
-  25 MiB per file. Media that does not fit needs an ADR naming where it lives.
+- `dist/` stays within the host's limits — Workers Free: 20,000 files and 25 MiB per file;
+  GitHub Pages: a published site of at most 1 GB. Media that does not fit needs an ADR
+  naming where it lives.
 - A project that will be deployed deploys a walking skeleton — `index.html`, `404.html`,
-  `_headers`, the real host — before any feature beyond it is built.
+  the CSP of §4.4, the real host — before any feature beyond it is built.
 
 ### 5.3 Self-check
 
@@ -222,7 +239,10 @@ and exits 0 — or non-zero naming each failure. It checks that:
 - no built HTML contains an inline `<script>`, a `<style>` element, a `style=` attribute or an `on*=` attribute;
 - no URL on another origin appears in HTML `src`, `srcset` or `<link href>`, or in built
   CSS `url()` or `@import`;
-- `dist/_headers` sets every header and directive §4.4 requires, with its required value;
+- the CSP of §4.4 is present with every required directive and value — Cloudflare: in
+  `dist/_headers`, with the other two headers; GitHub Pages: in the `<head>` of every
+  built HTML page, before any `<script>`, `<link>` or `<style>`, with the referrer meta, and `dist/` holds no
+  `_headers` or `_redirects`, which that host would serve as plain files;
 - `dist/` holds no `.map`, `.env*` or Markdown file, and the project's secret check passes
   over `dist/` as well as the tree;
 - `dist/version.txt` holds the `version` from `package.json`;
@@ -232,14 +252,17 @@ and exits 0 — or non-zero naming each failure. It checks that:
 
 | Output | Where it runs |
 |---|---|
-| `dist/`, built by CI at a tagged commit | Cloudflare Workers, uploaded by `wrangler deploy` |
+| `dist/`, built by CI at a tagged commit | Cloudflare Workers, uploaded by `wrangler deploy`; or GitHub Pages, uploaded by `actions/upload-pages-artifact` and published by `actions/deploy-pages` |
 
 - `version` in `package.json` is the single source; `version.txt` and the Git tag read it.
   CI fails a tag that does not match.
-- The host's Git-connected builds stay off. CI deploys the tagged commit only if it is on
-  `main` and every check passes.
-- Rollback is `wrangler rollback` to the previous version, or a redeploy of the previous
-  tag. It also rolls back `_redirects`, so a URL renamed since then breaks again.
+- The host's own publishing stays off — Cloudflare: Git-connected builds; GitHub Pages:
+  publishing from a branch. CI deploys the tagged commit only if it is on `main` and every
+  check passes.
+- Rollback — Cloudflare: `wrangler rollback` to the previous version, or a redeploy of the
+  previous tag. GitHub Pages: re-running the previous tag's release run, with the human's
+  approval. Either also rolls back the renamed-URL entries, so a URL renamed since then
+  breaks again.
 
 ### 5.5 CI
 
@@ -247,10 +270,12 @@ and exits 0 — or non-zero naming each failure. It checks that:
   type checks and build of §5.2,
   Vitest including the boundary check, the smoke test.
 - Version tag: all of the above → deploy → confirm that `/version.txt` matches the tag, `/`
-  answers 200, a random path answers 404 with an HTML body, and the CSP header on `/` equals
-  the one in `_headers`.
-- The deploy token is set only on the deploy step; no other job or step can read it.
-  Install, build and test run third-party code.
+  answers 200, a random path answers 404 with an HTML body, and the CSP on `/` equals the
+  built one — Cloudflare: the response header against `_headers`; GitHub Pages: the meta
+  tag against `dist/index.html`.
+- Cloudflare: the deploy token is set only on the deploy step; no other job or step can
+  read it. GitHub Pages: only the deploy job has `pages: write` and `id-token: write`, and
+  it runs `actions/deploy-pages` alone. Install, build and test run third-party code.
 
 ---
 
@@ -289,6 +314,11 @@ around a prohibition when something does not work.
    change of archetype, which needs an ADR, not a workaround.
 3. UI tests moved to jsdom or happy-dom "because they are faster". Speed is not grounds for
    leaving the real browser.
+4. Publishing GitHub Pages the older way: a `gh-pages` branch pushed by a workflow, or a
+   third-party action that pushes one. No workflow pushes to the repository; the site is
+   published from the workflow artifact.
+5. Adding `'unsafe-inline'` to the meta CSP, or dropping the meta tag, because a GitHub
+   Pages page did not load as expected. The page is fixed, not the policy.
 
 ---
 
@@ -308,13 +338,13 @@ Any change under `src/lib/`, `src/ui/` or `src/entry/`:
 New, renamed, or removed page:
 
 - [ ] In the build input (Astro: in `src/pages/`); a renamed URL answers 301 to its
-      replacement
+      replacement (Cloudflare) or has its stub page (GitHub Pages)
 
 Stored-data shape change:
 
 - [ ] `schema` incremented; tested reading the previous shape, a malformed value, a newer
       `schema` (left untouched), and storage that throws
 
-Dependencies, build config, `wrangler.jsonc`, `_headers`, or `_redirects` change:
+Dependencies, build config, `wrangler.jsonc`, `_headers`, `_redirects`, or the meta CSP change:
 
 - [ ] `pnpm build` and the smoke test pass from a frozen install

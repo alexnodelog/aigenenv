@@ -22,8 +22,9 @@ applies where a release publishes files people download.
 | Archetype | A release publishes | Release secret | Downloaded files (§5.4) |
 |---|---|---|---|
 | `pc-app-python`, `pc-app-electron` | Installers, one job per declared OS → GitHub Release | None | Yes |
-| `web-static` | `dist/` → host, by the archetype's deploy step | Host deploy token | No |
-| `web-python`, `web-ts`, `web-api` | Host deploy of the tagged commit | Deploy hook URL | No |
+| `web-static` | `dist/` → host, by the archetype's deploy step | Cloudflare: host deploy token. GitHub Pages: none — OIDC | No |
+| `web-python`, `web-api` | Host deploy of the tagged commit | Deploy hook URL | No |
+| `web-ts` | Host deploy of the tagged commit | Container hosts: deploy hook URL. Vercel: project token, with team and project ids | No |
 | `mobile` | Signed APK → GitHub Release; AAB → workflow artifact | Upload keystore and its passwords | APK only |
 | `agent-plugin` | Package to npm or PyPI, entry in the MCP registry | None: OIDC (first npm version excepted, per the archetype) | No: registry provenance |
 
@@ -52,6 +53,7 @@ them read-only with `gh api` before the first workflow lands; the human changes 
 | Workflow permissions: read repository contents; "Allow GitHub Actions to create and approve pull requests" off | Repository setting, every project |
 | Immutable releases | Repository setting, archetypes that publish GitHub Release files |
 | `release` environment: deployment tags `v*` only, required reviewer the owner, holding every release secret | Public repository only |
+| `github-pages` environment: deployment tags `v*` only, required reviewer the owner | GitHub Pages hosting. By default it allows only the default branch, so a tag's deploy is refused until this is set |
 | Agent's Git credential without push access | Private repository on GitHub Free (§4.3) |
 | zizmor | CI only, `uvx zizmor==<version>` |
 | Gitleaks binary | CI only. A tagged release, never `latest`; version and SHA-256 recorded in `DECISIONS.md` |
@@ -75,8 +77,8 @@ them read-only with `gh api` before the first workflow lands; the human changes 
 - Inside `release.yml`, files are built in jobs that hold no secret and no write permission,
   and handed on as artifacts of the same run. The job that publishes them runs no project
   code and installs nothing; signing is done the same way, in its own job. Where the
-  archetype rule names a deploy CLI that must run with a secret (web-static's wrangler),
-  that step is the only one holding it (§4.3).
+  archetype rule names a deploy CLI that must run with a secret (web-static's wrangler,
+  web-ts's Vercel CLI), that step is the only one holding it (§4.3).
 
 ---
 
@@ -110,6 +112,7 @@ Every workflow starts with `permissions: {}`. Each job declares only what it use
 | Checks, builds, deploy by token or hook | `contents: read` |
 | Creating a GitHub Release and uploading to it | `contents: write` |
 | Registry publish by OIDC | `contents: read`, `id-token: write` |
+| GitHub Pages deploy | `pages: write`, `id-token: write`, on the `github-pages` environment |
 
 - `write-all`, `read-all`, and a job with no `permissions` block are PROHIBITED.
 - `actions/checkout` runs with `persist-credentials: false`. No workflow pushes to the
@@ -126,16 +129,18 @@ Every workflow starts with `permissions: {}`. Each job declares only what it use
   them elsewhere.
 - A step holding a secret runs one named tool and nothing else: `gh`, `curl` for a deploy
   hook, `base64 -d` writing a key file into `$RUNNER_TEMP`, the signing tools, or the
-  deploy CLI the archetype rule names (wrangler). A password reaches a tool as an
-  environment-variable reference, never as a command argument. That
+  deploy CLI the archetype rule names (wrangler, the Vercel CLI). A password reaches a tool
+  as an environment-variable reference, never as a command argument. That
   CLI comes from `pnpm install --frozen-lockfile` in an earlier step of the same job,
   which holds no secret, so install scripts never see it. The CLI and its own
-  dependencies still run with the token; the token's scope — one site, one account — is
-  what limits the damage.
+  dependencies still run with the token; the token's scope — one site, one project, one
+  account — is what limits the damage. A token that can also read the host's environment
+  variables, as Vercel's can, reaches the production database too.
 - A registry or host that accepts OIDC gets OIDC, not a stored token.
 - **Public repository:** every release secret is a secret of the `release` environment;
   repository secrets hold none. The release job waits for the owner's approval in GitHub,
-  which shows the commit — a tag pushed from an unmerged branch is caught there.
+  which shows the commit — a tag pushed from an unmerged branch is caught there. A GitHub
+  Pages deploy waits the same way on the `github-pages` environment.
 - **Private repository on GitHub Free:** environments do not exist there, so any workflow
   on any pushed branch can read every secret. The agent's Git credential therefore has no
   push access; the agent prepares commits and tags, and the human pushes them.
@@ -149,7 +154,8 @@ Every workflow starts with `permissions: {}`. Each job declares only what it use
   exempt.
 - An action is added only when a `run:` step with a tool the runner already has — `gh`,
   `sha256sum`, the project's own toolchain — cannot do the same job. Releases are created
-  and uploaded with `gh release`.
+  and uploaded with `gh release`. GitHub Pages is the exception the host requires:
+  `actions/upload-pages-artifact` and `actions/deploy-pages`.
 - Dependabot update PRs are reviewed and merged by the human like any dependency change.
 - `release.yml` restores no cache: no `cache:` input on setup actions, no `actions/cache`.
   A cache written by a pull-request run could be poisoned. `ci.yml` MAY cache.
@@ -224,8 +230,8 @@ For every archetype:
 
 - Push / PR: §5.3, then the archetype's list.
 - Version tag: the start of `release.yml` in §5.3, the archetype's list, then publishing — the jobs
-  holding release secrets on `environment: release` in a public repository — then §5.4's
-  download check where it applies.
+  holding release secrets on `environment: release` in a public repository, a GitHub Pages
+  deploy on `environment: github-pages` — then §5.4's download check where it applies.
 
 ---
 
@@ -265,6 +271,9 @@ around a prohibition when something does not work.
    ignore comment written to get past it.
 6. Replacing a SHA with a tag because the pinning policy blocked an action that calls
    another action by tag. Choose a different action, or do the step in `run:`.
+7. Answering "Tag … is not allowed to deploy to github-pages due to environment protection
+   rules" by deploying from `main` or removing the environment. The `github-pages`
+   environment is set to allow `v*` tags (§2).
 
 ---
 
