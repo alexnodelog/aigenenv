@@ -5,8 +5,8 @@ framework. `GLOBAL_RULES.md` decides *how* to build; this document decides *what
 build with*.
 
 **Precedence.** This document is not loaded in project sessions; rules are written from
-it, and what a project needs is copied into its rule files. A rule file MAY narrow a
-choice made here. It MUST NOT widen one. Session precedence:
+it, and what a project needs is copied into its rule files. An archetype or module rule
+MAY narrow a choice made here. It MUST NOT widen one. Session precedence:
 `GLOBAL_RULES.md` → `rules/<project>.md` → `CLAUDE.md` → current task.
 
 **RFC 2119.** MUST / MUST NOT / SHOULD / SHOULD NOT / MAY carry their RFC 2119 meaning.
@@ -17,7 +17,7 @@ choice made here. It MUST NOT widen one. Session precedence:
 |---|---|
 | **Default** | Use this unless the project rule says otherwise. No justification needed. |
 | **Alternative** | Allowed, but the reason MUST be recorded in the project's `DECISIONS.md`. |
-| **Prohibited** | MUST NOT be used. Listed because it is a plausible-looking wrong answer. |
+| **Prohibited** | MUST NOT be chosen or proposed by an agent on its own. Listed because it is a plausible-looking wrong answer. A project adopts one only when a requirement in its `PRD.md` needs it, by an ADR the human approved (`GLOBAL_RULES.md` §12). |
 
 ---
 
@@ -47,8 +47,17 @@ any project that might ever be monetized.
 
 ## 2. Choosing an Archetype
 
-A project picks **exactly one archetype** (what it deploys as) and **zero or more
-modules** (what capabilities it has).
+A project picks **one archetype** (what it deploys as) and **zero or more modules** (what
+capabilities it has), or **none**. The PRD is never narrowed to fit an archetype.
+
+- **An archetype fits.** Its rule is copied unchanged. A stack entry the project cannot
+  use — a PRD requirement needs something else, or the entry no longer holds because
+  terms, limits or maintenance changed — is replaced by ADR and listed in the project's
+  `CLAUDE.md` (`GLOBAL_RULES.md` §12).
+- **None fits.** No archetype deploys the way the project does, or what must be replaced
+  is the archetype's own framework, as with Tauri in place of Electron (§5.2). The
+  project writes its own `rules/<project>.md` in the archetype rules' section structure.
+  Procedure: skill `project-rule`.
 
 | Archetype | File | Pick it when |
 |---|---|---|
@@ -743,8 +752,7 @@ implementation per interface is enough. `DocumentSource` exists for two reasons 
 not depend on swapping anything: tests feed it fixtures instead of real files, and every
 file read passes through the one place that enforces the allowed folders.
 
-A product that calls a hosted model is outside this module. The first project that needs
-one decides it by ADR and edits this section.
+A product that calls a hosted model is outside this module and decides how by ADR (§2).
 
 **Why a child process without a port.** No port is opened, so nothing else on the machine
 — or on a network the PC later joins — can reach the model. A native call cannot be
@@ -866,9 +874,10 @@ change rather than a follow-up task.
 ## 9. Installation Checklist
 
 This section lists **what must exist** on a machine for each archetype. It does not explain
-how to install anything — that belongs to `manuals/`. Treat it as the completeness check:
-if a project needs something that is not listed here, this document is wrong and must be
-amended before the project starts.
+how to install anything — that belongs to `manuals/`. Treat it as the completeness check
+for the archetypes: an item an archetype needs that this section does not list is a defect
+in this document. A project that replaces an entry, or has no archetype, lists its own
+prerequisites in `README.md` (`GLOBAL_RULES.md` §9).
 
 Scope note: this is the target stack. Everything the archetype will ever need through its
 final deployed state is listed, including items only needed at release time.
@@ -1089,11 +1098,11 @@ service and the target environment is locked down, that is a real argument for d
 
 ## 10. Changing This Document
 
-A technology selection changes only when:
+Projects never edit this document or wait for it. A project replaces an entry by its own
+ADR (§2), and that ADR stays in the project.
 
-1. The reason is written as an ADR in the affected project's `DECISIONS.md`, and
-2. If the change should apply to all future projects, this document is edited in the same
-   commit.
+This document is edited only by its maintainer, with the reason in the commit message. The
+archetype and module rules derived from it are brought into line before the next release.
 
 Git history is the version record. This document carries no version number, and neither do
 its filenames. A replaced selection is deleted here and survives in the ADR that replaced
