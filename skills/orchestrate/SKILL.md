@@ -1,15 +1,16 @@
 ---
 name: orchestrate
-description: Run Standard work from Plan through Verify in the main session — spawn the planner, builders and reviewers, check every return against git, and keep state.md. Use when state.md's Next says to start or continue orchestrate; when PRD.md is approved and PLAN.md is missing or not approved; when a task in state.md is planned, spawned, built, reviewing, approved, merged, blocked, struck out, unverified or integration failed; or when the human says they merged a task branch. Not for Small tasks, and never inside a subagent.
+description: Run Standard work from Plan through the acceptance review in the main session — spawn the planner, builders and reviewers, check every return against git, and keep state.md. Use when state.md's Next says to start or continue orchestrate; when PRD.md is approved and PLAN.md is missing or not approved; when a task in state.md is planned, spawned, built, reviewing, approved, merged, blocked, struck out, unverified or integration failed; when every PLAN.md task is done and state.md's Acceptance is pending, reviewing, changes required or unverified; when try-it recorded odd items that no task covers yet; or when the human says they merged a task branch. Not for Small tasks, and never inside a subagent.
 ---
 
 # orchestrate
 
 The orchestrator is the main session. It is the only role that spawns, the only writer of
 `state.md` and `known-issues.md` while it runs, and it edits nothing else: no code, tests,
-`PRD.md` or `PLAN.md`, and it never merges. It reads `PRD.md`, `PLAN.md`, `state.md` and the
-subagents' return messages; it does not read code. `state.md` is written with skill
-`handoff`, at every transition, and committed before the step it records is taken.
+`PRD.md` or `PLAN.md`, and it never merges. It reads `PRD.md`, `PLAN.md`, `state.md`,
+`.claude/model-tiers.local.md` and the subagents' return messages; it does not read code.
+`state.md` is written with skill `handoff`, at every transition, and committed before the
+step it records is taken.
 
 Commands are for bash; on Windows they run in WSL2. The checkout stays on the target branch
 — the branch tasks merge into — for the whole session. Each subagent's return schema is the
@@ -30,37 +31,53 @@ spawned in this session and its return message has not arrived.
    only through `CLAUDE.md`.
 4. `PRD.md` has an approval line, and `git diff --quiet <SHA> -- PRD.md` exits 0. Otherwise
    stop: discover comes first.
-5. Continue from `state.md`: no `PLAN.md` or plan `drafting` → §2; plan `blocked` → §10;
+5. Continue from `state.md`: no `PLAN.md` or plan `drafting` → §2; plan `blocked` → §11;
    `awaiting approval` → §2 step 7; `approved` → confirm `git diff --quiet <SHA> -- PLAN.md`,
-   then §10 for every task not `planned` or `done`, then §3.
+   then §11 for every task not `planned` or `done`, then:
+   - `## Acceptance` `pending` with `Items` marked `fix task` or `PRD` that no `fix:` entry
+     under its `Human` covers → §2, amending, with those items as the reason. If any is
+     marked `PRD` and `PRD.md` is unchanged since the round
+     (`git diff --quiet <Try-it SHA> HEAD -- PRD.md` exits 0), stop: `PRD.md` is revised
+     in a discover session first;
+   - `trying` or `review approved` → tell the human the next step is `try-it` in a new
+     session, and stop;
+   - otherwise §3.
 
 ## 2. Plan
 
 1. Record plan `drafting` and `Target` = the current branch; commit.
 2. `git status --porcelain` must be empty. Otherwise stop and ask: the planner works in this
    checkout.
-3. Snapshot (§4), then spawn the `planner`. Prompt: nothing for a first plan; when amending,
-   the task ids and the reason, and for each amended task that already has a branch, the
-   files it has changed (`git diff --name-only <Base> task/<id>`) — the amended task keeps
-   each in its file scope, or lists one this task created under files to delete; after
+3. Snapshot and model (§4), then spawn the `planner`. Prompt: nothing for a first plan;
+   when amending, the task ids and the reason, and for each amended task that already has a
+   branch, the files it has changed (`git diff --name-only <Base> task/<id>`) — the amended
+   task keeps each in its file scope, or lists one this task created under files to delete;
+   for acceptance fixes, each item as recorded under `## Acceptance` — requirement id, what
+   the human or the reviewer saw — and that each new task names that requirement; after
    `BLOCKED`, the human's recorded answer.
 4. Check the return (§4).
-5. `BLOCKED` → plan `blocked`, `Needs` = its items, commit, and put them to the human (§11).
+5. `BLOCKED` → plan `blocked`, `Needs` = its items, commit, and put them to the human (§12).
    - An item starting `PRD:` belongs in `PRD.md`: tell the human to answer it in a discover
      session, and stop this session.
    - Otherwise record the answer under the plan, set `drafting`, and go to step 3.
 6. `DONE` → `PLAN.md` has at least one task; every task id matches `^[a-z0-9][a-z0-9-]*$`
-   and appears once; every path under file scope and files to delete is relative to the
-   repository root, with no `..` component. If not, do not commit `PLAN.md`; respawn the
-   planner with that as the reason. Then commit `PLAN.md` alone
-   (`git add PLAN.md`, `git commit -m "docs(plan): <what this version plans>"`), set
-   `awaiting approval`, commit `state.md`, and ask the human to approve `PLAN.md` at that
-   short SHA. Point them to what they approve: tasks and order, file scopes, files to
-   delete, review modes, `parallel with` pairs, live checks.
+   and appears once; every task states `effort` as `light`, `standard` or `deep`; every path
+   under file scope and files to delete is relative to the repository root, with no `..`
+   component. If not, do not commit `PLAN.md`; respawn the planner with that as the reason.
+   Then commit `PLAN.md` alone (`git add PLAN.md`,
+   `git commit -m "docs(plan): <what this version plans>"`), set `awaiting approval`,
+   commit `state.md`, and ask the human to approve `PLAN.md` at that short SHA. Point them
+   to what they approve: tasks and order, file scopes, files to delete, review modes,
+   efforts, `parallel with` pairs, live checks.
 7. An unconditional yes → record it (handoff §5), plan `approved`, commit. On the first
-   approval every task becomes `planned`. On an amended plan only new and amended tasks
-   become `planned`; every other task keeps its state. A conditional or partial yes ("except task 4", "but keep that file") is a request
-   for changes: `drafting`, and step 3 with it as the reason.
+   approval every task becomes `planned`, and `## Acceptance` is written with
+   `Status: pending` and `Base` = `git rev-parse HEAD` before that commit. On an amended plan
+   only new and amended tasks become `planned`; every other task keeps its state; if the
+   amendment adds a task, `## Acceptance` becomes `pending` (handoff §3 folds a finished
+   round first), and the new tasks made for acceptance items are recorded under its `Human`
+   as `fix: <ids> for <requirement ids>`. A conditional or partial yes ("except task 4",
+   "but keep that file") is a request for changes: `drafting`, and step 3 with it as the
+   reason.
 
 An approved plan that needs amending goes back to step 1 with the task ids. An amended task
 that already has a branch keeps it: once `planned` again it continues there through
@@ -71,14 +88,15 @@ that already has a branch keeps it: once `planned` again it continues there thro
 No new task starts while any task is `merged` with its check not yet passed, `unverified`
 after its merge, or `integration failed` — except the fix tasks recorded for that
 integration failure (§8). Otherwise take the next `planned` task whose `blocked by` tasks are all
-`done`. If it and another such task name each other under `parallel with`, confirm from
+`done`. If every `PLAN.md` task is `done`, go to §9. If it and another such task name each
+other under `parallel with`, confirm from
 `PLAN.md` that neither blocks the other, directly or through other tasks, and that their file
 scopes share no path (a directory covers every path under it). If so, start both — each
 through this section — before waiting on either; if not, run them one at a time and tell the
 human. Nothing else allows two at once.
 
 Never spawn an agent for a task while another agent for that task may still be running. A
-spawn that errors or returns nothing usable has an unknown outcome: go to §10, not to a
+spawn that errors or returns nothing usable has an unknown outcome: go to §11, not to a
 second spawn.
 
 **New task** (`planned`):
@@ -86,12 +104,12 @@ second spawn.
 1. Ask the human about this task's live checks, one decision per check. Record the ones
    approved for this run. A `human-run` check is never approved for an agent.
 2. Record `spawned`, branch `task/<id>`, worktree `../<repo>.worktrees/<id>`,
-   `Base` = `git rev-parse HEAD`. Commit `state.md`.
+   `Base` = `git rev-parse HEAD`, `Effort` from `PLAN.md`. Commit `state.md`.
 3. `git rev-parse --verify --quiet refs/heads/task/<id>` must fail and the path must not
    exist. If `state.md` records that branch for this task — an amended task — use Respawn
-   below instead; any other existing branch or path → §10. Then
+   below instead; any other existing branch or path → §11. Then
    `git worktree add -b task/<id> <absolute path> <Base>`, and confirm its HEAD equals
-   `Base` and its branch is `task/<id>`. If the command fails or either does not hold → §10.
+   `Base` and its branch is `task/<id>`. If the command fails or either does not hold → §11.
 4. Spawn the builder (below).
 
 **Respawn** (`changes required`; `blocked` / `struck out` with the human's answer recorded;
@@ -99,11 +117,11 @@ an amended task that has a branch):
 
 1. The worktree is listed by `git worktree list` on branch `task/<id>`, its HEAD equals the
    recorded `Last commit` (or `Base` if none), and its `git status --porcelain` is empty.
-   Anything else → §10.
+   Anything else → §11.
 2. Ask about live checks again for the new run, as above.
 3. Record `spawned`, commit. Spawn the builder (below).
 
-**Spawning the builder.** Snapshot (§4), then spawn the `builder`. Prompt:
+**Spawning the builder.** Snapshot and model (§4), then spawn the `builder`. Prompt:
 
 - always: the task text from `PLAN.md`, its requirement from `PRD.md` quoted as written,
   the file scope, the absolute worktree path, the check commands, `Base`;
@@ -117,12 +135,30 @@ an amended task that has a branch):
 
 Never the previous builder's message or a summary of earlier sessions.
 
-## 4. Snapshot and return check
+## 4. Snapshot, model and return check
 
 **Before every spawn**, note for the main checkout and every worktree under
 `../<repo>.worktrees/`: HEAD and `git status --porcelain`. Other worktrees of the human's are
 not compared. The snapshot lives only
-in this session, for the return check. If the session ends before the return, §10 applies.
+in this session, for the return check. If the session ends before the return, §11 applies.
+
+**Then choose the model:**
+
+1. The tier: planner `deep`. Builder: the task's `Effort` in `state.md` — taken from
+   `PLAN.md`, or from a `Human` entry `effort: <tier>` recorded in answer to `STRUCK_OUT`.
+   Reviewer: `deep` in `adversarial` mode, `standard` in `check` mode, which includes merge
+   checks and the acceptance review.
+2. Read `.claude/model-tiers.local.md` if it exists, and take its line `<tier>: <value>`.
+   Pass the value as the spawn's model only when it is one lowercase word
+   (`^[a-z]+$`) — an alias. A full model id, or anything else, is not passed; tell the
+   human that line is malformed. No file, or no line for the tier → pass no model: the
+   subagent runs on the session's model.
+3. Record it with the spawn: `Model: <role> <tier> → <value | session>` on the task, or under
+   `## Acceptance`.
+
+Never raise a tier because a spawn, a check or a review failed. A builder's tier changes only
+when the human, answering a `STRUCK_OUT`, says so — recorded under `Human` as
+`effort: <tier>` and copied to `Effort` — or by a plan amendment.
 
 **After every return**, before recording anything:
 
@@ -133,7 +169,7 @@ in this session, for the return check. If the session ends before the return, §
    |---|---|
    | planner | `git status --porcelain` in the main checkout lists `PLAN.md` and nothing else — staged, unstaged and untracked alike |
    | builder | The worktree is on branch `task/<id>` (`git -C <worktree> symbolic-ref --short HEAD`) and its HEAD equals `git rev-parse task/<id>`; `COMMIT` equals that HEAD — `none` is accepted only with `BLOCKED`, and then the branch must still be at the recorded `Last commit` (or `Base`); `BASE` equals the recorded `Base`, and `git merge-base --is-ancestor <Base> task/<id>` succeeds; on a respawn `BASELINE` equals the recorded one; on `DONE`, `git -C <worktree> status --porcelain` is empty |
-   | reviewer | both `COMMIT` SHAs equal the head it was given; `TREE: clean`; the review worktree's `git status --porcelain` is empty; an `approved` lists no critical or high finding unless it is marked `pre-existing` |
+   | reviewer | `TASK` is the task id, or `acceptance` for the acceptance review; both `COMMIT` SHAs equal the head it was given; `TREE: clean`; the review worktree's `git status --porcelain` is empty; an `approved` lists no critical or high finding unless it is marked `pre-existing` |
 
 3. Every other worktree, and the main checkout, matches its snapshot — except the
    worktrees of agents still running in a parallel pair, which are not compared, and
@@ -152,9 +188,9 @@ take it to the human. Never fill in a missing field or fix the tree.
   approved. If it only changes how the task is done, record it under `Human` and respawn
   (§3).
 - `STRUCK_OUT` → task `struck out`, record every attempt and `NEEDS`, commit, take them to
-  the human.
-  Respawn (§3) only with their direction recorded.
-- `NOTES` → put each item to the human (§11) with what it affects and a suggestion: a
+  the human. One of the options put to them may be a higher effort for the next builder;
+  it is theirs to choose. Respawn (§3) only with their direction recorded.
+- `NOTES` → put each item to the human (§12) with what it affects and a suggestion: a
   Notify-tier change (`GLOBAL_RULES.md` §4) is reported; an unrelated problem or a known-issues proposal becomes a
   new task (plan amendment), a line in `known-issues.md`, or nothing. Record the decision.
 
@@ -172,8 +208,8 @@ task stays `merged` until the verdict.
 2. If `../<repo>.worktrees/review-<id>-<short SHA of head>` is left from an earlier review:
    remove it when its `git status --porcelain` is empty; otherwise stop — the human clears
    it. Then `git worktree add --detach <that path> <head>`; confirm its HEAD equals head.
-3. Snapshot (§4), then spawn the `reviewer`. Prompt: the task text, base and head, the
-   mode, the check commands, the review worktree's absolute
+3. Snapshot and model (§4), then spawn the `reviewer`. Prompt: the task text, base and head,
+   the mode, the check commands, the review worktree's absolute
    path, the live checks approved for this run. Never the builder's message.
 4. Check the return (§4). Remove the review worktree only when its `git status --porcelain`
    is empty (`git worktree remove <path>`, never `--force`).
@@ -243,16 +279,47 @@ merge check then finds the hand edits and §8 step 4 reviews them), or runs
    (`git worktree remove`, never `--force`). Branches are never deleted by an agent. Fold the
    task with skill `handoff`.
 
-## 9. Ending the session
+## 9. Acceptance review
 
-One session takes one task — or one parallel pair — to `done`. When a task reaches `done`
-and every other task started in this session is `done`, `integration failed` (its fix tasks
-start in a later session), or `blocked`, `struck out` or `unverified` with the human's
-decision not yet recorded, set `## Next` to the next action, commit, and
-tell the human to end this session and start a new one with `orchestrate`. Never end it
-while a subagent is still running.
+Each task review covered one task. This review covers the whole of `PRD.md` at once, before
+the human tries the product (skill `try-it`) and before any release.
 
-## 10. Recovery
+1. The plan is `approved`, every `PLAN.md` task is `done`, and `## Acceptance` is `pending`,
+   or `unverified` with the human's "review again" recorded. Otherwise do not start.
+2. Ask the human about the live checks for this run, as in §3.
+3. Head = `git rev-parse HEAD`, taken before the next commit. Record `## Acceptance`
+   `reviewing` with that head; commit. The commit adds only `state.md`, so head still
+   holds every line of code under review.
+4. Worktree `../<repo>.worktrees/review-acceptance-<short SHA of head>`, created and cleared
+   as in §6 step 2.
+5. Snapshot and model (§4), then spawn the `reviewer`. Prompt: that this is an acceptance
+   review; in place of a task text, the whole `## Requirements` section of `PRD.md` quoted
+   as written; base = `## Acceptance` `Base`, head; mode `check`; the check commands; the
+   review worktree's absolute path; the live checks approved for this run. Never a builder's
+   message or anything from `state.md`.
+6. Check the return (§4). Remove the review worktree as in §6 step 4.
+7. Record the verdict, `NOT REACHED` and every finding under `## Acceptance`; commit.
+   - `approved` → `review approved`. For each finding, the human decides: a new task (plan
+     amendment, §2) or a line in `known-issues.md`. If none becomes a task, set `## Next`
+     to `Run try-it in a new session` and go to §10.
+   - `changes required` → `changes required`. Put the findings to the human (§12); the fix
+     tasks are added by plan amendment (§2), each naming the requirement its finding
+     concerns. When that amendment is approved, `## Acceptance` is `pending` again (§2
+     step 7), and this review runs again in full once every task is `done`.
+   - `unverified` → `unverified`. Put the reason to the human: review again (step 1), or
+     fix tasks as for `changes required`.
+
+## 10. Ending the session
+
+One session takes one task — or one parallel pair — to `done`, or runs one acceptance
+review. When a task reaches `done` and every other task started in this session is `done`,
+`integration failed` (its fix tasks start in a later session), or `blocked`, `struck out` or
+`unverified` with the human's decision not yet recorded — or when the acceptance verdict and
+the human's decisions on it are recorded — set `## Next` to the next action, commit, and
+tell the human to end this session and start a new one with `orchestrate`, or with `try-it`
+when `## Next` says so. Never end it while a subagent is still running.
+
+## 11. Recovery
 
 Recovery goes by what git shows, never by what `state.md` says should have happened. Before
 redoing a spawn, establish that no agent for that task is still running — the session that
@@ -270,19 +337,21 @@ never simply repeated.
 | `approved` | Neither | Hand over the merge again (§8) |
 | `merged` | — | Run the merge check again; it only reads |
 | plan `blocked` | The human's answer to `Needs` is recorded after the block | §2 step 3 (or discover, for a `PRD:` item) |
-| plan `blocked` | No answer recorded | Put `Needs` to the human (§11) |
+| plan `blocked` | No answer recorded | Put `Needs` to the human (§12) |
 | `changes required` | As for Respawn (§3) | Respawn as rework |
 | `blocked`, `struck out` | The human's answer is recorded after the stop | §5 for that answer: respawn, or plan amendment |
-| `blocked`, `struck out` | No answer recorded | Put `NEEDS` or the attempts to the human (§11) |
+| `blocked`, `struck out` | No answer recorded | Put `NEEDS` or the attempts to the human (§12) |
 | `unverified` | — | Ask the human: review again (§6) or treat as `blocked` |
 | `integration failed` | The fix tasks recorded under `Human` | Continue them; if none is recorded, ask the human to add one |
+| Acceptance `reviewing` | A leftover acceptance review worktree is clean | Remove it if clean, then §9 from step 2 |
+| Acceptance `review approved` or `trying` | — | Tell the human to run `try-it` in a new session |
 
 Anything else — new commits, uncommitted changes, a branch or path `state.md` does not
 record — is reported exactly as found, and the human decides what is kept. Never reset,
 discard, stash, force-remove or delete to make recovery possible. A live check is never
 repeated without the human's approval for the new run.
 
-## 11. Putting a decision to the human
+## 12. Putting a decision to the human
 
 Each decision is one question, in the human's language:
 
