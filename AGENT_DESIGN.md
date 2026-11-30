@@ -208,9 +208,10 @@ branch's HEAD now, and as its claim every requirement in `PRD.md` with its Accep
 examples, limits and errors. When it approves, the human tries the product in a `try-it`
 session. The app runs from a copy of the reviewed commit, made with `git archive` in the
 worktrees folder, which the session may already write, with its home folders moved into
-the copy so that nothing it stores reaches the human's real folders. What is tried is the
-source in WSL2, not the installer a release builds or the app on native Windows; the
-record says so, and the release workflow's own checks cover the built files. An item that
+the copy so that its own data can be deleted with it; isolation itself is the OS sandbox,
+which confines the app too, and `try-it` stops if the project's settings do not keep it on.
+What is tried is the source in WSL2, not the installer a release builds or the app on
+native Windows, and the record says so. An item that
 needs a live service cannot be tried there, since the copy reaches none. Each Acceptance example becomes a
 plain-language check, and the human answers works, odd, or could not try. An odd item is
 asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
@@ -638,19 +639,21 @@ section, never by editing someone else's text.
 
 **try-it**
 - Starts only when the acceptance review approved a commit and nothing but `state.md` and
-  `known-issues.md` changed after it.
+  `known-issues.md` changed after it, the project's settings keep the sandbox on with no
+  way out of it, and no `.env` file is committed at that commit.
 - Runs the app from a copy of that commit, never from the main checkout or a worktree,
   with the test configuration the project documents and its home folders inside the copy,
-  in its own process group, and stops that group and removes the copy, with the human's
-  yes, when it ends.
+  in a session of its own whose group id the app writes itself. Every way the session
+  ends — finished, failed start, stopped early — stops that group and removes the copy,
+  with the human's yes; what cannot be removed is recorded.
 - Says what was tried: the source in WSL2, not the installer or native Windows.
 - An item that needs a service in `PLAN.md`'s live checks is not tried; the human decides
   what happens to it.
 - Reports an error in the app's log to the human as a fact, without judging the item.
 - Turns each Acceptance example and each stated limit and error into one check in the
   human's language: what to do, with the example's values, and what they should see.
-- Asks one item at a time; the human answers works, odd, or could not try, recorded in
-  their words and committed before the next item.
+- Shows the checks of one requirement together and records each answer separately — works,
+  odd, or not tried, with the human's words — committing after each requirement.
 - Asks once more about an odd item, quoting the requirement's sentence beside the human's
   words: the app differs from `PRD.md`, `PRD.md` is not what they want, or next version.
   Only the human defers; an item not tried and not deferred keeps the round open.
