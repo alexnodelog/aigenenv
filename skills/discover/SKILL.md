@@ -50,7 +50,7 @@ without asking anyone.
 - Limits and errors: <input limits, error cases and what the user sees | none>
 
 ## Constraints
-- <stated by the human: where it runs, network, data it keeps, deadlines | none>
+- <stated by the human: where it runs, network, data it keeps, use, code visibility, deadlines | none>
 
 ## Out of scope
 - <item> — not wanted | later | unanswered, YYYY-MM-DD
@@ -92,17 +92,21 @@ without asking anyone.
    | Core actions | What the user does, step by step, and what they get back |
    | Data | What is entered, shown and kept; which existing files it reads or writes; for how long; whether it must survive a reinstall; what deleting it removes; whether it can be exported or restored; whether any of it is sensitive personal data |
    | Where it runs | Installed on a PC, opened in a browser, used on a phone, or installed into an AI coding tool; with or without a network; who installs it |
-   | Commercial use | Whether it may ever be sold, charge for use, or be run for a business |
+   | Commercial use | Which of three uses it has: **personal** — only the human and people close to them, for no job, organization or income; **work** — for an employer, a public body or any organization, even when nothing is charged; **revenue** — it is sold, charges for use, or is run for a business |
+   | Code visibility | Whether the source code may be public on GitHub, or must stay private |
    | Outside services | Anything it sends to or receives from another system; any cost or message it can cause; what the user sees when the call fails or its result is unknown |
    | Errors and edges | Empty input, wrong input, too much input, no network; the same action twice or at once; dates and times — whose time zone; a step that fails halfway — what is kept and whether it can be run again |
    | Look | Existing screens, mockups or examples to follow, or none |
    | Model answers | Only when the product answers with a model: how a right answer is judged, with example questions and expected answers |
    | Not wanted | What it must not do, and what can wait |
 
-   For a new project, Users, Where it runs and Commercial use are always settled unless the
-   request already does so: after approval, `project-setup` chooses the project's archetype
-   from them, and cannot choose without them. Their answers go under `## Users` and
-   `## Constraints`.
+   For a new project, Users, Where it runs, Commercial use and Code visibility are always
+   settled unless the request already does so: after approval, `project-setup` chooses the
+   project's archetype and its hosting from them, and cannot choose without them. Their
+   answers go under `## Users` and `## Constraints`. The Commercial use question gives the
+   three uses with their meanings as its choices, and says that a tool for the human's own
+   job is work, not personal: some free hosting forbids work use, and a project recorded
+   as personal may be placed on it.
 2. Ask one question at a time, from the open questions whose answer does not depend on
    another open one. Among those, ask first about data, sensitive personal data, and
    anything with an effect outside the product; then the rest. A question that depends on
@@ -150,8 +154,8 @@ without asking anyone.
    - `## Out of scope` is present, even if it holds only `none`.
    - No requirement names an archetype, framework, library or design.
    - For a new project, `## Users` and `## Constraints` say who uses it and whether they
-     share data, where it runs, whether it needs a network, and whether it may be used
-     commercially.
+     share data, where it runs, whether it needs a network, its use — personal, work or
+     revenue — and whether its code may be public.
 2. Commit it alone. `git diff --cached --name-only` must print nothing before you start; if
    it lists files, stop and ask, since they are not this session's. Then `git add PRD.md`,
    confirm the same command now prints only `PRD.md`, and
@@ -164,7 +168,7 @@ without asking anyone.
    into, and set `## Next`:
    - `Run project-setup to choose the archetype` when `CLAUDE.md` imports no archetype
      rule and no `rules/<project>.md`, or when this version changed who uses it, where it
-     runs, its network need or commercial use;
+     runs, its network need, its use or its code visibility;
    - otherwise `Start orchestrate in a new session`.
 
    If this session was reopened by the planner, set the plan `Status` to `blocked` with
