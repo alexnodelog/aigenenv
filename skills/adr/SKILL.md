@@ -1,6 +1,6 @@
 ---
 name: adr
-description: Append an entry to DECISIONS.md. Use when a choice departs from the archetype rule's Default (a listed Alternative, or something the rule does not list), when a rule is deliberately broken or the human overrides a required check or review, when an earlier decision is reversed, when the human approves collecting, storing or sending sensitive personal data, or when a rule says to record something in DECISIONS.md or to write an ADR.
+description: Append an entry to DECISIONS.md. Use when the project's archetype and modules are chosen, or no archetype fits; when an entry in the archetype rule's stack is replaced, a Prohibited one included; when a choice departs from the archetype rule's Default (a listed Alternative, or something the rule does not list); when a rule is deliberately broken or the human overrides a required check or review; when an earlier decision is reversed; when the human approves collecting, storing or sending sensitive personal data; or when a rule says to record something in DECISIONS.md or to write an ADR.
 ---
 
 # adr
@@ -36,6 +36,15 @@ Append at the end of the file:
 - **Consequences** — include what is now harder or impossible, not only the benefit.
 - **Alternatives** — when the decision departs from a rule's Default, the Default is one
   of them, with the reason it did not fit.
+- Archetype choice: the archetypes and modules considered, and why each was not chosen.
+  When none fits, why each candidate failed — no archetype deploys this way, or its
+  framework is the part that must change.
+- A replaced stack entry, Prohibited ones included: the `PRD.md` requirement that needs
+  the change, or the reason the entry no longer holds; why the rule's Default and
+  Alternatives do not meet it; what the replaced entry guarded against and how the project
+  handles that now; and, for a tool outside the rule, its licence, terms and last release,
+  each with its source. Add one line to `CLAUDE.md`:
+  `<category>: <new choice> instead of <old> (ADR-NNNN)`.
 - A deliberately broken rule or an overridden check: name the rule or check, the reason,
   and what exposure remains.
 - Sensitive personal data: why it is needed, what is kept and where, how it is protected,
