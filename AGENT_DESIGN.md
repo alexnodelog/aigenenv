@@ -56,8 +56,9 @@ Supporting skills, loaded only when used: `handoff` (closing a session into `sta
 `diagnose` (a bug whose cause is unknown; used by `builder` and by single sessions),
 `project-setup` (creating a project, choosing its archetype once `PRD.md` is approved,
 copying its rules, skills and agent definitions, and recording a stack replacement; run by
-the human in an interactive session), and `project-rule` (writing the project's own
-`rules/<project>.md` when no archetype fits; used by `project-setup`).
+the human in an interactive session; when no archetype fits, it writes the project's own
+`rules/<project>.md` following `project-rule.md`, a file in its own skill folder that is
+read only then).
 
 **Small tasks use none of this.** One session does the task and the human reads the diff.
 
@@ -117,8 +118,8 @@ human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
 approved, in the same session or a new one, never inside an orchestrator session. It
 matches the facts in `PRD.md` against the archetypes and proposes one with its modules, or
 none; the human approves; it records the choice as an ADR, copies the files, and adds the
-rule to `CLAUDE.md`'s imports. When none fits, it writes `rules/<project>.md` with
-`project-rule`. The orchestrator does not spawn the planner until `CLAUDE.md` imports an
+rule to `CLAUDE.md`'s imports. When none fits, it writes `rules/<project>.md` by
+its `project-rule.md`. The orchestrator does not spawn the planner until `CLAUDE.md` imports an
 archetype rule or the project's own rule: subagents receive rules only through `CLAUDE.md`.
 
 **A stack entry that cannot be used.** When a planner or builder finds that a requirement
@@ -606,4 +607,4 @@ Skills to draft (step 7): `orchestrate`, `discover`, `handoff` (including the `s
 template), `diagnose`, `adr`, `lockfile-conflict`. An agent definition that names a skill is not deployed until that
 skill exists.
 
-Skills for setting up a project (step 9-1): `project-setup`, `project-rule`.
+Skill for setting up a project (step 9-1): `project-setup`, with `project-rule.md` in its folder.

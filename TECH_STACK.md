@@ -57,7 +57,7 @@ capabilities it has), or **none**. The PRD is never narrowed to fit an archetype
 - **None fits.** No archetype deploys the way the project does, or what must be replaced
   is the archetype's own framework, as with Tauri in place of Electron (§5.2). The
   project writes its own `rules/<project>.md` in the archetype rules' section structure.
-  Procedure: skill `project-rule`.
+  Procedure: skill `project-setup`.
 
 | Archetype | File | Pick it when |
 |---|---|---|
