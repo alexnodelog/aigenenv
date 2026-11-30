@@ -24,7 +24,10 @@ spawned in this session and its return message has not arrived.
    Otherwise stop and ask.
 3. Read the check commands from `CLAUDE.md`. If it lists none, stop and ask. Confirm
    `.claude/agents/planner.md`, `builder.md` and `reviewer.md` exist, each with a Return
-   section; if not, stop: nothing can be spawned.
+   section; if not, stop: nothing can be spawned. Confirm `CLAUDE.md` imports an
+   archetype rule (`@rules/<archetype>.md`) or the project's own `rules/<project>.md`; if
+   it imports neither, stop: `project-setup` comes first, since subagents receive rules
+   only through `CLAUDE.md`.
 4. `PRD.md` has an approval line, and `git diff --quiet <SHA> -- PRD.md` exits 0. Otherwise
    stop: discover comes first.
 5. Continue from `state.md`: no `PLAN.md` or plan `drafting` → §2; plan `blocked` → §10;
