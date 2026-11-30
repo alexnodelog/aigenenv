@@ -1,6 +1,6 @@
 ---
 name: next-web-release
-description: Set up, build, deploy, back up and roll back a web-ts project (Next.js standalone container on Render, Neon PostgreSQL, Better Auth, Drizzle). Use when creating a web-ts project, when editing next.config.ts, src/proxy.ts, drizzle.config.ts, the Better Auth configuration or its hooks, src/adapters/db/migrate.ts, the Dockerfile or CI and backup workflows, when pnpm install fails with ERR_PNPM_IGNORED_BUILDS, when a release carries a file under drizzle/, when a deploy or a post-deploy check fails, or when rolling back.
+description: Set up, build, deploy, back up and roll back a web-ts project (Next.js on Vercel for personal use, or a standalone container on Render; Neon PostgreSQL, Better Auth, Drizzle). Use when creating a web-ts project, when editing next.config.ts, vercel.json, src/proxy.ts, drizzle.config.ts, src/adapters/db/client.ts, the Better Auth configuration or its hooks, src/adapters/db/migrate.ts, the Dockerfile or CI and backup workflows, when pnpm install fails with ERR_PNPM_IGNORED_BUILDS, when a release carries a file under drizzle/, when a deploy or a post-deploy check fails, when a Vercel deployment is paused or staged, or when rolling back.
 ---
 
 # next-web-release
@@ -9,6 +9,10 @@ Procedures for `rules/web-ts.md` §2, §4 and §5. The pnpm version is the one i
 `package.json` `packageManager`. Shell steps that pipe one command into another run with
 `set -o pipefail`; without it a failed `pg_dump` piped into an encrypter exits 0 and
 leaves a useless file that looks like a backup.
+
+The host is the one `DECISIONS.md` names: Vercel for personal use, Render (or an Oracle VM)
+otherwise. Steps marked **Vercel** or **Container** apply to that host only; Container
+steps are written for Render.
 
 ## 1. First setup on a developer machine
 
@@ -87,6 +91,8 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
+**Vercel:** delete the `output` line; Vercel builds its own output.
+
 `bodySizeLimit` counts the raw body, with or without `Content-Length`: exactly 1,048,576
 bytes is accepted, one more is refused. Multipart boundaries and part headers count.
 
@@ -146,6 +152,7 @@ the repository.
 - Better Auth: `pnpm add -E better-auth` and `pnpm add -D -E auth`. `auth` is the Better
   Auth CLI, released with the same version as `better-auth`. `@better-auth/cli` is its
   old name; do not add it.
+- **Vercel:** `pnpm add -E @vercel/functions` and `pnpm add -D -E vercel` (the Vercel CLI).
 
 ### 2.6 Database files
 
@@ -166,6 +173,18 @@ export default defineConfig({
 `src/adapters/db/client.ts` chooses the driver by the URL scheme (rule §4.3): `pglite:` +
 a directory opens `new PGlite(dir)` with `drizzle-orm/pglite`; anything else opens a
 `pg.Pool` with `drizzle-orm/node-postgres`.
+
+**Vercel:** right after creating the `pg.Pool`, register it, so idle connections close
+before a function is suspended. This is the only import of `@vercel/functions`:
+
+```ts
+import { attachDatabasePool } from "@vercel/functions";
+// ...
+const pool = new pg.Pool({ connectionString: url, max: <below Neon's limit>, connectionTimeoutMillis: 10_000 });
+attachDatabasePool(pool);
+```
+
+Do not set the pool's `max` to 1: on Vercel several requests share one function instance.
 
 `src/adapters/db/migrate.ts` runs under plain Node, which strips the types itself, so it
 imports only packages and relative paths with a `.ts` extension, never `@/` aliases.
@@ -217,7 +236,7 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true },
   rateLimit: { enabled: true, storage: "database" },
   session: { expiresIn: 60 * 60 * 24 },                     // idle time, rule §4.4
-  advanced: { ipAddress: { ipAddressHeaders: ["<header from §5 step 5>"] } },
+  advanced: { ipAddress: { ipAddressHeaders: ["<header from §5>"] } },
   hooks: { before: signInBefore, after: signInAfter },
   plugins: [nextCookies()],                                 // always last
 });
@@ -265,12 +284,27 @@ pnpm exec drizzle-kit generate
 - Vitest, two projects: `unit` (`environment: "node"`, `tests/unit`, `tests/adapters`) and
   `browser` (`@vitest/browser-playwright`, Chromium, `tests/browser`,
   `vitest-browser-react`).
-- Playwright, after `pnpm build`: `webServer` copies `.next/static` and `public` into
-  `.next/standalone` and runs `node .next/standalone/server.js` with a temp PGlite
-  `DATABASE_URL` and placeholder secrets. A fixture fails the test on any
-  `securitypolicyviolation` event or CSP console error.
+- Playwright, after `pnpm build`, with a temp PGlite `DATABASE_URL` and placeholder
+  secrets. **Container:** `webServer` copies `.next/static` and `public` into
+  `.next/standalone` and runs `node .next/standalone/server.js`. **Vercel:** `webServer`
+  runs `pnpm exec next start`. A fixture fails the test on any `securitypolicyviolation`
+  event or CSP console error.
+- Smoke test (rule §5.3). **Container:** against the built image. **Vercel:** against
+  `pnpm exec next start` on the build, with a PostgreSQL service container migrated by
+  `pnpm db:migrate`; it scans `.next/` for `.env*` files and runs the secret scanner over
+  it.
 
-## 3. Dockerfile
+### 2.9 `vercel.json` (Vercel)
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false },
+  "regions": ["<region next to the Neon project, e.g. sin1 for aws-ap-southeast-1>"]
+}
+```
+
+## 3. Dockerfile (Container)
 
 Multi-stage. Base: `node:<major from devEngines.runtime>-<variant>@sha256:<digest>`.
 
@@ -299,14 +333,19 @@ Check that `.env*` is absent: `docker run --rm <image> ls -a`.
 
 ## 4. Neon
 
-1. Read the current terms: commercial use on the free plan, and the data region if the app
-   holds personal data. Record both in `DECISIONS.md` (skill `adr`).
-2. Create the project in that region. `DATABASE_URL` is the **pooled** connection string
-   with `sslmode=require`. The **direct** string is for `pg_dump`, `pg_restore` and §7 step 5
-   only: they fail over the pooled endpoint.
-3. Note the plan's connection limit; set the `pg` pool `max` below it.
+1. Create the account at Neon directly. **Vercel:** never through the Vercel Marketplace's
+   "Create New Neon Account", which bills through Vercel and ties the database to it.
+2. Choose the region; it cannot be changed later. There is no Korean region; the nearest is
+   Singapore (`aws-ap-southeast-1`). Record the region in `DECISIONS.md` (skill `adr`), and
+   that the free plan's terms were read on that date.
+3. `DATABASE_URL` is the **pooled** connection string with `sslmode=require`. The
+   **direct** string is for `pg_dump`, `pg_restore` and §7 step 5 only: they fail over the
+   pooled endpoint.
+4. Note the plan's connection limit; set the `pg` pool `max` below it.
 
-## 5. Render
+## 5. Host
+
+### 5.1 Render (Container)
 
 1. New Web Service from the repository, runtime Docker, instance type Free.
 2. Auto-Deploy: Off. Copy the deploy hook URL into the GitHub secret
@@ -323,29 +362,68 @@ Check that `.env*` is absent: `docker run --rm <image> ls -a`.
    and a made-up `True-Client-IP`, and confirm the counted address does not change. If
    either check fails, stop: no header is trusted, and the human decides.
 
+### 5.2 Vercel
+
+The human does steps 1–5 in the Vercel dashboard; the agent then checks what it can.
+
+1. Sign up with the GitHub account that owns the repository. The repository belongs to
+   that personal account, not to an organization: Hobby does not deploy an organization's
+   private repositories.
+2. Add New → Project → import the repository; framework preset Next.js. `vercel.json`
+   (§2.9) is already committed, so pushes do not deploy.
+3. Settings → Environment Variables, environment Production: `DATABASE_URL` (Neon's pooled
+   string, pasted by hand), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (the production
+   `https://<project>.vercel.app` URL), and every other variable in `.env.example`.
+4. Settings → Build: Node.js version = the major in `devEngines.runtime`. After the first
+   build, the agent reads the build log for the Node and pnpm versions used; if pnpm is
+   not `packageManager`'s, stop and report — the human decides how the project installs it,
+   and the ADR records it.
+5. Account Settings → Tokens: create a token scoped to this one project. In GitHub, add the
+   secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the ids are on the
+   project's settings page). The token can read the project's environment variables,
+   `DATABASE_URL` included: treat it as the database credential.
+6. Client address: Vercel overwrites `X-Forwarded-For` with the real address, and
+   `x-real-ip` holds the same. Start with `x-forwarded-for`; record it in `DECISIONS.md`;
+   run the walking skeleton check of §5.1 step 6.
+
 ## 6. Release
 
 1. Bump `version` in `package.json`; commit; tag `v<version>`; push the tag after the
    human approves it.
 2. CI runs every check (rule §5.5), then one of two paths:
-   - Nothing under `drizzle/` differs from the previous tag: call the deploy hook for the
-     tagged commit, `curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$GITHUB_SHA"`, then
-     §9 checks 1 and 2.
-   - Something differs: end without calling the hook, and say that the release needs §7.
+   - Nothing under `drizzle/` differs from the previous tag:
+     - **Container:** call the deploy hook for the tagged commit,
+       `curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL&ref=$GITHUB_SHA"`.
+     - **Vercel:** `pnpm exec vercel deploy --prod --yes`, from the tag's checkout, with
+       `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` in this step's `env:` only —
+       never `--token` on the command line.
+
+     Then §9 checks 1–3.
+   - Something differs:
+     - **Container:** end without calling the hook, and say that the release needs §7.
+     - **Vercel:** `pnpm exec vercel deploy --prod --skip-domain --yes`, so the new
+       deployment does not serve. Write its URL to the job summary. Confirm that the
+       production `/api/health` still reports the previous version; if it reports the new
+       one, fail and say so — the new code is serving on the old schema. End, and say that
+       the release needs §7.
 
 ## 7. Deploy carrying a migration (rule §4.3, §5.4)
 
-Render refuses a deploy hook call while a service is suspended (409), and does not
-document which commit it builds on resume. So the human migrates the database first,
-while nothing runs; after that, any older commit Render starts finds migrations it does
-not know and refuses to start (rule §4.3).
+**Container:** Render refuses a deploy hook call while a service is suspended (409), and
+does not document which commit it builds on resume. So the human migrates the database
+first, while nothing runs; after that, any older commit Render starts finds migrations it
+does not know and refuses to start (rule §4.3).
+
+**Vercel:** the new deployment already exists from §6 and does not serve. Old code has no
+start check, so it must not serve after the migration.
 
 On the human's machine, at the tag, with `DIRECT_URL` the database owner's direct Neon
 URL, held on this machine only:
 
 1. `git checkout v<version>` and `pnpm install --frozen-lockfile`.
-2. Suspend the service on Render, and stop anything else that writes to the database.
-   Check that the site no longer answers.
+2. Stop the service, and stop anything else that writes to the database. **Container:**
+   suspend the service on Render. **Vercel:** Settings → General → Pause Project. Check
+   that the site no longer answers.
 3. Dump into encryption with the public key of §8:
 
    ```bash
@@ -366,11 +444,14 @@ URL, held on this machine only:
    failure, compare `drizzle.__drizzle_migrations` with the previous tag's `drizzle/`.
    Unchanged: resume and report. Changed: stop; restoring the dump is the human's decision
    (§10).
-6. Resume the service on Render.
-7. Call the deploy hook with `&ref=<tagged commit SHA>`. 200 means the deploy started; 409
-   means the service is still suspended.
-8. §9.
-9. Keep only the encrypted dump, under the retention in `DECISIONS.md`. Delete the
+6. Serve the new version:
+   - **Container:** resume the service on Render, then call the deploy hook with
+     `&ref=<tagged commit SHA>`. 200 means the deploy started; 409 means the service is
+     still suspended.
+   - **Vercel:** Deployments → the deployment from §6 → Promote; then resume the project.
+     If promoting is refused while the project is paused, resume and promote at once.
+7. §9.
+8. Keep only the encrypted dump, under the retention in `DECISIONS.md`. Delete the
    restore-test database or branch.
 
 ## 8. Scheduled backup
@@ -409,11 +490,13 @@ holds only the public key, so it checks the dump before encrypting it, in steps 
 
 ## 9. Post-deploy checks
 
-Allow two minutes for a cold start, then:
+**Container:** allow two minutes for a cold start. Then:
 
 1. `/api/health` answers 200 with the tag's version and the latest migration.
 2. `/` answers 200.
-3. The human signs in and opens one page that reads data. CI runs 1 and 2 only.
+3. The response to `/` carries the Content-Security-Policy with a nonce,
+   `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+4. The human signs in and opens one page that reads data. CI runs 1–3 only.
 
 A failed check stops everything: report it with the options of §10. No retry and no
 redeploy.
@@ -421,12 +504,13 @@ redeploy.
 ## 10. Rollback
 
 1. Check whether `drizzle/` changed between the previous tag and the deployed one.
-2. No change: call the deploy hook with `&ref=<previous tag's commit SHA>`.
-3. Changed: do not redeploy yet; the old code refuses to start on the new schema. Decide
-   with the human: fix forward with a new migration, or restore the pre-deploy dump and
-   then redeploy the previous tag. Restoring discards every write since the dump. Before
-   choosing it, dump the current database, state what the restore would lose, and get the
-   human's explicit approval of that loss.
+2. No change — **Container:** call the deploy hook with `&ref=<previous tag's commit SHA>`.
+   **Vercel:** Deployments → the previous tag's production deployment → Promote.
+3. Changed: do not go back yet; the old code expects the old schema. Decide with the
+   human: fix forward with a new migration, or restore the pre-deploy dump and then return
+   to the previous tag. Restoring discards every write since the dump. Before choosing it,
+   dump the current database, state what the restore would lose, and get the human's
+   explicit approval of that loss.
 4. §9.
 
 ## 11. CI runner setup
@@ -436,3 +520,4 @@ Every `uses:` is pinned to a full commit SHA. Set up pnpm with `pnpm/setup` (v3,
 `devEngines.runtime`; then `pnpm install --frozen-lockfile`, then
 `pnpm exec playwright install --with-deps chromium`, before Vitest and Playwright. An app
 with no database skips the PostgreSQL service container and the migration checks.
+**Vercel:** no image is built; the smoke test runs as §2.8 says.
