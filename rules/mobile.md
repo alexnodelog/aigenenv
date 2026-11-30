@@ -4,9 +4,9 @@ Android app built with Expo (React Native) in TypeScript. One person's data on o
 any server it talks to is a separate project.
 
 `GLOBAL_RULES.md` → this file → `CLAUDE.md` → current task. This file holds only what
-differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** =
-allowed with an ADR; **Prohibited** = MUST NOT. The §1 Prohibited column covers technology
-choices only; every other prohibition sits with the rule it belongs to.
+differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** = allowed with an ADR;
+**Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12). 
+The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
 Wrong archetype if a responsive web page would do (`web-static` or `web-ts`), or if it
 runs on a PC (`pc-app-python`, `pc-app-electron`). Data shared between users or devices

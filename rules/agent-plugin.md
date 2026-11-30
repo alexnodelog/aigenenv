@@ -5,9 +5,9 @@ model reads, and — only when the host cannot do the work — an executable, a 
 server, published to a package registry.
 
 `GLOBAL_RULES.md` → this file → `CLAUDE.md` → current task. This file holds only what
-differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** =
-allowed with an ADR; **Prohibited** = MUST NOT. The §1 Prohibited column covers technology
-choices only; every other prohibition sits with the rule it belongs to.
+differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** = allowed with an ADR;
+**Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12).
+The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
 Wrong archetype if it needs its own window (`pc-app-python`, `pc-app-electron`) or its own
 site or API (a web archetype). Instructions for one repository only are that repository's

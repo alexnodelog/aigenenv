@@ -8,8 +8,8 @@ with no network so that nothing else can (§4.6).
 archetype rule says how the app is built; this file says how it runs a model and searches
 the user's documents. Where both speak, the stricter applies. This file holds only what
 `GLOBAL_RULES.md` and the archetype rule do not already say. **Default** = use it;
-**Alternative** = allowed with an ADR; **Prohibited** = MUST NOT. The §1 Prohibited column
-covers technology choices only; every other prohibition sits with the rule it belongs to.
+**Alternative** = allowed with an ADR; **Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12).
+The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
 Not this module: using an AI tool to write the code (`GLOBAL_RULES.md`), or a product that
 calls a hosted model (no rule yet; the first such project decides it by ADR).

@@ -5,9 +5,9 @@ static files; one FastAPI process serves those files and the JSON API from one c
 and keeps any durable data in PostgreSQL.
 
 `GLOBAL_RULES.md` → this file → `CLAUDE.md` → current task. This file holds only what
-differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** =
-allowed with an ADR; **Prohibited** = MUST NOT. The §1 Prohibited column covers technology
-choices only; every other prohibition sits with the rule it belongs to.
+differs from, narrows, or adds to `GLOBAL_RULES.md`. **Default** = use it; **Alternative** = allowed with an ADR;
+**Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12).
+The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
 Wrong archetype if nothing forces Python on the server (`web-ts`), if there is no server
 logic at all (`web-static`), if it is an internal tool, dashboard or PoC with no need for a

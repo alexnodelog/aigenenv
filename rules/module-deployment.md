@@ -6,10 +6,9 @@ and deploy — and nothing more.
 `GLOBAL_RULES.md` → `rules/<archetype>.md` and this file → `CLAUDE.md` → current task. The
 archetype rule says what is released, where it goes, and how to roll it back; this file says
 how the workflows that do it are written. Where both speak, the stricter applies. This file
-holds only what `GLOBAL_RULES.md` and the archetype rules do not already say. **Default** =
-use it; **Alternative** = allowed with an ADR; **Prohibited** = MUST NOT. The §1 Prohibited
-column covers technology choices only; every other prohibition sits with the rule it
-belongs to.
+holds only what `GLOBAL_RULES.md` and the archetype rules do not already say. **Default** = use it;
+**Alternative** = allowed with an ADR; **Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12). 
+The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
 ---
 
