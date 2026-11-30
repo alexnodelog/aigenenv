@@ -15,9 +15,9 @@ without asking anyone.
 - Reads: the human's request, the existing `PRD.md`, `state.md`, and code only to answer a
   factual question.
 - Writes: `PRD.md`, and `state.md` through skill `handoff`.
-- Never writes code, tests, `PLAN.md` or a prototype, and never names a framework, library
-  or design as a requirement. A constraint the human states — "must run with no network",
-  "Windows PCs only" — is recorded as a constraint.
+- Never writes code, tests, `PLAN.md` or a prototype, and never names an archetype,
+  framework, library or design as a requirement. A constraint the human states — "must run
+  with no network", "Windows PCs only" — is recorded as a constraint.
 
 ## 2. Start
 
@@ -90,14 +90,19 @@ without asking anyone.
    | Problem | What goes wrong today, and what the user does instead |
    | Users | Who, how many, how often, on what device; whether they sign in; whether they see each other's data, and who may change or delete what |
    | Core actions | What the user does, step by step, and what they get back |
-   | Data | What is entered, shown and kept; for how long; whether it must survive a reinstall; what deleting it removes; whether it can be exported or restored; whether any of it is sensitive personal data |
-   | Where it runs | PC, browser or phone; with or without a network; who installs it |
+   | Data | What is entered, shown and kept; which existing files it reads or writes; for how long; whether it must survive a reinstall; what deleting it removes; whether it can be exported or restored; whether any of it is sensitive personal data |
+   | Where it runs | Installed on a PC, opened in a browser, used on a phone, or installed into an AI coding tool; with or without a network; who installs it |
+   | Commercial use | Whether it may ever be sold, charge for use, or be run for a business |
    | Outside services | Anything it sends to or receives from another system; any cost or message it can cause; what the user sees when the call fails or its result is unknown |
    | Errors and edges | Empty input, wrong input, too much input, no network; the same action twice or at once; dates and times — whose time zone; a step that fails halfway — what is kept and whether it can be run again |
    | Look | Existing screens, mockups or examples to follow, or none |
    | Model answers | Only when the product answers with a model: how a right answer is judged, with example questions and expected answers |
    | Not wanted | What it must not do, and what can wait |
 
+   For a new project, Users, Where it runs and Commercial use are always settled unless the
+   request already does so: after approval, `project-setup` chooses the project's archetype
+   from them, and cannot choose without them. Their answers go under `## Users` and
+   `## Constraints`.
 2. Ask one question at a time, from the open questions whose answer does not depend on
    another open one. Among those, ask first about data, sensitive personal data, and
    anything with an effect outside the product; then the rest. A question that depends on
@@ -143,7 +148,10 @@ without asking anyone.
    - Every requirement's `Limits and errors` says what happens, or `none` after the
      relevant areas were considered.
    - `## Out of scope` is present, even if it holds only `none`.
-   - No requirement names a framework, library or design.
+   - No requirement names an archetype, framework, library or design.
+   - For a new project, `## Users` and `## Constraints` say who uses it and whether they
+     share data, where it runs, whether it needs a network, and whether it may be used
+     commercially.
 2. Commit it alone. `git diff --cached --name-only` must print nothing before you start; if
    it lists files, stop and ask, since they are not this session's. Then `git add PRD.md`,
    confirm the same command now prints only `PRD.md`, and
@@ -153,11 +161,16 @@ without asking anyone.
    silence, "looks fine so far" or "approved, but …" is not. An unclear reply — "nice",
    "should be fine" — is answered by asking once whether that is approval.
 4. When they approve, record it with skill `handoff` §5, on the branch tasks will merge
-   into, and set `## Next` to `Start orchestrate in a new session`. If this session was
-   reopened by the planner, set the plan `Status` to `blocked` with `Needs: none — PRD
-   re-approved, respawn the planner`.
-5. Tell the human the next step is `orchestrate` in a new session, now or whenever they
-   are ready.
+   into, and set `## Next`:
+   - `Run project-setup to choose the archetype` when `CLAUDE.md` imports no archetype
+     rule and no `rules/<project>.md`, or when this version changed who uses it, where it
+     runs, its network need or commercial use;
+   - otherwise `Start orchestrate in a new session`.
+
+   If this session was reopened by the planner, set the plan `Status` to `blocked` with
+   `Needs: none — PRD re-approved, respawn the planner`.
+5. Tell the human the next step as `## Next` states it: `project-setup`, in this session
+   or a new one, or `orchestrate` in a new session, now or whenever they are ready.
 
 A change to `PRD.md` after approval goes through §4 and §5 again. The new commit is made
 first, then the new approval is recorded in `state.md` (skill `handoff` §5), which keeps the
