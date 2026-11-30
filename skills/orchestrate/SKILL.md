@@ -41,6 +41,9 @@ spawned in this session and its return message has not arrived.
      in a discover session first;
    - `trying` or `review approved` → tell the human the next step is `try-it` in a new
      session, and stop;
+   - `reviewing` → §11;
+   - `changes required`, or `unverified`, with no decision of the human's recorded after
+     the verdict → put §9 step 7's choice for that verdict to the human (§12);
    - otherwise §3.
 
 ## 2. Plan
@@ -344,6 +347,7 @@ never simply repeated.
 | `unverified` | — | Ask the human: review again (§6) or treat as `blocked` |
 | `integration failed` | The fix tasks recorded under `Human` | Continue them; if none is recorded, ask the human to add one |
 | Acceptance `reviewing` | A leftover acceptance review worktree is clean | Remove it if clean, then §9 from step 2 |
+| Acceptance `changes required` or `unverified` | No decision of the human's recorded after the verdict | Put §9 step 7's choice to the human (§12) |
 | Acceptance `review approved` or `trying` | — | Tell the human to run `try-it` in a new session |
 
 Anything else — new commits, uncommitted changes, a branch or path `state.md` does not

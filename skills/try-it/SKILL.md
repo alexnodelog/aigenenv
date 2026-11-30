@@ -52,8 +52,8 @@ data where it can be deleted.
 
 - **First round** (no `Items` yet): every `Acceptance` example, and every case under
   `Limits and errors`, of every requirement in `PRD.md` `## Requirements`.
-- **Later round** (the previous round did not pass): the items left `odd`, `not tried` or
-  `pending`, plus every item of each requirement a fix task traces to — the `fix:` entries
+- **Later round** (the previous round did not pass): the checks whose line is `odd` or
+  `not tried` and not decided `next version`, plus every item of each requirement a fix task traces to — the `fix:` entries
   under `## Acceptance` `Human`, and each task's requirement in `PLAN.md`. Items that were
   `works` and whose requirement no fix touched are not asked again.
 
@@ -99,16 +99,18 @@ You should see: <the result the example states>
    - B. This computer is missing something — the human fixes it, then try-it starts again
      from step 4.
    - C. The app itself fails to start — record the first item of the round as
-     `odd: the app does not start (<that line>) → fix task`, every other item as `pending`,
-     and go to §6.
+     `odd: the app does not start (<that line>) → fix task`, every other item as
+     `not tried — the app did not start → pending`, and go to §6.
 10. Tell the human where to open it (`Open`), and to type only made-up data: the copy is
     deleted at the end.
 
 ## 5. Ask
 
 Show the human all checks of one requirement together, then record each answer separately
-under `Items`, with the tokens of the `state.md` template: the human's "works" → `works`,
-"odd" → `odd: <their words>`, "could not try" → `not tried — <their words>`. An answer
+under `Items`, one line per check id, with the tokens of the `state.md` template: the
+human's "works" → `works`, "odd" → `odd: <their words>`, "could not try" →
+`not tried — <their words>`. A check asked again in a later round gets its line rewritten,
+not a second one. An answer
 that does not say which check it covers is asked again for that check. Commit (handoff §6)
 after each requirement, so a session that ends keeps every answer given so far.
 
@@ -155,7 +157,7 @@ leftover found on resuming — so no app or copy is left behind unrecorded.
    - any `PRD` item → `Revise PRD.md with discover: <requirement ids and what the human saw>`;
      the plan is amended afterwards for those and for any `fix task` items;
    - otherwise → `Start orchestrate in a new session: amend the plan for <requirement ids>`.
-5. Otherwise — no `fix task` or `PRD` item, but some still `pending` → stay `trying`; `## Next`:
+5. Otherwise — no `fix task` or `PRD` item, but some `not tried → pending` → stay `trying`; `## Next`:
    `Continue try-it: <requirement ids>`.
 6. Commit `state.md` and `known-issues.md` (handoff §6), and tell the human the next step as
    `## Next` states it.

@@ -87,7 +87,7 @@ Findings:
 - <severity> <file:line> <what> → <the human's decision: new task | known-issues | pending>
 Try-it: <full SHA tried | none>
 Items:
-- <requirement id> <the check, in a few words> → works | odd: <what the human saw> → fix task | PRD | next version | not tried → next version | pending
+- <check id, e.g. R2-1> <the check, in a few words> → works | odd: <what the human saw> → fix task | PRD | next version | not tried — <why> → next version | pending
 Human:
 - YYYY-MM-DD: <answer or direction>; fix: <task ids> for <requirement ids>
 
@@ -115,6 +115,10 @@ Human:
   `done`.
 - Acceptance states, exactly these words: `pending`, `reviewing`, `review approved`,
   `changes required`, `unverified`, `trying`, `passed`.
+- Each `Items` line is one check: its id (`R2-1`: requirement `R2`, check 1), then exactly
+  one of `works`, `odd: …`, `not tried — …`, and for the last two, after `→`, the human's
+  decision: `fix task`, `PRD` or `next version` for `odd`; `next version` or `pending` for
+  `not tried`. A later round rewrites the line of each check it asks again.
 - `Effort` is copied from `PLAN.md`. It changes only by a plan amendment, or by the human's
   direction after `STRUCK_OUT`, recorded under `Human` as `effort: <tier>` with the date.
 - `Model` records the tier and what was passed at the latest spawn of each role: the alias,
