@@ -38,10 +38,15 @@ Priority order, highest first:
 
 Performance and trends MUST NEVER outweigh maintainability.
 
-Every tool selected here MUST be free, **allow commercial use**, be installable on a
-company-owned PC, and be actively maintained. Always-free offerings are preferred over
-time-limited trials. A free tier that forbids commercial use is treated as *not free* for
-any project that might ever be monetized.
+Every tool selected here MUST be free, be installable on a company-owned PC, and be
+actively maintained. It MUST allow commercial use, with one exception: hosting for
+personal use (§6). Always-free offerings are preferred over time-limited trials.
+
+**Personal use** means a project whose `PRD.md` Constraints record that only the human
+and people close to them use it, for no job, organization or income. Work for an employer
+or a public body is commercial use even when nothing is charged. A free tier that forbids
+commercial use MAY be a Default only for personal use. When the recorded use changes, the
+PRD is revised through discover and the hosting ADR is reopened before the next release.
 
 ---
 
@@ -49,6 +54,7 @@ any project that might ever be monetized.
 
 A project picks **one archetype** (what it deploys as) and **zero or more modules** (what
 capabilities it has), or **none**. The PRD is never narrowed to fit an archetype.
+Hosting follows the use recorded in the PRD's Constraints (§6), not the archetype alone.
 
 - **An archetype fits.** Its rule is copied unchanged. A stack entry the project cannot
   use — a PRD requirement needs something else, or the entry no longer holds because
@@ -412,7 +418,7 @@ container, the same way `web-python` runs.
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | UI library | React | — | — |
-| Framework | Next.js, App Router, `output: "standalone"` | — | Pages Router in new code; vinext or any other reimplementation of the Next.js API |
+| Framework | Next.js, App Router, Node.js runtime; `output: "standalone"` for the container build | — | Pages Router in new code; vinext or any other reimplementation of the Next.js API |
 | Server logic | Server components, server actions, route handlers | — | A separate backend service — that is `web-api` |
 | Styling | Tailwind CSS v4 + shadcn/ui | — | — |
 | Client state | None — React state and URL search params | Zustand, for state shared across distant client components | — |
@@ -421,7 +427,7 @@ container, the same way `web-python` runs.
 | ORM | Drizzle, `drizzle-kit` migrations | — | Prisma |
 | Validation | Zod 4 | — | Hand-written parsing of request input |
 | Accounts | Better Auth, tables in the app's own database through its Drizzle adapter | — | Accounts held by a vendor's auth service (Clerk, Supabase Auth, Firebase Auth, Auth0); Auth.js / NextAuth for new projects |
-| Deploy artifact | Container image from a `Dockerfile` | — | Docker required for local development or tests |
+| Deploy artifact | Work or revenue use: container image from a `Dockerfile`. Personal use: Vercel's build of the tagged commit (§6) | — | Docker required for local development or tests |
 | Tests | Vitest — `node` for logic, browser mode in Chromium for client components; Playwright for whole pages | — | jsdom, happy-dom |
 
 **Why a Node server, not Cloudflare Workers.** The Workers Free plan stops a request at
@@ -521,7 +527,8 @@ time is a requirement, move to an always-free VM rather than keeping the service
 **Why EAS is not the default.** EAS is Expo's hosted build, update and submit service.
 Its free plan is limited to pre-revenue startups, proofs of concept, and hobby and student
 projects, and a commercial project earning more than US$1,500 a month must move to a paid
-plan. Under §1 that counts as not free, the same as Vercel Hobby. The free plan also caps
+plan. Under §1 it could be a Default for personal use only, and GitHub Actions serves
+every use, so EAS stays an Alternative. The free plan also caps
 builds at 15 Android and 15 iOS a month and updates at 1,000 monthly active users. The Expo
 SDK itself is MIT-licensed and needs no account; only EAS does. GitHub Actions produces the
 same Android artifact with no account beyond GitHub.
@@ -658,26 +665,51 @@ together; if the tag's CI fails, the pin is not moved and users keep the previou
 
 ## 6. Hosting
 
-All selections below are free tiers that permit commercial use, except where noted.
+Every Default below permits commercial use, except where its column is personal use (§1).
 
-| Archetype | Default | Alternative | Notes |
-|---|---|---|---|
-| `web-static` | Cloudflare Workers, static assets only (no Worker script) | Netlify Free; GitHub Pages — public repository, non-commercial sites only | Workers Free: static asset requests free and unlimited; 20,000 files per deployment, 25 MiB per file. Netlify Free: 300 credits/month shared by deploys, bandwidth and requests; every site pauses until the next cycle when they run out. GitHub Pages: terms exclude online businesses, e-commerce and commercial SaaS |
-| `web-python` | Render (free web service) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free; **Streamlit Community Cloud — Track A, personal non-commercial practice only** | Render free: 512 MB RAM, sleeps after 15 min idle, about 1 min to wake. Neon Free: 1 GB per project, sleeps after 5 min idle and wakes on the next query |
-| `web-ts` | Render (free web service) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free; **Vercel Hobby — personal non-commercial projects only** | Same limits as `web-python`. Cloudflare Workers Free is not listed: see §5.5 |
-| `web-api` | Render (free web service — one container serving the frontend and the API) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free | Same limits as `web-python`. One service: one cold start, one draw on the workspace's 750 free instance hours a month |
-| Desktop | GitHub Releases | — | — |
-| Mobile | GitHub Actions build → GitHub Releases (internal) → Google Play | EAS Build, EAS Update — personal non-commercial projects only | EAS Free: 15 Android builds a month, updates to 1,000 monthly active users; commercial projects excluded (§5.7) |
-| `agent-plugin` | GitHub repository as the marketplace source; npm or PyPI for an executable; the official MCP registry for a server | — | No hosting service and no account cost. Publishing to npm, PyPI, and the MCP registry is free |
+| Archetype | Default — personal use | Default — work or revenue | Alternative | Notes |
+|---|---|---|---|---|
+| `web-static` | GitHub Pages when the code may be public; otherwise Cloudflare Workers, static assets only | Cloudflare Workers, static assets only (no Worker script) | Netlify Free | GitHub Pages: public repository on GitHub Free; no response headers or redirect rules. Workers Free: static asset requests free and unlimited; 20,000 files per deployment, 25 MiB per file. Netlify Free: 300 credits/month shared by deploys, bandwidth and requests; every site pauses until the next cycle when they run out |
+| `web-python` | As work | Render (free web service) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free; **Streamlit Community Cloud — Track A, personal non-commercial practice only** | Render free: 512 MB RAM, sleeps after 15 min idle, about 1 min to wake. Neon Free: 1 GB and 100 CU-hours a month per project, sleeps after 5 min idle and wakes on the next query |
+| `web-ts` | Vercel Hobby + Neon Free Postgres when the app keeps durable data | Render (free web service) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free | Vercel Hobby: 1,000,000 function invocations and 4 hours of active CPU a month; no spin-down. Render: as `web-python`. Cloudflare Workers Free is not listed: see §5.5 |
+| `web-api` | As work | Render (free web service — one container serving the frontend and the API) + Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free | Same limits as `web-python`. One service: one cold start, one draw on the workspace's 750 free instance hours a month. Vercel does not run the one-container shape of §5.6 |
+| Desktop | As work | GitHub Releases | — | — |
+| Mobile | As work | GitHub Actions build → GitHub Releases (internal) → Google Play | EAS Build, EAS Update — personal non-commercial projects only | EAS Free: 15 Android builds a month, updates to 1,000 monthly active users; commercial projects excluded (§5.7) |
+| `agent-plugin` | As work | GitHub repository as the marketplace source; npm or PyPI for an executable; the official MCP registry for a server | — | No hosting service and no account cost. Publishing to npm, PyPI, and the MCP registry is free |
 
 **Cloudflare Workers, not Pages.** Cloudflare directs new projects to Workers static
 assets and adds new features only there; Pages keeps working but is no longer the target.
 An assets-only Worker has no script, so it serves files the way Pages does, with
 `_headers` and `_redirects` supported.
 
-**Vercel.** Its free Hobby plan is restricted to non-commercial use. Any project that
-might be monetized MUST NOT depend on it. Cloudflare carries no such restriction, which is
-why it is not the default here despite Vercel's first-party Next.js support.
+**Vercel — personal use only.** Its Hobby plan is restricted to non-commercial personal
+use. It is the personal Default for `web-ts` because it does not spin down — Render's free
+service takes about a minute to wake, which a non-developer reads as a broken app — and
+because it builds Next.js natively. Exceeding a Hobby limit pauses the account's
+deployments until the owner acts. Runtime logs are kept for one hour. Hobby deploys
+public and private repositories of a personal GitHub account, not private repositories of
+an organization.
+- Region: functions default to `iad1` (US East); Hobby has one region, set to the Neon
+  project's region.
+- Deploy: Git deployments are off (`git.deploymentEnabled: false`). CI runs the locked
+  Vercel CLI, `vercel deploy --prod`, from the tagged commit's checkout, with a token
+  scoped to the one project. A deploy hook deploys a branch, not a tag, so it is not used.
+- Database: the `pg` pool is registered with `attachDatabasePool` from
+  `@vercel/functions`, inside the database adapter only.
+- Migrations: there is no container start, so the human runs them right after the
+  backup, in the same sitting, then deploys.
+- Moving to the work Default changes the deployment files and the adapter's pool line;
+  the data stays in Neon.
+
+**GitHub Pages — personal use, public code only.** Its terms exclude online businesses,
+e-commerce and commercial SaaS, and on GitHub Free it serves only public repositories. CI
+deploys with `actions/deploy-pages` (`pages: write`, `id-token: write`), so no deploy
+token is stored. It cannot set response headers or redirects: the Content-Security-Policy
+goes in a `<meta>` tag, which cannot carry `frame-ancestors`, and a renamed page keeps a
+stub at its old path. Moving to Cloudflare later adds `_headers`, `_redirects` and
+wrangler; the site's address changes.
+
+Render's documentation says its free instances are not for production applications.
 
 **Durable data on free hosting.** Render's free web service loses its filesystem on every
 restart, redeploy, and spin-down, so a SQLite file or uploaded file kept there is lost.
@@ -690,15 +722,21 @@ Neon was chosen over Supabase Free. Supabase pauses a free project after 7 days 
 activity, and the database stays down until someone restores it by hand from the
 dashboard; an internal tool left unused for a week would appear broken. Supabase's bundled
 login and file storage would also place user accounts inside one vendor. Neon provides
-Postgres only and wakes on its own.
+Postgres only and wakes on its own. Personal apps, often unused for a week, are the case
+this hits hardest.
 
 Neon Free's instant restore reaches back 6 hours, capped at 1 GB of change history. It
 undoes a mistake noticed the same morning; it is not a backup. An app holding data its
 users cannot recreate keeps its own dumps off Neon.
 
-Before a project first uses Neon, confirm in Neon's current terms that the free plan
-permits commercial use, and confirm the data region if the app holds personal data. Neither
-was verified when this selection was made.
+Neon's terms (updated 14 October 2026) and its plans page place no commercial-use
+restriction on the Free plan. Neon has no Korean region; the nearest is Singapore
+(`aws-ap-southeast-1`), and a project's region cannot be changed after creation. An app
+holding personal data records the region in `DECISIONS.md`.
+
+The Neon account is created directly and connected to Vercel through the Neon-managed
+integration. The Vercel-managed integration bills through Vercel and ties the database to
+the Vercel account, so leaving Vercel would mean moving the data.
 
 **Streamlit Community Cloud.** Its terms prohibit business or commercial use and the
 processing of sensitive personal data. It is listed only for personal learning projects
@@ -804,7 +842,7 @@ under 200 lines of owned, readable code, so start without one.
 
 | Target | Mechanism |
 |---|---|
-| Web | GitHub Actions → platform deploy hook or container image |
+| Web | GitHub Actions → the host's deploy CLI, deploy hook, or Pages deployment |
 | Desktop | GitHub Actions matrix build → GitHub Releases |
 | Mobile | GitHub Actions build → GitHub Releases, then Google Play |
 | Versioning | Semantic Versioning, Git tags, generated from Conventional Commits |
@@ -934,9 +972,9 @@ Actions matrix with real runners per OS instead of Wine or equivalents.
 |---|---|---|
 | pnpm | System — standalone | Installed first. Exact version in `packageManager` |
 | Node.js LTS | Installed by pnpm | Version in `devEngines.runtime`. No separate Node installer |
-| wrangler | Project dependency | Cloudflare deploys and local preview |
+| wrangler | Project dependency — Cloudflare hosting only | Cloudflare deploys and local preview |
 | Chromium for tests | Project (`pnpm exec playwright install chromium`) | Downloaded once; tests then run offline |
-| Cloudflare account | Account | Free |
+| Cloudflare account | Account — Cloudflare hosting only | Free. GitHub Pages needs nothing beyond the GitHub account |
 
 ### 9.5 Web — Python
 
@@ -947,7 +985,7 @@ Actions matrix with real runners per OS instead of Wine or equivalents.
 | Docker or Podman | System — optional | Local parity with the deployed container |
 | htmx | Vendored file — Track B only | Version and checksum recorded in `DECISIONS.md` |
 | Render account | Account | Free tier sleeps after idle |
-| Neon account | Account — only when the app keeps durable data | Free, no card. Check terms and region first (§6) |
+| Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
 | Streamlit Community Cloud account | Account — Track A, personal practice only | Free, non-commercial (§6) |
 | OIDC client registration | Account — Track A with login | Google, Microsoft or another provider; client ID and secret kept out of Git |
 | PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version at or above the server's, or `pg_dump` refuses to run |
@@ -964,8 +1002,9 @@ and should move to `web-ts` or `web-api`.
 | PGlite | Project dependency | The development and test database. No PostgreSQL install |
 | Chromium for tests | Project (`pnpm exec playwright install chromium`) | Downloaded once; tests then run offline |
 | Docker or Podman | System — optional | Local parity with the deployed container |
-| Render account | Account | Free tier sleeps after idle |
-| Neon account | Account — only when the app keeps durable data | Free, no card. Check terms and region first (§6) |
+| Render account | Account — work or revenue use | Free tier sleeps after idle |
+| Vercel account | Account — personal use | Hobby, personal non-commercial only (§6) |
+| Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
 | PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version at or above the server's |
 
 ### 9.7 Web — Split
@@ -1057,8 +1096,9 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 | Oracle Cloud Always Free | Free, card required for identity verification | Replacing a sleeping free-tier backend with an always-on one |
 
 Nothing else in this stack requires payment at any stage, including the final deployed
-state. Vercel's free tier is excluded from the stack as a default precisely because its
-non-commercial restriction would break that guarantee.
+state. Free tiers that forbid commercial use — Vercel Hobby, GitHub Pages, EAS — are
+Defaults only for personal use (§1), so the guarantee holds for every use the PRD records.
+A change of use moves the project to the work Default before its next release.
 
 ### 9.13 Network dependence
 
