@@ -214,6 +214,11 @@ For every archetype:
   else patch — together with the commit SHA and release notes grouped the same way. The
   human approves that version and that commit. The tag is created locally first, and
   `git rev-parse v<version>^{commit}` equals the approved SHA before it is pushed.
+- When `state.md` has an `## Acceptance` section, a version MUST NOT be proposed unless its
+  `Status` is `passed` and the proposed commit is its `Try-it` commit or one after it on the
+  target branch (`git merge-base --is-ancestor <Try-it SHA> <proposed SHA>` succeeds). Any
+  other status means the human has not yet tried what would ship: skill `try-it` comes
+  first.
 
 ### 5.5 CI
 
@@ -280,5 +285,7 @@ Release:
 
 - [ ] Version proposal names the version, the commit SHA, the notes, and any change to
       `release.yml` since the previous release
+- [ ] Where `state.md` has `## Acceptance`: it is `passed`, and the proposed commit is its
+      `Try-it` commit or one after it
 - [ ] The tag resolved to the approved SHA before it was pushed
 - [ ] Downloaded files: `SHA256SUMS` attached before publishing; the download check passed
