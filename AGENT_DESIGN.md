@@ -27,38 +27,42 @@ allowed write paths. Worktrees and the git checks here do not provide this isola
 
 Checked 2026-10-26 against the Claude Code subagent docs
 (`https://code.claude.com/docs/en/sub-agents`) and the Codex subagent docs
-(`https://developers.openai.com/codex/subagents`). Re-check against the docs and the installed
-CLI version before changing a decision that rests on one.
+(`https://developers.openai.com/codex/subagents`); the model rows checked 2026-11-28 against
+the Claude Code subagent and model-configuration docs. Re-check against the docs and the
+installed CLI version before changing a decision that rests on one.
 
 | Fact | Consequence |
 |---|---|
-| A subagent cannot hold a dialogue with the human. It receives one prompt and returns one final message | Any phase that is mostly asking (Discover) cannot be a subagent. A subagent that needs a decision stops and returns |
+| A subagent cannot hold a dialogue with the human. It receives one prompt and returns one final message | Any phase that is mostly asking (Discover, trying the product) cannot be a subagent. A subagent that needs a decision stops and returns |
 | The subagent's final message is the only channel back to the parent | That message carries status only, in a fixed shape (§5). Anything needed later is persisted to a file by the parent before it acts |
 | Claude Code custom subagents load `CLAUDE.md` and the git status; their context otherwise starts from the definition body and the prompt | Agent definitions MUST NOT restate global or archetype rules. `CLAUDE.md` is what brings those rules into every agent |
 | Nesting: the Claude Code docs say subagents cannot spawn subagents; the v2.1.172 changelog says they can, up to 5 levels | Unresolved. The design MUST NOT depend on nesting: only the main session spawns |
 | Definition formats differ by CLI: Claude Code uses Markdown + YAML in `.claude/agents/`; Codex uses TOML in `.codex/agents/` (`name`, `description`, `developer_instructions`) | One canonical Markdown form (§6). Other CLIs need a conversion, which is out of scope until one is adopted |
+| Claude Code: a model passed when a subagent is started takes precedence over the definition's `model`; with none, `CLAUDE_CODE_SUBAGENT_MODEL` applies, then the main session's model. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` with that variable set overrides every passed model | The orchestrator passes the model per spawn (§3 Model tiers). The tools manual warns about the force variable |
+| Claude Code model aliases (`haiku`, `sonnet`, `opus`) move to the newer model of their family without any change on the user's side; a full model id does not | The tier table holds aliases only, so it rarely needs editing |
 
 ---
 
 ## 2. Roster
 
-Three subagents, two main-session skills. Nothing else is an agent.
+Three subagents, three main-session skills. Nothing else is an agent.
 
 | Role | Runs as | Phase | Reads | Writes | Never |
 |---|---|---|---|---|---|
 | `discover` | Skill, in an interactive session with the human | Discover | The request, existing `PRD.md`, code only to answer a factual question | `PRD.md`; its approval record in `state.md` | Writes code or `PLAN.md`; leaves an open question in `PRD.md` |
-| `orchestrate` | Skill, in the main session | Plan → Verify | `PRD.md`, `PLAN.md`, `state.md`, subagent return messages | `state.md`, `known-issues.md` | Edits code, tests, `PRD.md`, `PLAN.md`; forwards a builder's message to the reviewer; merges |
-| `planner` | Subagent | Plan | `PRD.md`, `PLAN.md` when amending, the code it needs to size tasks | `PLAN.md` | Writes code; adds a task with no requirement behind it |
+| `orchestrate` | Skill, in the main session | Plan → acceptance review | `PRD.md`, `PLAN.md`, `state.md`, `.claude/model-tiers.local.md`, subagent return messages | `state.md`, `known-issues.md` | Edits code, tests, `PRD.md`, `PLAN.md`; forwards a builder's message to the reviewer; merges; raises a tier on its own |
+| `planner` | Subagent | Plan | `PRD.md`, `PLAN.md` when amending, the code it needs to size tasks | `PLAN.md` | Writes code; adds a task with no requirement behind it; names a model |
 | `builder` | Subagent, in a task worktree | Build | One `PLAN.md` task, its requirement, the code in scope | Code, tests, `DECISIONS.md`, `README.md`, `.env.example` — on its task branch | Touches `state.md`; widens scope; starts another task |
-| `reviewer` | Subagent, in a detached worktree at the commit under review | Verify | The task text, the diff range, the check commands, the repository at that commit | Nothing in the repository | Reads `state.md` or `known-issues.md`; fixes what it finds |
+| `reviewer` | Subagent, in a detached worktree at the commit under review | Verify, and the acceptance review | The task text or `PRD.md`'s requirements, the diff range, the check commands, the repository at that commit | Nothing in the repository | Reads `state.md` or `known-issues.md`; fixes what it finds |
+| `try-it` | Skill, in an interactive session with the human | Accept | `PRD.md`, `PLAN.md`, `state.md`, `CLAUDE.md`'s `## Run` | `## Acceptance` and `## Next` in `state.md`; `known-issues.md` for what the human defers; a copy of the reviewed commit, removed at the end | Edits code, tests, `PRD.md`, `PLAN.md`; says for the human whether something works |
 
 Supporting skills, loaded only when used: `handoff` (closing a session into `state.md`),
 `diagnose` (a bug whose cause is unknown; used by `builder` and by single sessions),
 `project-setup` (creating a project, choosing its archetype once `PRD.md` is approved,
-copying its rules, skills and agent definitions, and recording a stack replacement; run by
-the human in an interactive session; when no archetype fits, it writes the project's own
-`rules/<project>.md` following `project-rule.md`, a file in its own skill folder that is
-read only then).
+copying its rules, skills and agent definitions and the tier table, and recording a stack
+replacement; run by the human in an interactive session; when no archetype fits, it writes
+the project's own `rules/<project>.md` following `project-rule.md`, a file in its own skill
+folder that is read only then).
 
 **Small tasks use none of this.** One session does the task and the human reads the diff.
 
@@ -77,9 +81,12 @@ read only then).
   unknown. A second agent would add an escalation path the three-strikes rule forbids.
 - **One reviewer with two modes**, not two agents. The isolation rules, inputs, and verdict
   are identical; only the depth differs. Two files would duplicate the part most likely to
-  drift.
+  drift. The acceptance review is the same reviewer in `check` mode with a wider claim.
 - **Choosing the archetype is not an agent.** It needs the human's approval in a
   conversation, as Discover does, so it is a skill the human runs in a session of its own.
+- **Trying the product is not an agent.** Only the human can say whether the product is
+  what they wanted, and a non-developer often learns what they want by using it. That is a
+  conversation, so it is a skill in a session of its own, after the machine checks.
 
 ---
 
@@ -91,8 +98,8 @@ human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
           ┌───────────────────────────────────┘
           ▼
 [project-setup session] ──▶ archetype and modules, or none ──▶ human approves
-     │                       ADR in DECISIONS.md; rules, skills and agent definitions
-     │                       copied; CLAUDE.md imports the rule
+     │                       ADR in DECISIONS.md; rules, skills, agent definitions and
+     │                       the tier table copied; CLAUDE.md imports the rule
           ┌───────────────────────────────────┘
           ▼
 [orchestrate] ──spawn──▶ planner ──▶ PLAN.md ──▶ human approves
@@ -110,8 +117,20 @@ human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
      │       unverified          → human decides
      │
      ├─ builder BLOCKED / STRUCK_OUT → ask the human, record the answer, respawn a builder
-     └─ planner BLOCKED              → ask the human, record the answer, respawn the planner
-                                       (a NEEDS starting "PRD:" goes back to a discover session)
+     ├─ planner BLOCKED              → ask the human, record the answer, respawn the planner
+     │                                 (a NEEDS starting "PRD:" goes back to a discover session)
+     │
+     └─ every PLAN.md task done ──▶ acceptance review (reviewer, check mode, all of PRD.md)
+             approved            → human runs try-it in a new session
+             changes required    → fix tasks by plan amendment, then the review again
+             unverified          → human decides
+          ┌───────────────────────────────────┘
+          ▼
+[try-it session] ──▶ app run from a copy of the reviewed commit; the human answers each check
+             all works, or deferred by the human → passed; a release may be proposed
+             app differs from PRD.md             → fix task by plan amendment
+             PRD.md is not what the human wants  → discover, then plan amendment
+             (after fixes: acceptance review in full, then try-it again)
 ```
 
 **The archetype is chosen before planning.** `project-setup` runs right after `PRD.md` is
@@ -146,6 +165,18 @@ code, so the planner states each task's mode in `PLAN.md` with a one-line reason
 human approves it with the plan. The orchestrator passes it in the spawn prompt; the
 reviewer does not choose it.
 
+**Model tiers.** Shared files name a tier, never a model: `light`, `standard`, `deep`. The
+planner runs at `deep`. Each builder runs at the `effort` its task states in `PLAN.md`, with
+a one-line reason, approved with the plan. A reviewer runs at `deep` in `adversarial` mode
+and `standard` in `check` mode, merge checks and the acceptance review included. Which model
+a tier means is per machine: `.claude/model-tiers.local.md`, git-ignored, copied into the
+project by `project-setup` from the template in its skill folder. Before each spawn the
+orchestrator reads it and passes the alias for the tier; with no file or no line it passes
+nothing and the subagent runs on the session's model. The tier and what was passed are
+recorded in `state.md`. The orchestrator never raises a tier because something failed: a
+builder's tier changes only by the human's direction after `STRUCK_OUT`, recorded in
+`state.md`, or by a plan amendment.
+
 **A planner question about `PRD.md`.** When the planner returns `BLOCKED` with a `NEEDS`
 that starts `PRD:`, the answer belongs in `PRD.md`, which only a discover session writes.
 The orchestrator stops; the human answers in a discover session, `PRD.md` is approved again,
@@ -169,6 +200,21 @@ merge, or `integration failed`, no new task starts at all: a new task branches f
 target branch, which is not yet known to be sound. In a parallel run every merge after the first fails condition 1, so it is always
 re-checked. That is a deliberate policy — two individually correct changes can break
 together — not something a smaller change scope could waive.
+
+**Acceptance before release.** Each task review covers one task. When every `PLAN.md` task
+is `done`, the orchestrator runs one more `check`-mode review over the whole feature: base
+the target branch's HEAD recorded when the plan was first approved, head the target
+branch's HEAD now, and as its claim every requirement in `PRD.md` with its Acceptance
+examples, limits and errors. When it approves, the human tries the product in a `try-it`
+session. The app runs from a copy of the reviewed commit, made with `git archive` in the
+worktrees folder, which the session may already write. Each Acceptance example becomes a
+plain-language check, and the human answers works, odd, or could not try. An odd item is
+asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
+wants (a discover session first), or the human defers it to a later version
+(`known-issues.md`). Only the human defers. After fixes, the acceptance review runs again in
+full, and `try-it` asks again only the open items and those of the requirements the fixes
+touched. A version is proposed only while the acceptance status is `passed`, for that commit
+or one after it.
 
 **Approvals.** Every approval is recorded in `state.md` with the path and commit of the
 file approved. `PRD.md` is approved in the discover session, which is a single session and
@@ -202,7 +248,8 @@ platform's and CI's secret stores. Checks run with test configuration and test c
 so a mistaken command fails instead of reaching production, real user data, or anything that
 costs money or sends messages. Absence cannot be proven by a check the agent runs; the human
 confirms it once when setting up the machine, and that confirmation is part of the
-precondition at the top of this document.
+precondition at the top of this document. The `try-it` copy runs with the same test
+configuration; `.env` is never copied into it.
 
 A check that needs a live external service is listed separately in `PLAN.md`, uses a test or
 sandbox account, and runs only with the human's approval for that run, which the orchestrator
@@ -218,15 +265,16 @@ At every transition it writes `state.md` and commits it there before acting, so 
 that stops mid-step leaves a committed record of the step it was in. Task branches start
 from that branch and never change `state.md`, so a merge always keeps the target branch's
 version; there is nothing to reconcile. The orchestrator is the only writer even when tasks
-run in parallel — each task has its own section in the one file.
+run in parallel — each task has its own section in the one file. A `try-it` session runs
+only when no orchestrator does, and writes only `## Acceptance` and `## Next`.
 
 **Ending the session.** When a `PLAN.md` task reaches `done` and no other task started in
 this session is still on its way there — `spawned`, `built`, `reviewing`, `approved` or
 `merged` — the orchestrator stops and tells the human to end this session. A session thus
-takes one task, or one approved parallel pair, to `done`. The human
-starts a new session with `orchestrate`, which resumes from `state.md` as described under
-Resuming. It waits for running tasks because ending the session would end a subagent still
-working in it.
+takes one task, or one approved parallel pair, to `done`, or runs one acceptance review. The human
+starts a new session with `orchestrate`, or with `try-it` when `state.md` says so, which
+resumes from `state.md` as described under Resuming. It waits for running tasks because
+ending the session would end a subagent still working in it.
 
 **The plan** has its own status in `state.md`, separate from the tasks:
 
@@ -238,7 +286,7 @@ working in it.
 | `blocked` | `drafting` | The human's answer is recorded; planner respawned | Yes |
 | `awaiting approval` | `approved` | The human approves; every task in `PLAN.md` becomes `planned` | Yes |
 | `awaiting approval` | `drafting` | The human asks for changes | Yes |
-| `approved` | `drafting` | A task needs amending (task `blocked` → `planned` below) | Yes |
+| `approved` | `drafting` | A task needs amending (task `blocked` → `planned` below), or fix tasks are added | Yes |
 
 **Each task:**
 
@@ -260,14 +308,29 @@ working in it.
 | `merged` | `integration failed` | The merge-commit review returns `changes required` | — |
 | `integration failed` | `done` | A fix task added by the human is merged, and the check-mode review of that merge commit approves | Yes |
 
-No other transition exists. Nothing returns to `approved` except through a new review, and
-nothing is reverted automatically: undoing a merge is the human's action.
+**Acceptance**, one status for the whole of `PRD.md`:
+
+| From | To | When | Human |
+|---|---|---|---|
+| — | `pending` | The plan is first approved; `Base` recorded | — |
+| `pending` | `reviewing` | Every `PLAN.md` task `done`; acceptance review worktree created | — |
+| `reviewing` | `review approved` / `changes required` / `unverified` | Reviewer verdict, verified | — |
+| `changes required`, `unverified` | `pending` | Fix tasks added by an approved plan amendment | Yes |
+| `unverified` | `reviewing` | The human decides to review again | Yes |
+| `review approved` | `trying` | A `try-it` session starts at the reviewed commit | Yes |
+| `trying` | `passed` | Every item works, or the human deferred it | Yes |
+| `trying` | `pending` | An odd item goes to a fix task or to a `PRD.md` revision | Yes |
+| `passed`, `review approved` | `pending` | An approved plan amendment adds a task | Yes |
+
+No other transition exists. Nothing returns to `approved` or `passed` except through a new
+review, and nothing is reverted automatically: undoing a merge is the human's action.
 
 **Resuming.** A new orchestrator session compares `state.md` with git before spawning
 anything. For a task left `spawned` or `reviewing`, it inspects both the branch and the
 worktree. No commits past the last recorded one and a clean worktree: the step is redone.
 Anything else — new commits, or uncommitted changes — goes to the human, who decides what is
-kept. No agent resets, discards, or force-removes to make resuming possible.
+kept. No agent resets, discards, or force-removes to make resuming possible. A `try-it`
+session left `trying` continues from the items not yet answered.
 
 ---
 
@@ -278,12 +341,13 @@ One writer per file at any moment. This is what makes parallel builders mergeabl
 | File | Writer | Notes |
 |---|---|---|
 | `PRD.md` | `discover` session | Committed before the human is asked to approve it |
-| `PLAN.md` | `planner` | Each task names: its requirement (identifier, or heading verbatim), what blocks it, file scope, files to delete, seams under test, done condition, review mode with its reason, `parallel with`. Live checks sit in their own section, each marked `human-run` when it can cost money or message a real person. The planner has no `Bash`; the orchestrator commits the file before asking the human to approve it |
+| `PLAN.md` | `planner` | Each task names: its requirement (identifier, or heading verbatim), what blocks it, file scope, files to delete, seams under test, done condition, review mode with its reason, effort with its reason, `parallel with`. Live checks sit in their own section, each marked `human-run` when it can cost money or message a real person. The planner has no `Bash`; the orchestrator commits the file before asking the human to approve it |
 | Code, tests | `builder`, on `task/<id>` only | |
 | `DECISIONS.md`, `README.md`, `.env.example` | `builder`, in the commit that caused the change, when the task's file scope includes the file | See "Shared records" below |
 | `CLAUDE.md`; the copied rules, skills and agent definitions; `rules/<project>.md` | `project-setup` session | Also writes the ADR for the archetype choice or a stack replacement. No subagent and no orchestrator changes these files |
-| `state.md` | `orchestrate`; when no orchestrator is running, the single session that is — including the `discover` session recording the PRD approval | Committed only on the branch tasks merge into, at every transition. Task branches never change it |
-| `known-issues.md` | `orchestrate`, after the human decides to defer | Same branch as `state.md`. A subagent proposes — a builder in `NOTES`, a reviewer in `FINDINGS` — never writes |
+| `.claude/model-tiers.local.md` | `project-setup` session copies it; the human edits it | Git-ignored, never committed: the mapping is per machine. Read only by the orchestrator |
+| `state.md` | `orchestrate`; when no orchestrator is running, the single session that is — including the `discover` session recording the PRD approval and the `try-it` session recording `## Acceptance` | Committed only on the branch tasks merge into, at every transition. Task branches never change it |
+| `known-issues.md` | `orchestrate` or the `try-it` session, after the human decides to defer | Same branch as `state.md`. A subagent proposes — a builder in `NOTES`, a reviewer in `FINDINGS` — never writes |
 | Review verdict | Nobody writes a file | The orchestrator records it in `state.md`; the approved verdict line goes into the merge commit message the human makes |
 
 **A file outside scope.** A builder that needs to change a file outside its task's scope —
@@ -300,7 +364,8 @@ is one shared file, and two tasks holding the same one are never paired under
 
 **Deletions are named at Plan.** A task that removes files lists each one by path. The
 human's approval of the plan is the explicit approval for deleting exactly those files.
-Any other deletion is still a Blocking action, and the builder returns `BLOCKED`.
+Any other deletion is still a Blocking action, and the builder returns `BLOCKED`. The
+`try-it` copy is not a repository file: the session that made it removes it.
 
 **Done conditions are checkable as written.** Each states the command to run, the
 environment it needs, and the expected result. What no command can check states what to
@@ -313,21 +378,23 @@ instead and why; the planner amends that task and the human approves the amendme
 that does not exist yet is built by the same task or by a task it is blocked by.
 
 **Amendments stay inside the named tasks.** The planner edits `PLAN.md` in place and changes
-only the tasks the prompt names. When the change makes another task's `blocked by` or
-`parallel with` wrong, it returns `BLOCKED` naming those task ids instead of editing them.
+only the tasks the prompt names, adding new ones when the prompt asks for fix tasks. When
+the change makes another task's `blocked by` or `parallel with` wrong, it returns `BLOCKED`
+naming those task ids instead of editing them.
 
 ---
 
 ## 5. Spawn prompt and return message
 
 **Spawn prompt** (orchestrator → subagent) contains only the items below, each taken from
-`PLAN.md`, `state.md`, or git. Never a summary of earlier sessions.
+`PLAN.md`, `state.md`, or git. Never a summary of earlier sessions. The model is passed with
+the spawn, not in the prompt (§3 Model tiers).
 
 | Role | Always | When it applies |
 |---|---|---|
-| `planner` | — (`PRD.md` is read from the repository root) | Amending: the task ids to amend and the reason. Respawn after `BLOCKED`: the human's recorded answer |
+| `planner` | — (`PRD.md` is read from the repository root) | Amending: the task ids to amend and the reason. Fix tasks for acceptance: each item's requirement id and what was seen. Respawn after `BLOCKED`: the human's recorded answer |
 | `builder` | The task text from `PLAN.md`, the requirement it traces to, the file scope, the absolute worktree path, the check commands, `BASE` | Rework: the HEAD of `task/<id>` to start from and the reviewer's findings. Any respawn: the first recorded `BASELINE`. Respawn after `BLOCKED` or `STRUCK_OUT`: the human's recorded answer and every earlier attempt |
-| `reviewer` | The task text, the base and head commits, the mode, the check commands, the absolute review worktree path | — |
+| `reviewer` | The task text, the base and head commits, the mode, the check commands, the absolute review worktree path | Acceptance review: that it is one, and `PRD.md`'s whole `## Requirements` section quoted as written in place of the task text |
 
 Any role that runs checks also receives the live checks the human approved for this run.
 A live check not named there is `not run`. The check commands are the ones the project's
@@ -359,7 +426,7 @@ ATTEMPTS: <cause / change / observation>                required when STRUCK_OUT
 `reviewer`
 ```
 VERDICT:  approved | changes required | unverified
-TASK:     <PLAN.md task id>
+TASK:     <PLAN.md task id, or acceptance>
 COMMIT:   <SHA at start> <SHA at end>
 TREE:     clean | dirty (<changed paths>)               review worktree at the end
 CHECKS:   <command> → exit <code> | n/a | not run (<reason>)
@@ -403,7 +470,8 @@ Body sections, in this order: **Role** (one paragraph) / **Inputs** / **Outputs*
 |---|---|
 | Frontmatter limited to `name`, `description`, `tools` | Default |
 | A CLI-specific copy generated from the canonical file, when a second CLI is adopted | Alternative |
-| `model` in a definition | Prohibited — pins a vendor and a price into a shared file; agents inherit the session model |
+| `model` in a definition | Prohibited — pins a vendor and a price into a shared file; the orchestrator passes a tier's model per spawn from the machine's tier table |
+| A tier table committed to the repository, or a model named in `PLAN.md` or `state.md` instructions | Prohibited — the mapping is per machine; a committed one pins a vendor into every clone |
 | `skills:` preloading, `memory:`, `color`, `maxTurns` | Prohibited — tool-specific, and preloading is how plugin bundles occupy context |
 | `isolation: worktree` | Prohibited — the orchestrator creates worktrees with `git worktree`, which works under any CLI and makes the path explicit |
 | Restating `GLOBAL_RULES.md` or archetype rules in a definition | Prohibited — they arrive via `CLAUDE.md`; a copy drifts |
@@ -423,7 +491,8 @@ it.
 
 This is a single-CLI design kept convertible, not a proven vendor-independent one. Adopting
 a second CLI requires checking that its tool restriction and isolation give the same
-guarantees, not only converting the file format.
+guarantees, not only converting the file format, and adding that CLI's model names to the
+tier table template.
 
 ---
 
@@ -440,6 +509,8 @@ guarantees, not only converting the file format.
 - The orchestrator removes a worktree it created only when `git status` there is clean. It
   never force-removes, resets, or deletes a branch to clear a failure; it records the state
   and hands it to the human.
+- The `try-it` copy, `try-<short SHA>` in the same folder, is not a worktree: a plain copy
+  from `git archive`, with no `.git`, which its session removes when it ends.
 - Procedure: skill `orchestrate`.
 
 ---
@@ -460,6 +531,11 @@ section, never by editing someone else's text.
   is expected to change it.
 - States each task's review mode and why, and pairs tasks under `parallel with` only under
   the rule in §3.
+- States each task's effort and why: `light` when the change follows a pattern already in
+  the code; `deep` when the design is not settled by the requirement and the code, or a
+  mistake could lose data or open a security hole; `standard` otherwise. Names no model.
+- Turns each acceptance item it is given into a task naming the item's requirement; an item
+  the requirement's text does not cover is a `PRD:` question, not a task.
 - Asks nothing it can look up in the code. A question only the human can answer goes into
   its return as `BLOCKED`; one whose answer belongs in `PRD.md` starts `PRD:`.
 - On `BLOCKED`, leaves `PLAN.md` exactly as it found it — absent or unchanged — so no
@@ -505,6 +581,8 @@ section, never by editing someone else's text.
   done condition and the requirement's behaviour. When the agreed seam cannot show that
   behaviour, the reviewer verifies it another way within the requirement and reports the
   seam as a finding.
+- In an acceptance review the claim is every requirement in `PRD.md`: each Acceptance
+  example and each stated limit and error is run at head; file scope is not judged.
 - Records the commit at start and end; if it moved, the verdict is `unverified`. Evidence
   produced at another commit cannot support `approved`.
 - Never edits, formats, or fixes, inside or outside the reviewed tree; scratch work goes to a
@@ -532,6 +610,9 @@ section, never by editing someone else's text.
   by running the done condition and the requirement's behaviour through the agreed seam. A
   check the project does not configure is `n/a`; one that could not run is `not run` with
   the reason.
+- Both modes report, as `low`, added or changed lines that work but serve nothing the task
+  asks: an abstraction with one use and no stated reason, a comment that restates its
+  code, code nothing calls. Unchanged code is not searched for these.
 - `check` mode reports a defect it comes across but does not search past the task and its
   diff.
 - `adversarial` mode adds a counter-example search in the order security, data integrity,
@@ -548,6 +629,20 @@ section, never by editing someone else's text.
   whether they share data; whether it must work without a network; which files it reads or
   writes; whether it may ever be used commercially. It writes them into `PRD.md` and names no
   archetype, framework, or library there.
+
+**try-it**
+- Starts only when the acceptance review approved a commit and nothing but `state.md` and
+  `known-issues.md` changed after it.
+- Runs the app from a copy of that commit, never from the main checkout or a worktree,
+  with the test configuration the project documents, and removes the copy when it ends.
+- Turns each Acceptance example and each stated limit and error into one check in the
+  human's language: what to do, with the example's values, and what they should see.
+- Asks one item at a time; the human answers works, odd, or could not try, recorded in
+  their words and committed before the next item.
+- Asks once more about an odd item: the app differs from `PRD.md`, `PRD.md` is not what
+  they want, or next version. Only the human defers; an item not tried and not deferred
+  keeps the round open.
+- Fixes nothing and judges nothing for the human.
 
 **diagnose**
 - Reproduce, narrow, form one hypothesis, test it. No fix before a failing test shows the
@@ -571,12 +666,12 @@ section, never by editing someone else's text.
 | A definition that preloads skills | The same cost, paid on every spawn |
 | A verifier that fixes simple errors itself | It is then the author of what it approves |
 | A checkpoint stash in the author's working tree | Touches work the agent did not create |
-| An escalation chain of increasingly powerful agents | Three failures mean the model of the problem is wrong; a stronger agent repeats it faster |
+| An escalation chain of increasingly powerful agents, or a model raised automatically after a failure | Three failures mean the model of the problem is wrong; a stronger agent repeats it faster |
 | A coverage percentage as a done condition | Met by tests that assert nothing |
 | Work tracked in an external issue tracker | Files in the repository are the only interface |
 | Agents that message each other | Same reason |
 | Compressing a session to continue it | The session closes; `state.md` carries what matters |
-
+| Releasing first and trying the product afterwards | A desktop or mobile release cannot be changed once published, and a web release meets real users first; trying a local copy costs minutes |
 ---
 
 ## 9. Changes this design requires elsewhere
@@ -596,15 +691,37 @@ section, never by editing someone else's text.
   instead of `state.md`; only the orchestrator reads and reconciles it. A task worktree's
   copy of `state.md` is the one at `BASE` and is stale by construction.
 
+`rules/module-deployment.md` (done with the acceptance step): a version is proposed only
+while `state.md`'s `## Acceptance` is `passed`, for its `Try-it` commit or one after it.
+
 `CLAUDE.md` template: MUST bring `GLOBAL_RULES.md` and the archetype rule — or the project's
 own `rules/<project>.md` — into context, because that is the only way subagents receive
 them. It does so with `@` imports (`@GLOBAL_RULES.md`, `@rules/<archetype>.md`), which
 subagents receive; verified on Claude Code 2.1.332. It MUST also list the project's check
-commands, which the orchestrator passes to builders and reviewers, and each stack
-replacement with its ADR number.
+commands, which the orchestrator passes to builders and reviewers, each stack replacement
+with its ADR number, and a `## Run` section for `try-it`: `Setup` (install from the
+lockfiles, with test configuration), `Start` (start the app), `Open` (a local URL, or "a
+window opens").
 
 Skills to draft (step 7): `orchestrate`, `discover`, `handoff` (including the `state.md`
-template), `diagnose`, `adr`, `lockfile-conflict`. An agent definition that names a skill is not deployed until that
+template), `diagnose`, `adr`, `lockfile-conflict`, `try-it`. An agent definition that names a skill is not deployed until that
 skill exists.
 
-Skill for setting up a project (step 9-1): `project-setup`, with `project-rule.md` in its folder.
+Skill for setting up a project (step 9-1): `project-setup`, with `project-rule.md` and
+`model-tiers.md` in its folder. It also:
+
+- copies `model-tiers.md` into the project as `.claude/model-tiers.local.md` and adds that
+  path to `.gitignore`;
+- adds the archetype's package registries and runtime download hosts to
+  `sandbox.network.allowedDomains`, so that `Setup` and the builders' checks can install
+  inside the sandbox;
+- writes the `## Run` section of `CLAUDE.md` for the archetype.
+
+Its re-test in the test project adds: dependencies install in a task worktree with that
+allowlist while a host not on it is still refused; a `try-it` copy can be written to and
+removed from the worktrees folder; an app started there can be opened by the human — a
+window appears on the Windows desktop, or a local URL opens in the Windows browser; the
+model passed with a spawn is the one the subagent runs on.
+
+Tools manual (step 8): editing `.claude/model-tiers.local.md` and the template;
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overriding every passed model.
