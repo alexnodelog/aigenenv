@@ -207,7 +207,11 @@ the target branch's HEAD recorded when the plan was first approved, head the tar
 branch's HEAD now, and as its claim every requirement in `PRD.md` with its Acceptance
 examples, limits and errors. When it approves, the human tries the product in a `try-it`
 session. The app runs from a copy of the reviewed commit, made with `git archive` in the
-worktrees folder, which the session may already write. Each Acceptance example becomes a
+worktrees folder, which the session may already write, with its home folders moved into
+the copy so that nothing it stores reaches the human's real folders. What is tried is the
+source in WSL2, not the installer a release builds or the app on native Windows; the
+record says so, and the release workflow's own checks cover the built files. An item that
+needs a live service cannot be tried there, since the copy reaches none. Each Acceptance example becomes a
 plain-language check, and the human answers works, odd, or could not try. An odd item is
 asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
 wants (a discover session first), or the human defers it to a later version
@@ -365,7 +369,8 @@ is one shared file, and two tasks holding the same one are never paired under
 **Deletions are named at Plan.** A task that removes files lists each one by path. The
 human's approval of the plan is the explicit approval for deleting exactly those files.
 Any other deletion is still a Blocking action, and the builder returns `BLOCKED`. The
-`try-it` copy is not a repository file: the session that made it removes it.
+`try-it` copy is not a repository file: the session that made it removes it, after
+telling the human and getting their yes.
 
 **Done conditions are checkable as written.** Each states the command to run, the
 environment it needs, and the expected result. What no command can check states what to
@@ -510,7 +515,8 @@ tier table template.
   never force-removes, resets, or deletes a branch to clear a failure; it records the state
   and hands it to the human.
 - The `try-it` copy, `try-<short SHA>` in the same folder, is not a worktree: a plain copy
-  from `git archive`, with no `.git`, which its session removes when it ends.
+  from `git archive`, with no `.git`, which its session removes, with the human's yes,
+  when it ends.
 - Procedure: skill `orchestrate`.
 
 ---
@@ -634,14 +640,22 @@ section, never by editing someone else's text.
 - Starts only when the acceptance review approved a commit and nothing but `state.md` and
   `known-issues.md` changed after it.
 - Runs the app from a copy of that commit, never from the main checkout or a worktree,
-  with the test configuration the project documents, and removes the copy when it ends.
+  with the test configuration the project documents and its home folders inside the copy,
+  in its own process group, and stops that group and removes the copy, with the human's
+  yes, when it ends.
+- Says what was tried: the source in WSL2, not the installer or native Windows.
+- An item that needs a service in `PLAN.md`'s live checks is not tried; the human decides
+  what happens to it.
+- Reports an error in the app's log to the human as a fact, without judging the item.
 - Turns each Acceptance example and each stated limit and error into one check in the
   human's language: what to do, with the example's values, and what they should see.
 - Asks one item at a time; the human answers works, odd, or could not try, recorded in
   their words and committed before the next item.
-- Asks once more about an odd item: the app differs from `PRD.md`, `PRD.md` is not what
-  they want, or next version. Only the human defers; an item not tried and not deferred
-  keeps the round open.
+- Asks once more about an odd item, quoting the requirement's sentence beside the human's
+  words: the app differs from `PRD.md`, `PRD.md` is not what they want, or next version.
+  Only the human defers; an item not tried and not deferred keeps the round open.
+- When the app does not start, asks whether the run instructions, the computer, or the app
+  is at fault, suggesting what the log points to; only an app fault becomes a fix task.
 - Fixes nothing and judges nothing for the human.
 
 **diagnose**
@@ -719,9 +733,11 @@ Skill for setting up a project (step 9-1): `project-setup`, with `project-rule.m
 
 Its re-test in the test project adds: dependencies install in a task worktree with that
 allowlist while a host not on it is still refused; a `try-it` copy can be written to and
-removed from the worktrees folder; an app started there can be opened by the human — a
-window appears on the Windows desktop, or a local URL opens in the Windows browser; the
-model passed with a spawn is the one the subagent runs on.
+removed from the worktrees folder; with `HOME` and the `XDG_*` folders moved into the
+copy, `Setup` installs and the app writes nothing outside it; an app started there can be
+opened by the human — a window appears on the Windows desktop, or a local URL opens in the
+Windows browser; the model passed with a spawn is the one the subagent runs on. Any of
+these failing changes this design before the files derived from it are deployed.
 
 Tools manual (step 8): editing `.claude/model-tiers.local.md` and the template;
 `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overriding every passed model.
