@@ -53,7 +53,11 @@ Three subagents, two main-session skills. Nothing else is an agent.
 | `reviewer` | Subagent, in a detached worktree at the commit under review | Verify | The task text, the diff range, the check commands, the repository at that commit | Nothing in the repository | Reads `state.md` or `known-issues.md`; fixes what it finds |
 
 Supporting skills, loaded only when used: `handoff` (closing a session into `state.md`),
-`diagnose` (a bug whose cause is unknown; used by `builder` and by single sessions).
+`diagnose` (a bug whose cause is unknown; used by `builder` and by single sessions),
+`project-setup` (creating a project, choosing its archetype once `PRD.md` is approved,
+copying its rules, skills and agent definitions, and recording a stack replacement; run by
+the human in an interactive session), and `project-rule` (writing the project's own
+`rules/<project>.md` when no archetype fits; used by `project-setup`).
 
 **Small tasks use none of this.** One session does the task and the human reads the diff.
 
@@ -73,6 +77,8 @@ Supporting skills, loaded only when used: `handoff` (closing a session into `sta
 - **One reviewer with two modes**, not two agents. The isolation rules, inputs, and verdict
   are identical; only the depth differs. Two files would duplicate the part most likely to
   drift.
+- **Choosing the archetype is not an agent.** It needs the human's approval in a
+  conversation, as Discover does, so it is a skill the human runs in a session of its own.
 
 ---
 
@@ -81,6 +87,11 @@ Supporting skills, loaded only when used: `handoff` (closing a session into `sta
 ```
 human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
                                               │
+          ┌───────────────────────────────────┘
+          ▼
+[project-setup session] ──▶ archetype and modules, or none ──▶ human approves
+     │                       ADR in DECISIONS.md; rules, skills and agent definitions
+     │                       copied; CLAUDE.md imports the rule
           ┌───────────────────────────────────┘
           ▼
 [orchestrate] ──spawn──▶ planner ──▶ PLAN.md ──▶ human approves
@@ -101,6 +112,20 @@ human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
      └─ planner BLOCKED              → ask the human, record the answer, respawn the planner
                                        (a NEEDS starting "PRD:" goes back to a discover session)
 ```
+
+**The archetype is chosen before planning.** `project-setup` runs right after `PRD.md` is
+approved, in the same session or a new one, never inside an orchestrator session. It
+matches the facts in `PRD.md` against the archetypes and proposes one with its modules, or
+none; the human approves; it records the choice as an ADR, copies the files, and adds the
+rule to `CLAUDE.md`'s imports. When none fits, it writes `rules/<project>.md` with
+`project-rule`. The orchestrator does not spawn the planner until `CLAUDE.md` imports an
+archetype rule or the project's own rule: subagents receive rules only through `CLAUDE.md`.
+
+**A stack entry that cannot be used.** When a planner or builder finds that a requirement
+needs something the archetype rule's stack does not allow, it returns `BLOCKED` naming the
+entry and the requirement. The orchestrator stops. The human runs `project-setup` in a
+session of its own, which records the replacement as an ADR and lists it in `CLAUDE.md`;
+the orchestrator records the human's answer, and the planner or builder is respawned.
 
 **One task, one human checkpoint.** Every task ends with a reviewer verdict and the human
 merging its branch. The next task that depends on it starts only after that merge. This is a
@@ -255,6 +280,7 @@ One writer per file at any moment. This is what makes parallel builders mergeabl
 | `PLAN.md` | `planner` | Each task names: its requirement (identifier, or heading verbatim), what blocks it, file scope, files to delete, seams under test, done condition, review mode with its reason, `parallel with`. Live checks sit in their own section, each marked `human-run` when it can cost money or message a real person. The planner has no `Bash`; the orchestrator commits the file before asking the human to approve it |
 | Code, tests | `builder`, on `task/<id>` only | |
 | `DECISIONS.md`, `README.md`, `.env.example` | `builder`, in the commit that caused the change, when the task's file scope includes the file | See "Shared records" below |
+| `CLAUDE.md`; the copied rules, skills and agent definitions; `rules/<project>.md` | `project-setup` session | Also writes the ADR for the archetype choice or a stack replacement. No subagent and no orchestrator changes these files |
 | `state.md` | `orchestrate`; when no orchestrator is running, the single session that is — including the `discover` session recording the PRD approval | Committed only on the branch tasks merge into, at every transition. Task branches never change it |
 | `known-issues.md` | `orchestrate`, after the human decides to defer | Same branch as `state.md`. A subagent proposes — a builder in `NOTES`, a reviewer in `FINDINGS` — never writes |
 | Review verdict | Nobody writes a file | The orchestrator records it in `state.md`; the approved verdict line goes into the merge commit message the human makes |
@@ -516,6 +542,11 @@ section, never by editing someone else's text.
 - One question at a time; facts it can look up are not asked.
 - Ends only when every open question is answered. Unanswered becomes out of scope, written
   as such, never deferred silently.
+- Asks for the facts that decide the archetype: whether the product is installed on a PC,
+  opened in a browser, used on a phone, or installed into an AI coding tool; who uses it and
+  whether they share data; whether it must work without a network; which files it reads or
+  writes; whether it may ever be used commercially. It writes them into `PRD.md` and names no
+  archetype, framework, or library there.
 
 **diagnose**
 - Reproduce, narrow, form one hypothesis, test it. No fix before a failing test shows the
@@ -564,11 +595,15 @@ section, never by editing someone else's text.
   instead of `state.md`; only the orchestrator reads and reconciles it. A task worktree's
   copy of `state.md` is the one at `BASE` and is stale by construction.
 
-`CLAUDE.md` template: MUST bring `GLOBAL_RULES.md` and the archetype rule into context,
-because that is the only way subagents receive them. It MUST also list the project's check
-commands, which the orchestrator passes to builders and reviewers. The import mechanism is not yet
-verified.
+`CLAUDE.md` template: MUST bring `GLOBAL_RULES.md` and the archetype rule — or the project's
+own `rules/<project>.md` — into context, because that is the only way subagents receive
+them. It does so with `@` imports (`@GLOBAL_RULES.md`, `@rules/<archetype>.md`), which
+subagents receive; verified on Claude Code 2.1.332. It MUST also list the project's check
+commands, which the orchestrator passes to builders and reviewers, and each stack
+replacement with its ADR number.
 
 Skills to draft (step 7): `orchestrate`, `discover`, `handoff` (including the `state.md`
 template), `diagnose`, `adr`, `lockfile-conflict`. An agent definition that names a skill is not deployed until that
 skill exists.
+
+Skills for setting up a project (step 9-1): `project-setup`, `project-rule`.
