@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write or update state.md, the handoff file for Standard work. Use when a session doing Standard work is about to end or is running low on context; when the human says to stop, pause, wrap up or hand over; when the human approves PRD.md or PLAN.md, or tells you to skip a phase, and that must be recorded; when the orchestrator records a plan or task transition; or when state.md is missing, or disagrees with git, at the start of Standard work. Not for Small tasks, and never from inside a task worktree.
+description: Write or update state.md, the handoff file for Standard work. Use when a session doing Standard work is about to end or is running low on context; when the human says to stop, pause, wrap up or hand over; when the human approves PRD.md or PLAN.md, or tells you to skip a phase, and that must be recorded; when the orchestrator records a plan, task or acceptance transition; when a try-it session records what the human found; or when state.md is missing, or disagrees with git, at the start of Standard work. Not for Small tasks, and never from inside a task worktree.
 ---
 
 # handoff
@@ -11,7 +11,8 @@ results — come from `git` and the files, never from what the session remembers
 come from the human, recorded as the human stated them, with the date.
 
 This skill owns the file's format and how it is written. When to record which transition
-in an orchestrated run is the `orchestrate` skill's.
+in an orchestrated run is the `orchestrate` skill's; what a try-it session records is the
+`try-it` skill's.
 
 ## 1. Who writes it
 
@@ -20,6 +21,7 @@ in an orchestrated run is the `orchestrate` skill's.
 | A single session doing Standard work | That session | The branch it works on |
 | A discover session recording the `PRD.md` approval | That session | The branch tasks will merge into |
 | An orchestrated run | The orchestrator only, at every transition, before acting | The branch tasks merge into |
+| A try-it session | That session: `## Acceptance` and `## Next` only, and `known-issues.md` for items the human defers | The branch tasks merge into |
 
 A subagent never writes `state.md`; it reports in its return message. A Small task that
 begins and ends in one session has no `state.md` and does not create one.
@@ -56,12 +58,15 @@ Uncommitted: <paths and what they are | none>
 Status: drafting | awaiting approval | approved | blocked
 Target: <the branch tasks merge into>
 Needs: <the open decisions | none>
+Model: planner deep → <alias | session>
 
 ## Tasks
 ### <task id>
 Status: <one task state>
 Branch: task/<id>  Worktree: <path relative to the repository root>
 Base: <full SHA>  Last commit: <full SHA | none>
+Effort: <light | standard | deep>, from PLAN.md | raised by the human YYYY-MM-DD
+Model: builder <tier> → <alias | session>; reviewer <tier> → <alias | session>
 Baseline: <command → exit code for each check failing at Base | none>
 Review: <verdict> @ <full SHA>, <mode> | none
 Findings:
@@ -73,30 +78,57 @@ Human:
 Live checks approved: <check, for which run | none>
 Merged: <merge commit SHA>; check: <verdict stands | re-review (other commits | merge edits): verdict> | none
 
+## Acceptance
+Status: <one acceptance state>
+Base: <full SHA: the Target's HEAD when the plan was first approved>
+Review: <verdict> @ <full SHA>, check | none
+Model: reviewer standard → <alias | session>
+Findings:
+- <severity> <file:line> <what> → <the human's decision: new task | known-issues | pending>
+Try-it: <full SHA tried | none>
+Items:
+- <requirement id> <the check, in a few words> → works | odd: <what the human saw> → fix task | PRD | next version | not tried → next version | pending
+Human:
+- YYYY-MM-DD: <answer or direction>; fix: <task ids> for <requirement ids>
+
 ## Exposure
 - <risk accepted without a way back, and where it is recorded | none>
 
 ## History
 - YYYY-MM-DD <what landed> @ <full SHA>; verified by <checks or verdict>
 - YYYY-MM-DD task <id> done: approved @ <full SHA>, merged @ <full SHA>; check: <verdict stands | re-review: verdict>
+- YYYY-MM-DD acceptance passed @ <full SHA>; deferred: <requirement ids | none>
 ```
 
 - `## Next` is always first and always one action. A list of next steps is a plan, and plans
   live in `PLAN.md`. When the action starts with a skill, `## Next` names it
-  ("Start orchestrate in a new session", "Continue discover: <question>").
+  ("Start orchestrate in a new session", "Run try-it in a new session",
+  "Continue discover: <question>").
 - Nothing from `PRD.md`, `PLAN.md`, `DECISIONS.md` or a commit is copied in; it is named by
-  path, requirement or task id, or SHA.
+  path, requirement or task id, or SHA. Acceptance items name the requirement id and the
+  human's words, not the requirement's text.
 - Sections that do not apply are left out: a single session with no `PLAN.md` has no
-  `## Plan` or `## Tasks`, and records what it just verified in `## History`.
+  `## Plan`, `## Tasks` or `## Acceptance`, and records what it just verified in
+  `## History`.
 - Task states, exactly these words: `planned`, `spawned`, `built`, `reviewing`, `approved`,
   `changes required`, `unverified`, `blocked`, `struck out`, `merged`, `integration failed`,
   `done`.
+- Acceptance states, exactly these words: `pending`, `reviewing`, `review approved`,
+  `changes required`, `unverified`, `trying`, `passed`.
+- `Effort` is copied from `PLAN.md`. It changes only by a plan amendment, or by the human's
+  direction after `STRUCK_OUT`, recorded under `Human` as `effort: <tier>` with the date.
+- `Model` records the tier and what was passed at the latest spawn of each role: the alias,
+  or `session` when none was passed.
 - `Baseline` is copied from the first builder's return and never changed afterwards.
 - `Attempts` and `Human` keep every entry across sessions; a new session never clears them.
 - Only a `done` task is folded: its section is replaced by one `## History` line with the
   task id, the approved commit, the merge commit and the merge-check result. Its medium and
   low findings are decided by then. Every other state keeps its full section.
 - A task sent back to `planned` by an amended plan keeps its section; only `Status` changes.
+- An acceptance round is folded when a new one starts after `passed`: one `## History` line
+  with the passed commit and the deferred requirement ids, then `Review`, `Findings`,
+  `Try-it`, `Items` and `Human` start empty. `Base` is kept. A round that has not passed is
+  never folded: its odd and not-tried items are what the next try-it checks again.
 - An approval is never overwritten. A new approval of the same file adds a line, and the
   earlier line is marked `superseded` with the date.
 - `## History` is append-only, newest last.
@@ -145,9 +177,11 @@ means stop and ask.
    For each task in `spawned`, `built` or `reviewing`, its worktree appears in
    `git worktree list` and `Last commit` equals `git rev-parse task/<id>`. For each task in
    `approved`, the `Review` SHA equals `Last commit`: a verdict covers one commit only.
-   `## Next` is one action.
-2. Stage `state.md` alone, by name: `git add state.md`. In an orchestrated run, also
-   `known-issues.md` when the human deferred something in this step.
+   When `## Acceptance` is `review approved`, `trying` or `passed`, its `Review` SHA is an
+   ancestor of HEAD, and in `trying` or `passed` `Try-it` equals that SHA. `## Next` is one
+   action.
+2. Stage `state.md` alone, by name: `git add state.md`. In an orchestrated run or a try-it
+   session, also `known-issues.md` when the human deferred something in this step.
 3. `git commit -m "docs(state): <the next action, shortly>"`.
 4. Never commit `state.md` on a `task/<id>` branch or in a task worktree.
 
