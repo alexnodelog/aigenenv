@@ -734,9 +734,9 @@ restriction on the Free plan. Neon has no Korean region; the nearest is Singapor
 (`aws-ap-southeast-1`), and a project's region cannot be changed after creation. An app
 holding personal data records the region in `DECISIONS.md`.
 
-The Neon account is created directly and connected to Vercel through the Neon-managed
-integration. The Vercel-managed integration bills through Vercel and ties the database to
-the Vercel account, so leaving Vercel would mean moving the data.
+The Neon account is created directly, and its connection string is set in Vercel's
+environment variables by hand. The Vercel-managed integration bills through Vercel and
+ties the database to the Vercel account, so leaving Vercel would mean moving the data.
 
 **Streamlit Community Cloud.** Its terms prohibit business or commercial use and the
 processing of sensitive personal data. It is listed only for personal learning projects
