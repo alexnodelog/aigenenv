@@ -459,6 +459,8 @@ problem big enough to justify it?
   API calls. Three implementations behind one interface is a last resort and needs an ADR
   naming why no library covers it.
 - An unmaintained dependency MUST NOT be adopted. Check the last release date.
+- A dependency's licence, and a service's terms, MUST permit how the project is used and
+  distributed, commercial use included. Check them at the source, not from memory.
 - A dependency with an unpatched known vulnerability MUST NOT ship.
 
 ---
@@ -574,6 +576,14 @@ selects a documented alternative, will be non-obvious later, or reverses an earl
 decision. Entries are append-only; a reversal is a new entry, and the superseded one stays
 with its status changed. A rule in this document that was deliberately broken is recorded
 the same way, with its reason, or it did not happen.
+
+**Replacing a stack entry.** The archetype rule's stack is the project's stack. An entry in
+it, Prohibited ones included, is replaced only by an ADR the human approved, naming the
+`PRD.md` requirement that needs the change or the reason the entry no longer holds — never
+to escape a failing build or test (§5.2). `CLAUDE.md` lists each replacement with its ADR
+number, and that line takes the place of the archetype rule's entry. A project with no
+archetype keeps its stack in its own `rules/<project>.md`, in the archetype rules' section
+structure.
 
 Procedure: skill `adr`.
 
