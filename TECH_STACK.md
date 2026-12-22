@@ -79,6 +79,7 @@ Hosting follows the use recorded in the PRD's Constraints (§6), not the archety
 | Module | File | Adds |
 |---|---|---|
 | AI / RAG | `rules/module-ai-rag.md` | An open-source model run on the user's own PC, over the user's own files, with nothing leaving the machine |
+| Local model | `rules/module-ai-local.md` and `rules/module-model-fetch.md`, together | Downloading open-weight models and serving them on 127.0.0.1 to other programs on the same PC |
 | Deployment | `rules/module-deployment.md` | Release automation, signing, distribution |
 
 **Agent Plugin against the others.** Pick it when the thing being built is installed into
@@ -929,6 +930,80 @@ carry no plan restriction in GitHub Docs.
 2 December 2026 because it runs with the base repository's secrets. It is prohibited here
 regardless of visibility.
 
+### 7.3 Local Model Module
+
+Applies when a `pc-app-python` product serves open-weight models to other programs on the
+same PC. Two rule files, always copied together: `module-model-fetch.md` gets a model onto
+the PC, `module-ai-local.md` runs and serves it. A program that only *calls* the server does
+not use them.
+
+| Category | Default | Alternative | Prohibited |
+|---|---|---|---|
+| Archetype | `pc-app-python`, one installer, one window; download and serving in separate processes | — | Two products; a command-line interface; a local web page |
+| Model runtime | llama.cpp `llama-server`, official release, CPU build, bundled, one process per model | The official Vulkan or CUDA build | Ollama, LM Studio; vLLM; `llama-server` router mode; a runtime that updates itself |
+| Address and key | `127.0.0.1`, fixed port per role, one key per installation in a key file | — | Any other address; a new port or key at every launch; a key on the command line |
+| Connection for callers | `endpoint.json` and `api-key` in one per-user folder | — | A caller guessing a port; a copy of the key in the caller's settings |
+| Hub client | `huggingface_hub`, exact version, `hf-xet` off | An HTTP client on the Hub API | `git lfs`, `snapshot_download`, a runtime's download option, a mirror |
+| Model source | The model's own developer, commit and SHA-256 pinned in a catalog shipped with the app | — | Re-uploaders and third-party quantisers; ranking by downloads |
+| Model formats | GGUF; ONNX for OCR and layout models | safetensors | Pickle-based weights; anything that runs code on load |
+| Offline PC | One bundle file made by the same app on another PC, checked against the catalog inside the app | — | Watching folders or USB drives; pairing two PCs |
+
+**Why `llama-server` here and a child process without a port in §7.1.** Section 7.1 keeps the
+model private to one app, so it opens nothing. This module exists to let other programs use
+the model, and what they all speak is HTTP. One server also means one copy of a
+multi-gigabyte model in memory instead of one per app.
+
+**Why fixed ports and a lasting key.** A coding agent's configuration names an address and a
+key. If either changed at each launch, the connection would break each time the model app
+restarted. The key file is readable by the user only, so an account that isolates an
+agent's commands cannot read it. A program running as the same user can; that is accepted.
+
+**Why the option list is closed.** Checked on 22 December 2026 in the server's documentation
+and source: it can run shell commands and edit files (`--tools`, `--agent`), start other
+programs (MCP), fetch web addresses named in a request when an image model is loaded, keep
+prompts on disk, and take nearly every option from an environment variable. Its default CORS
+setting reflects any origin. Upstream's security policy does not cover the router, MCP, the
+built-in page, or features marked experimental. So the app passes a fixed list and an empty
+environment.
+
+**Why the runtime needs its own advisory check.** The scan of §7.2 reads lockfiles, and this
+is a binary. In 2026 the server had a use-after-free reachable by a request
+(CVE-2026-107183, fixed in build b11393) and one in the idle-sleep option (CVE-2026-43631).
+No build older than b11393 is acceptable.
+
+**Why a hash is not enough for GGUF.** The chat template inside the file is a small program
+that shapes every prompt. An altered template leaves the weights intact and passes a hash
+check when the altered file is what was published. Hence three layers: the developer's own
+file only, comparison with the developer's original template, and
+`--chat-template-file` at run time, which replaces the template in the file. Recent
+llama.cpp refuses repeated or NUL-bearing keys; the app checks anyway, so that an older or
+different runtime makes no difference. A backdoor trained into the weights passes all
+three; trial questions before a release and a PC with no network are what remains.
+
+**Why `hf-xet` is off.** `huggingface_hub` installs it by default and transfers through it. It is
+native code, so a network guard written in Python does not see its connections, and it uses
+hosts of its own. With it off, downloads go through the library's Python HTTP client, which
+reads the operating system's certificate store and lets the app check every request and
+redirect. The cost is speed on very large files.
+
+**Hosts.** The Hub publishes no fixed list of download hosts, and has changed them without
+notice. The app records the ones it uses and says "update the app" when a new one appears.
+
+**Download counts.** The Hub's `downloads` value covers 30 days and includes automatic requests,
+`HEAD` among them. It can be shown for reference and says nothing about quality in Korean.
+
+**Published hashes.** The Hub shows the SHA-256 of each large file on the file's page and
+returns the same value through its API. The catalog copies it at a pinned commit when an
+entry is written, so a later replacement no longer matches.
+
+**OpenCode.** Its current documentation supports `{file:path}` in the configuration, so the key
+stays in its own file, and it still reads the earlier configuration format. The switches,
+read on 22 December 2026 from the published packages 1.19.6 and 2.6.6: sharing is
+`"share": "disabled"` in both; the update check is `"autoupdate": false` in 1.x and
+`"update": "disable"` in 2.x; the model list download is the environment variable
+`OPENCODE_DISABLE_MODELS_FETCH=1` in both, and the 2.x documentation does not mention it.
+The first project confirms them again for the version it tests.
+
 ---
 
 ## 8. Cross-Cutting Architecture Requirements
@@ -1104,6 +1179,8 @@ session on every host the plugin claims to support.
 | Model files (GGUF) | Disk — AI/RAG | Multi-gigabyte. Downloaded on the online machine, carried to the offline PC, SHA-256 checked there |
 | CUDA toolkit / GPU drivers | System — AI/RAG, optional | CPU inference works; GPU is a speed choice. A GPU build of llama-cpp-python needs the matching toolkit at build time |
 | llama-cpp-python, sqlite-vec, psutil | Project dependencies | Locked in `uv.lock` |
+| `llama-server` release archive | Bundled by the build — Local model | Version, archive and file SHA-256, and advisory check recorded in `DECISIONS.md` |
+| huggingface_hub, psutil | Project dependencies — Local model | Locked in `uv.lock` |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
 | age | System and CI — apps whose data users cannot recreate | Tagged release, version, SHA-256 and the backup public key recorded in `DECISIONS.md`. The private key stays on the human's machine with one offline copy |
@@ -1154,6 +1231,7 @@ that. On a restricted or filtered network, the column that matters is the middle
 | `mobile` | Network, including Gradle's first dependency fetch | **Offline once the Gradle cache is warm** | Android: CI. iOS: network, deferred |
 | `agent-plugin` | Network | **Fully offline** for the executable's own tests and the Inspector; **network to test the bundle**, since the host's model is a cloud service | Network |
 | AI/RAG module | Network on the development machine: packages and model files | **Fully offline** | Installer and model files carried to the offline PC; SHA-256 checked there |
+| Local model module | Network on the development machine: packages, the runtime archive, model files | **Fully offline** | CI build. The user's PC needs the network only while downloading a model; without it, a bundle from another PC |
 
 Two rules follow from this table.
 

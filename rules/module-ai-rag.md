@@ -11,8 +11,10 @@ the user's documents. Where both speak, the stricter applies. This file holds on
 **Alternative** = allowed with an ADR; **Prohibited** = never chosen or proposed by the agent on its own; adopted only by an ADR the human approved (`GLOBAL_RULES.md` §12).
 The §1 Prohibited column covers technology choices only; every other prohibition sits with the rule it belongs to.
 
-Not this module: using an AI tool to write the code (`GLOBAL_RULES.md`), or a product that
-calls a hosted model (no rule yet; the first such project decides it by ADR).
+Not this module: using an AI tool to write the code (`GLOBAL_RULES.md`); an app that serves
+models to other programs on the PC (`rules/module-ai-local.md` with
+`rules/module-model-fetch.md`); or a product that calls a hosted model (no rule yet; the first
+such project decides it by ADR).
 
 ---
 
