@@ -117,3 +117,27 @@ alone but wrong together. That place, or pair, is the cause under investigation.
   answer from what they saw: when it was first seen, whether it happens for every user,
   record or machine, what changed around that time, what the screen shows. Never ask the
   human to find the cause in the code. If no such question exists, offer no A.
+- Before stopping, §6 applies.
+
+## 6. Incident ledger
+
+Only when `PRD.md`'s `## Constraints` has both `Security level: production` and
+`institution adoption is possible`: a diagnosis that ends — with a fix (§4) or a stop (§5) —
+appends one line to `incidents.md` at the repository root, creating the file with its header
+if it is missing:
+
+```markdown
+| Date | Symptom | Cause | Fix |
+|---|---|---|---|
+| YYYY-MM-DD | <what the user saw, from the report or the app's log> | <the place found in §2, or "not found"> | <what the fix changed — the commit holding this line is the fix — or "stopped: <STRUCK_OUT / BLOCKED / the human's choice>"> |
+```
+
+- Append only. Never change or remove an earlier line.
+- No personal data and no secret in the line: describe the symptom, not the record it hit.
+- A fix commits the line together with the test and the fix. A single session that stops
+  commits the line alone.
+- A builder writes the file only when its task's file scope includes `incidents.md` — the
+  planner puts it there for bug-fix tasks under the two Constraints lines — and only with a
+  fix. A builder that stops, or whose scope lacks the file, puts the line in `NOTES` as
+  `INCIDENT: <line>`; it is recorded with the task in `state.md`, and the task that later
+  fixes the bug writes it into `incidents.md` with its own result.

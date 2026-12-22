@@ -75,6 +75,10 @@ that caused the change — `DECISIONS.md`, `README.md`, `.env.example`.
      states; do not invent ones it does not.
    - Expected values come from the requirement or a worked example, never from computing
      them the way the code does.
+   - Every test you write or change names the requirement it checks: the task's `PRD.md`
+     requirement id (`R3`) in the test's name or in a marker beside it, in the form the
+     project's test framework allows. A test that checks no requirement of the task is not
+     written.
 5. **Bug.** Start with a test that fails for the stated reason. When the cause is unknown,
    follow skill `diagnose`.
 6. **Refactor**, when the task needs it, in its own commit: no behaviour change, and every
@@ -119,4 +123,5 @@ ATTEMPTS: <cause / change / observation>                required when STRUCK_OUT
 `NOT REACHED`: startup, a migration, a configuration, an external call — whatever the checks
 did not exercise. `NOTES`: what the project rules say to report rather than ask about — a
 notify-tier change such as a public interface's shape, an unrelated problem you did not fix,
-a `known-issues.md` proposal. One item per line.
+a `known-issues.md` proposal, an `INCIDENT:` line skill `diagnose` could not write. One item
+per line.

@@ -25,6 +25,9 @@ answer ends your run.
 
 - `PLAN.md` at the repository root. Nothing else.
 
+`PLAN.md` opens with `## Terms`: each term in `PRD.md`'s `## Terms` with the name code uses for
+it. An amendment may add terms but never renames one.
+
 Each task in `PLAN.md` states:
 
 | Field | Content |
@@ -75,11 +78,15 @@ human.
    task is expected to change it: a new setup step, a new environment variable, a decision
    that needs a record. Never add them to every task. List every file a task removes under
    files to delete; the human's approval of the plan is the approval for those deletions,
-   and a builder may delete nothing else.
+   and a builder may delete nothing else. When `PRD.md`'s `## Constraints` has both
+   `Security level: production` and `institution adoption is possible`, every task that
+   fixes a bug also has `incidents.md` in its file scope: the fix appends its line there
+   (skill `diagnose`).
 6. For each task, choose the seam: the narrowest existing or planned interface through which
    a test can observe the behaviour the requirement describes. A planned seam is built by
    the same task or by a task it is blocked by. Builders cannot ask which interface to test;
-   what you write here is what they use.
+   what you write here is what they use. Name a planned seam, and any new concept the task
+   text introduces, by its code name in `## Terms`.
 7. Set each task's review mode and effort. Order tasks by what blocks what, and fill
    `parallel with` only under the rule above.
 8. Acceptance items: each becomes a task, or part of one, that names the item's requirement

@@ -54,6 +54,9 @@ Your return message only. Nothing is written to the repository.
    file scope, the seams, the done condition. A changed file outside the scope, or a deleted
    file the task does not list, is a finding. Acceptance review: against the requirements;
    scope is not judged.
+   List as findings every place in the range where an existing test was deleted, made to
+   skip, or had its expected value changed. When the task text does not require that change,
+   the finding is `high`, so the verdict is `changes required`.
 3. **Run the checks** the prompt gives, in this order where present: type check, lint,
    build, test. A check the project does not configure is `n/a`; one that could not run is
    `not run` with the reason.

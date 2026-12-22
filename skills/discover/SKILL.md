@@ -44,6 +44,9 @@ without asking anyone.
 ## Users
 - <who uses it, how often, on what device or setting>
 
+## Terms
+- <term the human uses> — <what it means in this project> | none
+
 ## Requirements
 ### R1: <one behaviour, as the user sees it>
 - Acceptance: <input or situation> → <expected result>; at least one worked example
@@ -51,6 +54,12 @@ without asking anyone.
 
 ## Constraints
 - <stated by the human: where it runs, network, data it keeps, use, code visibility, deadlines | none>
+- Security level: verification | production
+- Security: <admin functions; critical functions; file upload and download; institution security testing or audit — each, or none>
+- AI: <what the AI does; autonomy: drafts only | answers directly | acts for the user; actions that need a person's approval; harm when it is wrong; where the model runs: this PC | outside service | institution server; cost limit> | no AI feature
+- institution adoption is possible   ← only when §4 step 7 says so
+- Personal information impact assessment: <threshold met, and which answer met it> | <date the institution completed it>   ← only when §4 step 7 says so
+- Pilot started: YYYY-MM-DD   ← only after §4 step 8
 
 ## Out of scope
 - <item> — not wanted | later | unanswered, YYYY-MM-DD
@@ -65,6 +74,12 @@ without asking anyone.
   commit trace to them. A dropped requirement moves to `## Out of scope`.
 - Acceptance examples use concrete values. They are the source of the builder's expected
   results, so "works correctly" is not an example.
+- `## Terms` lists the words this project gives a specific meaning: one meaning per term,
+  one term per meaning. Requirements use the listed term, never a synonym. Code names are
+  not given here; the planner sets them.
+- The `Security level`, `institution adoption is possible`, impact-assessment and `Pilot
+  started` lines are written exactly as in the template, in English, whatever language the
+  rest is in: the project rules read them.
 - A quality the human wants — fast, easy, secure, reliable — becomes a requirement only in
   a checkable form the human agrees to: a number ("results within 2 seconds for 10,000
   rows"), an example ("a first-time user finds the export button without help"), or a rule
@@ -93,6 +108,10 @@ without asking anyone.
    | Data | What is entered, shown and kept; which existing files it reads or writes; for how long; whether it must survive a reinstall; what deleting it removes; whether it can be exported or restored; whether any of it is sensitive personal data |
    | Where it runs | Installed on a PC, opened in a browser, used on a phone, or installed into an AI coding tool; with or without a network; who installs it |
    | Commercial use | Which of three uses it has: **personal** — only the human and people close to them, for no job, organization or income; **work** — for an employer, a public body or any organization, even when nothing is charged; **revenue** — it is sold, charges for use, or is run for a business |
+   | Security level | Asked apart from the use: **verification** — only the human and a few people around them, no real work data or real personal data, not run as a service on an internal server or in public; **production** — a real service on an internal server, a public service real users use, or real work data or personal data. A personal project is usually verification, but a public service that takes sign-ups is production |
+   | Security | Whether there are admin functions; which functions are critical — changing a password or e-mail, changing permissions, deleting, admin actions; whether files are uploaded or downloaded; whether an institution will test it for security weaknesses or audit it |
+   | AI | Only when the product has an AI feature: what the AI does; its autonomy — drafts only, answers directly, or acts on the user's behalf; which actions need a person's approval; the harm when it is wrong; where the model runs — this PC, an outside service, or an institution's server; the cost limit |
+   | Public institution | Only when the use is work: step 7 |
    | Code visibility | Whether the source code may be public on GitHub, or must stay private |
    | Outside services | Anything it sends to or receives from another system; any cost or message it can cause; what the user sees when the call fails or its result is unknown |
    | Errors and edges | Empty input, wrong input, too much input, no network; the same action twice or at once; dates and times — whose time zone; a step that fails halfway — what is kept and whether it can be run again |
@@ -100,8 +119,8 @@ without asking anyone.
    | Model answers | Only when the product answers with a model: how a right answer is judged, with example questions and expected answers |
    | Not wanted | What it must not do, and what can wait |
 
-   For a new project, Users, Where it runs, Commercial use and Code visibility are always
-   settled unless the request already does so: after approval, `project-setup` chooses the
+   For a new project, Users, Where it runs, Commercial use, Security level and Code
+   visibility are always settled unless the request already does so: after approval, `project-setup` chooses the
    project's archetype and its hosting from them, and cannot choose without them. Their
    answers go under `## Users` and `## Constraints`. The Commercial use question gives the
    three uses with their meanings as its choices, and says that a tool for the human's own
@@ -139,7 +158,38 @@ without asking anyone.
    is kept, who may see it, how long it is kept and how it is deleted, and whether it ever
    leaves the product. Each answer becomes a requirement or a constraint; an unanswered one
    follows step 4. The task that builds it writes the ADR.
-6. Whenever the session stops before approval — the human pauses, the session is running
+6. A product with an AI feature has the AI row asked in full: a requirement about the AI
+   cannot be planned without it. Each answer goes on the `AI:` line; an unanswered one follows
+   step 4.
+7. **Public institution.** When the use is work, ask in turn, each with its choices and one
+   line on what each changes:
+   - "나중에 소속 공공기관의 정식 서버에 들일 수도 있나요?" — A. 예 B. 모름 C. 아니요. For A
+     or B, write `institution adoption is possible`: the permission structure is left open and
+     the records the institution's deliverables need are kept, at almost the same speed. A
+     company's work or the human's own work tool, not a public institution's, is C.
+   - "만들거나 써 보는 동안 실제 업무 문서나 개인정보를 넣게 되나요?" — the answer sets the
+     security level (yes is production).
+   - With `institution adoption is possible` and real personal data: the number of data
+     subjects (roughly), whether sensitive data or unique identifiers (such as resident
+     registration numbers) are kept, and whether it links with other systems. When an answer
+     meets a threshold of the Personal Information Protection Act Enforcement Decree, Article
+     35 — sensitive or unique identifying data of 50,000 people or more; 500,000 or more after
+     linking; 1,000,000 or more — write the impact-assessment line with the threshold and
+     the answer that met it, and tell the human: development goes on with synthetic data, and
+     the change to production stops until it is resolved (step 8).
+8. **Change to production.** When this session changes `Security level: verification` to
+   `Security level: production`:
+   - If an impact-assessment line records a threshold, stop. Show which answer met which
+     threshold, and the three ways out: the answer was wrong and is corrected; the institution
+     completed the assessment (write its date on the line); or the scale is reduced below the
+     threshold. Running discover again re-checks that line first and, once resolved, goes on
+     without asking the rest again.
+   - With `institution adoption is possible` and a web app with a server: confirm from the
+     code or `PRD.md` that a requirement exists for the admin page showing unique visitors,
+     page views, sessions and views per page; if not, add it as a requirement. Write
+     `Pilot started:` with today's date, and tell the human that from now the pilot log and
+     the incident ledger (`incidents.md`) are kept automatically.
+9. Whenever the session stops before approval — the human pauses, the session is running
    out of room, or anything else — run skill `handoff` with
    `## Next`: `Continue discover: <the next open question>`.
 
@@ -155,7 +205,10 @@ without asking anyone.
    - No requirement names an archetype, framework, library or design.
    - For a new project, `## Users` and `## Constraints` say who uses it and whether they
      share data, where it runs, whether it needs a network, its use — personal, work or
-     revenue — and whether its code may be public.
+     revenue — its security level, and whether its code may be public.
+   - When the use is work, step 7's first question is answered.
+   - When the product has an AI feature, the `AI:` line has every item.
+   - `## Terms` is present, even if it holds only `none`.
 2. Commit it alone. `git diff --cached --name-only` must print nothing before you start; if
    it lists files, stop and ask, since they are not this session's. Then `git add PRD.md`,
    confirm the same command now prints only `PRD.md`, and
@@ -168,7 +221,8 @@ without asking anyone.
    into, and set `## Next`:
    - `Run project-setup to choose the archetype` when `CLAUDE.md` imports no archetype
      rule and no `rules/<project>.md`, or when this version changed who uses it, where it
-     runs, its network need, its use or its code visibility;
+     runs, its network need, its use, its code visibility or `institution adoption is
+     possible`;
    - otherwise `Start orchestrate in a new session`.
 
    If this session was reopened by the planner, set the plan `Status` to `blocked` with
