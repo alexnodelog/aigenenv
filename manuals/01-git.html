@@ -164,6 +164,12 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 }
 /* ===== 기본값 끝 ===== */
 </style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 <div class="layout">
@@ -214,6 +220,7 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
     <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
@@ -446,7 +453,7 @@ http.sslbackend=schannel     (기관 PC)</pre>설정 이름은 소문자로 보�
 <!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
 <section class="card" id="commands">
   <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
-  <p>AIGenEnv에서는 <b>커밋(메시지 포함)·갈래 만들기·푸시를 에이전트가 합니다.</b> 사람이 직접 치는 명령은 "보기"와 "병합"뿐입니다. 아래 명령은 모두 프로젝트 폴더에서 실행합니다(VS Code로 프로젝트를 열고 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>을 열면 프로젝트 폴더에서 시작합니다).</p>
+  <p>AIGenEnv에서는 <b>커밋(메시지 포함)·갈래 만들기·푸시를 에이전트가 합니다.</b> 단, 비공개 저장소를 GitHub 무료 계정으로 쓰면 푸시는 사람이 합니다(<a href="02-github.html#visibility">매뉴얼 02</a>). 그 밖에 사람이 직접 치는 명령은 "보기"와 "병합"뿐입니다. 아래 명령은 모두 프로젝트 폴더에서 실행합니다(VS Code로 프로젝트를 열고 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>을 열면 프로젝트 폴더에서 시작합니다).</p>
 
   <h3>명령어 사전</h3>
   <table class="dict">
@@ -559,9 +566,9 @@ d4e5f6a merge: task 3 로그인 화면
  <span class="ph">&lt;바뀐 파일 목록&gt;</span></pre><code>CONFLICT</code>가 보이면 충돌입니다 → <a href="#t-conflict">트러블슈팅</a>.</div>
     </li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"병합했어"라고 알립니다. 에이전트가 병합 결과가 승인된 것과 같은지 검사하고 다음 작업으로 갑니다.</li>
-    <li><span class="who">에이전트</span><br>GitHub로 올리기(푸시)는 에이전트가 합니다. 배포로 이어지는 릴리스 태그는 사람이 승인한 뒤에만 올립니다.</li>
+    <li><span class="who">에이전트</span><br>GitHub로 올리기(푸시)는 에이전트가 합니다. 단, 비공개 저장소를 GitHub 무료 계정으로 쓰면 사람이 올립니다(<a href="02-github.html#visibility">매뉴얼 02</a>). 배포로 이어지는 릴리스 태그는 사람이 승인한 뒤에만 올립니다.</li>
   </ol>
-  <label class="check"><input type="checkbox" data-check="flow-read"> 내가 직접 하는 일은 4~6번뿐이라는 걸 확인했다</label>
+  <label class="check"><input type="checkbox" data-check="flow-read"> 내가 직접 하는 일은 4~6번(비공개·무료 계정이면 7번의 푸시도)이라는 걸 확인했다</label>
 </section>
 
 <!-- ===== 6. 트러블슈팅 ===== -->
