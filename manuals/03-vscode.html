@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 VS Code — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 03</p>
+  <h1>VS Code</h1>
+  <ul class="meta">
+    <li><b>필요한 프로젝트</b> 모두</li>
+    <li><b>설치</b> 설치 스크립트가 자동으로 (실패하면 이 매뉴얼로 직접)</li>
+    <li><b>비용</b> 무료</li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="02-github.html"><small>← 이전</small>02 GitHub 계정·gh</a>
+  <a class="next" href="04-uv.html"><small>다음 →</small>04 uv·pre-commit</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  VS Code는 매뉴얼 00의 설치 스크립트가 이미 설치했을 가능성이 높습니다. 이 매뉴얼은 <b>무엇이 설치됐는지 이해하고, 처음 한 번 설정하고, 문제가 생겼을 때 찾아보는 참고서</b>입니다.
+  처음이라면 <a href="#install">3. OS별 설치</a>의 "확인"부터 하고 <a href="#setup">4. 초기 설정</a>을 따라 하세요. 코드를 읽을 줄 몰라도 됩니다. 이 매뉴얼은 <b>에이전트가 만든 것을 보고, 명령을 붙여 넣는 데</b> 필요한 것만 다룹니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">VS Code 화면</span></td><td>VS Code 창 안에서 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 비격리 모드에서는 명령마다 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <p><b>VS Code(브이에스 코드, Visual Studio Code)</b>는 마이크로소프트가 무료로 주는 편집기입니다. 프로젝트 폴더를 통째로 열어 파일을 보고 고치고, 그 안에서 명령 창(터미널)도 엽니다.</p>
+  <div class="note"><b>이름이 비슷한 다른 프로그램</b>
+    <b>Visual Studio</b>(보라색 아이콘)는 다른 프로그램입니다. AIGenEnv에서 쓰는 것은 <b>Visual Studio Code</b>(파란색 아이콘)입니다. 매뉴얼 06의 "Visual Studio Build Tools"도 별개의 도구입니다.</div>
+  <figure class="draw">
+    <svg viewBox="0 0 640 330" role="img" aria-label="VS Code 화면 그림. 왼쪽 끝에 세로 아이콘 줄, 그 옆에 파일 목록인 탐색기, 가운데 위에 파일 내용이 보이는 편집기, 가운데 아래에 터미널, 맨 아래에 상태 표시줄">
+      <style>.vb{fill:#141a26;stroke:#5b6475;stroke-width:1.5}.vs{fill:#1e2635;stroke:#5b6475;stroke-width:1}.vt{font:13px sans-serif;fill:#cdd5e1}.vm{font:12.5px monospace;fill:#e6edf3}.vn{fill:#2457c5}.vk{font:bold 13px sans-serif;fill:#fff}.vh{font:bold 13px sans-serif;fill:#ffd479}</style>
+      <rect class="vb" x="10" y="10" width="620" height="310" rx="8"/>
+      <rect class="vs" x="10" y="10" width="620" height="26" rx="8"/><text class="vt" x="24" y="28">파일  편집  선택 영역  보기  이동  실행  터미널  도움말</text>
+      <rect class="vs" x="10" y="36" width="44" height="260"/>
+      <text class="vt" x="24" y="66">📄</text><text class="vt" x="24" y="100">🔍</text><text class="vt" x="24" y="134">⑂</text><text class="vt" x="24" y="168">⧉</text>
+      <rect class="vs" x="54" y="36" width="150" height="260"/>
+      <text class="vh" x="92" y="58">탐색기</text>
+      <text class="vm" x="66" y="84">내프로젝트</text><text class="vm" x="78" y="106">src</text><text class="vm" x="78" y="126">tests</text><text class="vm" x="78" y="146">PRD.md</text><text class="vm" x="78" y="166">state.md</text>
+      <text class="vh" x="242" y="58">편집기</text>
+      <text class="vm" x="218" y="84"># 요구사항</text><text class="vm" x="218" y="106">- 엑셀 파일을 골라 합친다</text><text class="vm" x="218" y="126">- 결과를 새 파일로 저장한다</text>
+      <rect class="vs" x="204" y="186" width="426" height="110"/>
+      <text class="vh" x="242" y="208">터미널</text>
+      <text class="vm" x="218" y="234">PS C:\projects\내프로젝트&gt; git status</text><text class="vm" x="218" y="256">On branch main</text>
+      <rect class="vs" x="10" y="296" width="620" height="24"/><text class="vt" x="24" y="313">⑂ main</text><text class="vt" x="560" y="313">UTF-8</text>
+      <circle class="vn" cx="78" cy="53" r="10"/><text class="vk" x="74" y="58">2</text>
+      <circle class="vn" cx="32" cy="196" r="10"/><text class="vk" x="28" y="201">1</text>
+      <circle class="vn" cx="228" cy="53" r="10"/><text class="vk" x="224" y="58">3</text>
+      <circle class="vn" cx="228" cy="203" r="10"/><text class="vk" x="224" y="208">4</text>
+      <circle class="vn" cx="110" cy="308" r="10"/><text class="vk" x="106" y="313">5</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 색과 아이콘 모양은 버전과 설정에 따라 다릅니다.</figcaption>
+  </figure>
+  <table>
+    <tr><th>번호</th><th>이름</th><th>하는 일</th></tr>
+    <tr><td>1</td><td>활동 막대</td><td>왼쪽 세로 아이콘 줄. 위에서부터 탐색기, 검색, 소스 제어, 확장 등을 바꿔 엽니다.</td></tr>
+    <tr><td>2</td><td>탐색기</td><td>프로젝트 폴더의 파일 목록. 한 번 누르면 미리 열립니다.</td></tr>
+    <tr><td>3</td><td>편집기</td><td>파일 내용. 탭 이름에 ● 가 보이면 아직 저장하지 않은 것입니다.</td></tr>
+    <tr><td>4</td><td>터미널</td><td>명령 창. Windows는 PowerShell입니다. 코딩 에이전트도 여기서 실행합니다.</td></tr>
+    <tr><td>5</td><td>상태 표시줄</td><td>지금 Git 갈래(<code>main</code> 등), 파일의 글자 인코딩, 제한 모드 표시.</td></tr>
+  </table>
+  <p>공식 문서: <a href="https://code.visualstudio.com/docs">code.visualstudio.com/docs (영문)</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <ol>
+    <li><b>한 창에서 다 보이게.</b> 파일 목록, 문서, 명령 창, 에이전트 채팅이 한 화면에 있습니다. 터미널이 프로젝트 폴더에서 바로 시작하므로 폴더를 찾아 들어가는 명령을 몰라도 됩니다.</li>
+    <li><b>에이전트가 무엇을 바꿨는지 색으로 보이게.</b> 바뀌기 전과 후를 나란히 보여 줍니다.</li>
+    <li><b>어떤 코딩 에이전트를 골라도 같은 화면에서.</b> 에이전트를 바꿔도 사람이 쓰는 편집기는 그대로입니다.</li>
+  </ol>
+  <p>AIGenEnv에서 코딩 에이전트를 실행하는 공식 방법은 <b>VS Code 아래쪽 터미널</b>과 <b>바탕화면 바로가기 아이콘</b> 두 가지입니다. 바로가기는 격리 장치를 먼저 점검하고 에이전트를 켭니다. 터미널에서 직접 켜면 그 점검은 건너뜁니다(격리 설정 자체는 적용됩니다). 자세한 것은 매뉴얼 00.</p>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치</h2>
+  <p>순서는 <b>확인 → 설치 스크립트 → 직접 설치(스크립트가 실패했을 때만)</b>입니다.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>code --version</pre></div>
+        <div class="expect"><pre>1.xxx.x
+<span class="ph">&lt;긴 영문·숫자&gt;</span>
+x64</pre>숫자는 달라도 됩니다. "인식되지 않습니다"가 나오면 ②로 갑니다.</div>
+        <p>PC 전체용으로 설치됐는지도 봅니다.</p>
+        <div class="code"><pre>where.exe code</pre></div>
+        <div class="expect"><pre>C:\Program Files\Microsoft VS Code\bin\code
+C:\Program Files\Microsoft VS Code\bin\code.cmd</pre><code>C:\Users\…\AppData\Local\Programs\Microsoft VS Code</code>가 보이면 사용자용 설치입니다 → <a href="#t-user-install">트러블슈팅</a>.</div>
+        <label class="check"><input type="checkbox" data-check="win-verify"> 두 결과가 모두 맞다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>매뉴얼 00의 설치 스크립트를 실행하면 VS Code가 다른 도구와 함께 설치됩니다. 설치 전 안내 표에서 VS Code 줄을 확인하고 승인합니다.</p>
+        <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>중간에 <b>관리자 승인 창</b>이 뜨면 "예"를 누릅니다.</p>
+        <div class="code"><pre>winget install --id Microsoft.VisualStudioCode --exact --source winget --scope machine</pre></div>
+        <div class="expect">마지막 줄에 설치 성공 문구(영문 Windows는 <code>Successfully installed</code>)가 나옵니다.</div>
+        <div class="warn"><b>winget이 막힌 PC</b>
+          <ol>
+            <li><span class="where w-web">웹 화면</span> <a href="https://code.visualstudio.com/download">code.visualstudio.com/download</a>를 열고, Windows 칸에서 큰 단추를 누르지 말고 그 아래 <b>System Installer</b> 줄의 <span class="menu"><span>x64</span></span>를 받습니다. (ARM PC는 Arm64) 파일 이름이 <code>VSCodeSetup-…</code>이면 맞고, <code>VSCodeUserSetup-…</code>이면 사용자용이라 다시 받습니다.</li>
+            <li><span class="where w-gui">Windows 화면</span> 받은 파일을 더블클릭 → 관리자 승인 → 화면을 따라 진행하되 아래만 확인합니다. 화면 이름은 버전마다 조금 다를 수 있습니다.
+              <table>
+                <tr><th>화면</th><th>고를 것</th><th>이유</th></tr>
+                <tr><td>설치 위치</td><td><code>C:\Program Files\Microsoft VS Code</code> 그대로</td><td>PC 전체용인지 여기서 확인됩니다.</td></tr>
+                <tr><td>추가 작업 선택</td><td><b>PATH에 추가</b>는 반드시 체크. "Code(으)로 열기" 두 개도 체크하면 편합니다.</td><td>체크하지 않으면 <code>code</code> 명령이 안 됩니다.</td></tr>
+                <tr><td>GitHub Copilot CLI (나오면)</td><td><b>추가하지 않음</b>(Don't add)</td><td>코딩 에이전트는 매뉴얼 00의 방법으로 설치합니다. Copilot CLI를 고른 사람도 같습니다.</td></tr>
+              </table>
+            </li>
+          </ol>
+        </div>
+        <div class="shot"><b>스크린샷 자리</b>설치 파일의 "추가 작업 선택" 화면 (시험 PC에서 찍어 넣음)</div>
+        <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다.</p>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>code --version</pre></div>
+        <div class="expect"><pre>1.xxx.x
+<span class="ph">&lt;긴 영문·숫자&gt;</span>
+x64</pre>숫자는 달라도 됩니다. <code>Command 'code' not found</code>가 나오면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> 버전이 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다. 끝나면 ①을 다시 합니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4></div>
+        <ol>
+          <li><span class="where w-web">웹 화면</span> <a href="https://code.visualstudio.com/download">code.visualstudio.com/download</a>에서 <span class="menu"><span>.deb</span></span> 단추를 눌러 받습니다.</li>
+          <li><span class="where w-term">터미널 (Linux·macOS)</span> 받은 폴더에서 설치합니다. 비밀번호를 물으면 내 로그인 비밀번호를 넣습니다. 앞의 <code>./</code>를 빠뜨리지 않습니다.
+            <div class="code"><pre>cd ~/Downloads</pre></div>
+            <div class="code"><pre>sudo apt install ./<span class="ph">&lt;받은 파일 이름&gt;</span>.deb</pre></div>
+            <div class="expect">마이크로소프트 저장소를 추가할지 물으면 <b>예(Yes)</b>를 고릅니다. 그래야 업데이트가 자동으로 옵니다. 끝나면 ①이 버전을 보여 줍니다.</div>
+            <p>한글 Ubuntu는 받은 폴더가 <code>~/다운로드</code>입니다.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        AIGenEnv는 macOS에서 시험하지 않았습니다. 따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>code --version</pre></div>
+        <div class="expect"><pre>1.xxx.x</pre><code>command not found</code>가 나와도 VS Code가 응용 프로그램 폴더에 있으면 ③의 마지막 단계만 합니다.</div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> 버전이 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치</h4></div>
+        <ol>
+          <li><span class="where w-web">웹 화면</span> <a href="https://code.visualstudio.com/download">code.visualstudio.com/download</a>에서 macOS용 <code>.dmg</code> 파일을 받아 엽니다.</li>
+          <li><b>Visual Studio Code</b>를 <b>응용 프로그램</b> 폴더로 끌어 놓고 실행합니다.</li>
+          <li>VS Code에서 <code>⌘</code>+<code>Shift</code>+<code>P</code>를 누르고 <code>shell command</code>를 입력해 <b>Shell Command: Install 'code' …</b>를 고릅니다. Copilot CLI도 설치할지 물으면 <b>No</b>를 고릅니다.</li>
+        </ol>
+        <div class="expect">터미널을 새로 열면 ①이 버전을 보여 줍니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정</h2>
+  <p>한 번만 하면 됩니다. ⑦만 빼고 모두 <span class="where w-gui">VS Code 화면</span> 안에서 합니다. 메뉴 이름은 한국어 화면 기준이고, 괄호 안은 영어 화면의 이름입니다.</p>
+
+  <div class="step">
+    <div class="step-head"><h4>① 화면을 한국어로</h4><span class="where w-gui">VS Code 화면</span></div>
+    <ol>
+      <li>VS Code를 엽니다. Windows는 <span class="menu"><span>시작</span><i>→</i><span>"Visual Studio Code" 입력</span></span></li>
+      <li>오른쪽 아래에 "언어 팩을 설치하여 한국어로 표시" 안내가 뜨면 설치를 누릅니다. 이걸로 끝입니다.</li>
+      <li>안내가 없으면 <code>Ctrl</code>+<code>Shift</code>+<code>P</code>를 누르고 <code>display language</code>를 입력해 <b>Preferences: Configure Display Language</b>를 고른 뒤 <b>한국어(ko)</b>를 고릅니다.</li>
+      <li>다시 시작하겠냐고 물으면 다시 시작(Restart)을 누릅니다.</li>
+    </ol>
+    <div class="expect">위쪽 메뉴가 <code>파일</code>, <code>편집</code>, <code>보기</code>, <code>터미널</code>로 바뀝니다.</div>
+    <label class="check"><input type="checkbox" data-check="lang"> 메뉴가 한국어로 보인다</label>
+  </div>
+
+  <div class="step" id="trust">
+    <div class="step-head"><h4>② 프로젝트 폴더 열고 신뢰하기</h4><span class="where w-gui">VS Code 화면</span></div>
+    <p><span class="menu"><span>파일</span><i>→</i><span>폴더 열기...</span></span> (File → Open Folder...)에서 프로젝트 폴더(예: <code>C:\projects\내프로젝트</code>)를 고릅니다. 파일 하나가 아니라 <b>폴더</b>를 엽니다.</p>
+    <p>처음 여는 폴더는 "이 폴더에 있는 파일의 작성자를 신뢰합니까?"라고 묻거나, 위쪽에 <b>제한 모드</b>(Restricted Mode) 띠가 나옵니다. 신뢰하기 전에는 터미널이 열리지 않습니다.</p>
+    <table>
+      <tr><th>어떤 폴더인가</th><th>고를 것</th></tr>
+      <tr><td>내가 AIGenEnv로 만든 프로젝트, AIGenEnv 폴더</td><td><b>예, 작성자를 신뢰합니다</b>. 띠가 보이면 <span class="menu"><span>관리</span><i>→</i><span>신뢰</span></span></td></tr>
+      <tr><td>인터넷에서 받은 남의 프로젝트, 메일로 받은 폴더</td><td><b>아니요</b>(제한 모드). 파일을 읽는 것은 됩니다. 신뢰하면 그 폴더 안의 설정이 내 PC에서 프로그램을 실행할 수 있습니다.</td></tr>
+    </table>
+    <p>"부모 폴더의 모든 파일의 작성자를 신뢰합니다"는 체크하지 않습니다. 앞으로 그 옆에 받는 폴더까지 모두 신뢰하게 됩니다.</p>
+    <div class="expect">왼쪽 탐색기에 프로젝트의 파일 목록이 보이고, 제한 모드 띠가 없습니다.</div>
+    <div class="shot"><b>스크린샷 자리</b>폴더 신뢰를 묻는 화면 (시험 PC에서 찍어 넣음)</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>③ 터미널 열어 보기</h4><span class="where w-gui">VS Code 화면</span></div>
+    <p><span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span> (Terminal → New Terminal). 단축키는 <code>Ctrl</code>+<code>`</code>(숫자 1 왼쪽 키)입니다.</p>
+    <div class="expect">아래쪽에 창이 열리고 프로젝트 폴더 경로가 보입니다.<pre>PS C:\projects\내프로젝트></pre>맨 앞이 <code>PS</code>이면 PowerShell입니다(Windows). <code>$</code>나 <code>C:\…></code>로 시작하면 → <a href="#t-shell">트러블슈팅</a>.</div>
+    <label class="check"><input type="checkbox" data-check="term"> 터미널에 프로젝트 폴더 경로가 보인다</label>
+  </div>
+
+  <div class="step" id="ai-off">
+    <div class="step-head"><h4>④ VS Code에 들어 있는 AI 끄기 (권장)</h4><span class="where w-gui">VS Code 화면</span></div>
+    <p>VS Code에는 GitHub Copilot 채팅이 처음부터 들어 있습니다. AIGenEnv의 코딩 에이전트와 <b>다른 것</b>이고, AIGenEnv의 격리 설정과 작업 순서를 따르지 않습니다. 채팅 칸이 두 개 보이면 헷갈리므로 끕니다.</p>
+    <ol>
+      <li><span class="menu"><span>파일</span><i>→</i><span>기본 설정</span><i>→</i><span>설정</span></span> (File → Preferences → Settings). 단축키 <code>Ctrl</code>+<code>,</code></li>
+      <li>위쪽 검색 칸에 <code>chat.disableAIFeatures</code>를 붙여 넣습니다.</li>
+      <li>나온 항목을 체크합니다.</li>
+    </ol>
+    <div class="expect">Copilot 채팅 칸과 단추가 사라집니다. 다시 쓰려면 체크를 풉니다. 이 설정은 VS Code 안의 AI 기능만 끕니다.</div>
+    <label class="check"><input type="checkbox" data-check="ai-off"> 채팅 칸이 사라졌다</label>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>⑤ (선택) 사용 정보 보내지 않기</h4><span class="where w-gui">VS Code 화면</span></div>
+    <p>같은 설정 화면에서 <code>telemetry.telemetryLevel</code>을 검색해 <code>off</code>로 바꿉니다. VS Code가 마이크로소프트에 사용 정보·오류 정보를 보내지 않습니다. 따로 설치한 확장이 보내는 것은 이 설정으로 막히지 않을 수 있습니다.</p>
+    <div class="expect">값이 <code>off</code>로 보입니다.</div>
+  </div>
+
+  <div class="step" id="ext">
+    <div class="step-head"><h4>⑥ 확장은 꼭 필요한 것만</h4></div>
+    <p>확장(extension)은 VS Code에 기능을 더하는 추가 프로그램입니다. <b>AIGenEnv를 쓰는 데 한국어 언어 팩 말고 필요한 확장은 없습니다.</b> 확장은 VS Code와 같은 권한으로 내 파일을 읽고 쓰고 인터넷에 접속할 수 있고, AIGenEnv의 격리 장치는 확장을 막지 못합니다.</p>
+    <ul>
+      <li>설치할 때 "게시자를 신뢰하느냐"고 물으면 만든 곳을 봅니다. 이름 옆에 파란 체크(확인된 게시자)가 있는지, 이름만 비슷한 가짜가 아닌지 확인합니다.</li>
+      <li>파일을 열 때 뜨는 "추천 확장을 설치하시겠습니까?"는 닫아도 됩니다.</li>
+      <li>코딩 에이전트의 확장(옆 칸에서 쓰는 채팅)은 AIGenEnv의 격리 시험을 통과한 것만 씁니다. 통과 여부는 매뉴얼 00에 적습니다. 그 전에는 터미널에서 실행합니다.</li>
+    </ul>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>⑦ (선택) Git 메시지 편집기로 쓰기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>Git이 메시지를 쓰라고 할 때 낯선 편집 화면 대신 VS Code가 열립니다. <a href="01-git.html#setup">매뉴얼 01의 4절 ⑤</a>와 같습니다.</p>
+    <div class="code"><pre>git config --global core.editor "code --wait"</pre></div>
+    <div class="expect">아무것도 출력되지 않으면 성공입니다.</div>
+  </div>
+
+  <h3>.gitignore에 넣을 것</h3>
+  <p>VS Code는 프로젝트 안에 <code>.vscode</code> 폴더를 만들 때가 있습니다. 설정 화면에서 <b>작업 영역</b>(Workspace) 탭의 값을 바꾸면 생깁니다. ④·⑤는 <b>사용자</b>(User) 탭에서 하면 프로젝트에 아무것도 생기지 않습니다.</p>
+  <ul>
+    <li><code>.vscode/</code>에 내 PC에만 맞는 값(내 폴더 경로, 글자 크기 등)이 있으면 올리지 않습니다. <span class="where w-chat">에이전트 채팅</span>에 "<code>.vscode</code> 폴더를 .gitignore에 넣어 줘"라고 합니다.</li>
+    <li>그 안에 비밀번호나 키를 적지 않습니다.</li>
+  </ul>
+  <p>.gitignore가 무엇이고 어떻게 확인하는지는 <a href="01-git.html#gitignore">매뉴얼 01의 .gitignore</a>를 봅니다.</p>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+
+  <h3>자주 쓰는 동작</h3>
+  <p>macOS는 <code>Ctrl</code> 대신 <code>⌘</code>를 씁니다(터미널 열기와 소스 제어는 그대로 <code>Ctrl</code>).</p>
+  <table class="dict">
+    <tr><th>하고 싶은 일</th><th>방법</th></tr>
+    <tr><th colspan="2">보기 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td>프로젝트 열기</td><td><span class="menu"><span>파일</span><i>→</i><span>폴더 열기...</span></span>. 전에 연 것은 <span class="menu"><span>파일</span><i>→</i><span>최근 항목 열기</span></span></td></tr>
+    <tr><td>파일 이름으로 열기</td><td><code>Ctrl</code>+<code>P</code> 누르고 이름 일부(예: <code>state</code>) 입력</td></tr>
+    <tr><td>문서(.md)를 읽기 좋게 보기</td><td>파일을 열고 <code>Ctrl</code>+<code>Shift</code>+<code>V</code>. <code>PRD.md</code>, <code>PLAN.md</code>, <code>state.md</code>를 읽을 때 씁니다.</td></tr>
+    <tr><td>프로젝트 전체에서 글자 찾기</td><td><code>Ctrl</code>+<code>Shift</code>+<code>F</code></td></tr>
+    <tr><td>바뀐 파일 보기</td><td><code>Ctrl</code>+<code>Shift</code>+<code>G</code> (소스 제어). 파일을 누르면 전과 후가 나란히 보입니다.</td></tr>
+    <tr><td>글자 크기</td><td><code>Ctrl</code>+<code>+</code> / <code>Ctrl</code>+<code>-</code></td></tr>
+    <tr><td>이름을 아는 기능 찾기</td><td><code>Ctrl</code>+<code>Shift</code>+<code>P</code> (명령 팔레트)</td></tr>
+    <tr><th colspan="2">터미널 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td>터미널 열기·숨기기</td><td><code>Ctrl</code>+<code>`</code>. 숨겨도 안에서 돌던 것은 계속 돕니다.</td></tr>
+    <tr><td>터미널 하나 더</td><td><span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>. 에이전트를 켜 둔 채 명령을 칠 때 씁니다. 오른쪽 목록에서 오갑니다.</td></tr>
+    <tr><td>붙여 넣기</td><td>Windows <code>Ctrl</code>+<code>V</code>, Linux <code>Ctrl</code>+<code>Shift</code>+<code>V</code></td></tr>
+    <tr><td>실행 중인 명령 멈추기</td><td>터미널을 누르고 <code>Ctrl</code>+<code>C</code></td></tr>
+    <tr><th colspan="2">고치기 <span class="tag tag-care">주의</span></th></tr>
+    <tr><td>파일 저장</td><td><code>Ctrl</code>+<code>S</code>. 직접 고쳤으면 에이전트에게 "내가 ○○ 파일을 고쳤어"라고 알립니다.</td></tr>
+    <tr><td>되돌리기</td><td><code>Ctrl</code>+<code>Z</code></td></tr>
+    <tr><th colspan="2">누르지 않습니다 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td>소스 제어의 <b>변경 내용 취소</b> (Discard Changes, ↶ 모양)</td><td>커밋하지 않은 변경을 버립니다. 에이전트가 작업하던 내용이 사라질 수 있습니다.</td></tr>
+    <tr><td>소스 제어의 <b>커밋</b>, <b>변경 내용 동기화</b> 단추</td><td>커밋과 올리기는 에이전트가 정해진 순서로 합니다. 단추를 누르면 작업 기록과 어긋납니다. 병합은 <a href="01-git.html#commands">매뉴얼 01</a>의 명령으로 합니다.</td></tr>
+  </table>
+
+  <h3>명령 창에서 쓰는 code 명령</h3>
+  <p><span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span></p>
+  <table class="dict">
+    <tr><th>명령</th><th>하는 일</th></tr>
+    <tr><td><code>code .</code></td><td>지금 폴더를 VS Code로 엽니다. 끝의 점(<code>.</code>)이 "지금 폴더"라는 뜻입니다.</td></tr>
+    <tr><td><code>code <span class="ph">&lt;파일&gt;</span></code></td><td>그 파일을 엽니다.</td></tr>
+    <tr><td><code>code --diff <span class="ph">&lt;파일1&gt;</span> <span class="ph">&lt;파일2&gt;</span></code></td><td>두 파일을 나란히 비교합니다.</td></tr>
+    <tr><td><code>code --version</code></td><td>버전.</td></tr>
+    <tr><td><code>code --list-extensions</code></td><td>설치된 확장 목록. 모르는 것이 있는지 볼 때.</td></tr>
+    <tr><td><code>code --uninstall-extension <span class="ph">&lt;확장 이름&gt;</span></code></td><td>확장 제거. 이름은 위 목록에 나온 그대로.</td></tr>
+    <tr><td><code>code --disable-extensions</code></td><td>확장을 모두 끄고 엽니다. 확장 때문에 생긴 문제인지 볼 때.</td></tr>
+  </table>
+
+  <h3>작업 흐름: 하루 작업</h3>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>프로젝트 폴더를 엽니다(<span class="menu"><span>파일</span><i>→</i><span>최근 항목 열기</span></span>).</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>바탕화면 바로가기로 에이전트를 켭니다. 또는 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>에서 매뉴얼 00의 시작 명령으로 켭니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"이어서 하자"처럼 우리말로 부탁합니다.</li>
+    <li><span class="who">에이전트</span><br>파일을 만들고 고칩니다. 그동안 탐색기의 파일 이름 색이 바뀌는 것은 정상입니다. 작업 중인 파일은 사람이 고치지 않습니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>에이전트가 읽어 보라고 한 문서(<code>PRD.md</code>, <code>PLAN.md</code>)를 열고 <code>Ctrl</code>+<code>Shift</code>+<code>V</code>로 읽습니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>에이전트가 명령을 실행해 달라고 하면 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 하나 더 열어 붙여 넣습니다. 결과를 에이전트에게 알립니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>끝낼 때는 에이전트를 먼저 끄고(끄는 법은 매뉴얼 00) VS Code를 닫습니다. VS Code를 닫으면 그 안의 터미널과 에이전트도 함께 꺼집니다.</li>
+  </ol>
+  <div class="note"><b>작업 갈래의 변경은 여기 안 보일 수 있습니다</b>
+    에이전트는 프로젝트 옆의 작업 폴더(<code>&lt;프로젝트&gt;.worktrees</code>)에서 일합니다. 그래서 병합하기 전에는 프로젝트 폴더의 소스 제어에 아무것도 안 보이는 것이 정상입니다. 병합 전에 바뀐 파일을 보려면 터미널에서 <code>git diff --stat main task/<span class="ph">&lt;번호&gt;</span></code>를 씁니다(<a href="01-git.html#commands">매뉴얼 01</a>).</div>
+  <label class="check"><input type="checkbox" data-check="flow-read"> 문서 미리 보기와 터미널 하나 더 열기를 해 봤다</label>
+
+  <h3>업데이트</h3>
+  <p>VS Code는 새 버전이 나오면 스스로 알려 줍니다. 보안 수정이 들어 있으므로 받습니다. PC 전체용 설치는 이때 <b>관리자 승인 창</b>이 뜹니다. 에이전트가 일하는 중에는 미루고, 끝난 뒤 다시 시작합니다.</p>
+  <ul>
+    <li>Windows에서 직접: <span class="where w-ps">PowerShell 일반 창</span> <code>winget upgrade --id Microsoft.VisualStudioCode --exact</code></li>
+    <li>Linux: Ubuntu의 업데이트와 함께 옵니다(<code>sudo apt update</code> 다음 <code>sudo apt upgrade</code>).</li>
+  </ul>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>방법</th><th>실행 위치</th></tr>
+    <tr><td>버전</td><td><code>code --version</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>어느 code가 실행되는지</td><td>Windows <code>where.exe code</code> / Linux·macOS <code>which code</code></td><td>같음</td></tr>
+    <tr><td>확장 때문인지</td><td><code>code --disable-extensions</code>로 열어 같은 문제가 나는지</td><td>같음</td></tr>
+    <tr><td>제한 모드인지</td><td>위쪽 띠나 왼쪽 아래의 "제한 모드" 표시</td><td><span class="where w-gui">VS Code 화면</span></td></tr>
+  </table>
+
+  <h3>설치·실행</h3>
+
+  <details class="trouble"><summary>'code' 용어가 cmdlet, 함수, 스크립트 파일 또는 실행할 수 있는 프로그램 이름으로 인식되지 않습니다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치 전에 열어 둔 창이라 새 경로를 모릅니다. 또는 설치할 때 "PATH에 추가"를 체크하지 않았습니다.</dd>
+    <dt>해결</dt><dd>① PowerShell 창을 닫고 새로 엽니다. ② 그래도 같으면 <a href="#install">3절</a> ③의 설치를 다시 하면서 <b>PATH에 추가</b>를 체크합니다. 설정은 지워지지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-user-install"><summary>where.exe code 결과가 C:\Users\…\AppData\Local\Programs\Microsoft VS Code 이다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>사용자용(User) 설치입니다. 다운로드 페이지의 큰 단추가 이 설치본입니다.</dd>
+    <dt>해결</dt><dd>편집기로 쓰는 데는 문제가 없고 급하지 않습니다. AIGenEnv는 도구를 PC 전체용으로 맞추므로, 바꾸려면 ① <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span></span>에서 <b>Microsoft Visual Studio Code (User)</b>를 제거하고 ② <a href="#install">3절</a> ③의 명령(<code>--scope machine</code>)으로 설치합니다. 내 설정과 확장은 그대로 남습니다. 둘을 함께 두면 어느 쪽이 열리는지 헷갈립니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>copilot을 쳤더니 "설치하겠습니까?"라고 묻는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>VS Code 설치 파일이 <code>copilot</code> 명령을 함께 등록해 두었습니다. 아직 진짜 Copilot CLI는 설치되지 않은 상태입니다.</dd>
+    <dt>해결</dt><dd>설치하지 않겠다고 답합니다. Copilot CLI를 코딩 에이전트로 쓰려면 매뉴얼 00의 방법으로 설치합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>설치 중 관리자 승인 창에서 관리자 비밀번호를 묻는다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>내 계정에 관리자 권한이 없습니다. PC 전체용 설치와 업데이트에는 관리자 권한이 필요합니다.</dd>
+    <dt>해결</dt><dd>기관 전산 담당에게 설치를 요청합니다. 어렵다면 VS Code만은 사용자용으로 써도 됩니다(위 항목).</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>메뉴가 갑자기 영어로 나온다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>VS Code가 업데이트된 직후 한국어 언어 팩이 아직 맞춰지지 않았거나, 언어 팩이 꺼졌습니다.</dd>
+    <dt>해결</dt><dd>잠시 뒤 VS Code를 다시 시작합니다. 그래도 같으면 <a href="#setup">4절 ①</a>을 다시 합니다.</dd>
+  </dl></div></details>
+
+  <h3>터미널</h3>
+
+  <details class="trouble"><summary>터미널이 열리지 않고 신뢰하느냐고 묻는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>폴더가 제한 모드입니다. 제한 모드에서는 터미널을 막습니다.</dd>
+    <dt>해결</dt><dd>내가 만든 프로젝트이면 신뢰합니다(<a href="#trust">4절 ②</a>). 받은 폴더라면 신뢰하지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-shell"><summary>터미널 맨 앞이 PS가 아니라 $ 또는 C:\…> 이다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>기본 터미널이 Git Bash(<code>$</code>)나 명령 프롬프트(<code>C:\…></code>)로 돼 있습니다.</dd>
+    <dt>해결</dt><dd><code>Ctrl</code>+<code>Shift</code>+<code>P</code> → <code>Terminal: Select Default Profile</code>(기본 프로필 선택) → <b>Windows PowerShell</b>. 그다음 터미널을 새로 엽니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>.ps1 파일을 로드할 수 없습니다 (실행 정책)<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>VS Code 문제가 아닙니다. npm으로 설치한 도구(<code>npx</code>, <code>claude</code> 등)의 <code>.ps1</code>을 Windows가 막은 것입니다. <code>code</code>는 <code>.cmd</code>라 막히지 않습니다.</dd>
+    <dt>해결</dt><dd><code>npx.cmd</code>, <code>claude.cmd</code>처럼 <code>.cmd</code>를 붙여 부릅니다. 자세한 것은 매뉴얼 05·00.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>새로 설치한 도구를 터미널이 못 찾는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>VS Code가 켜질 때의 경로 목록을 계속 씁니다. 터미널만 새로 열어서는 바뀌지 않을 수 있습니다.</dd>
+    <dt>해결</dt><dd>VS Code 창을 <b>모두</b> 닫고 다시 엽니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>붙여 넣은 명령이 에이전트 채팅으로 들어갔다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>그 터미널에서 에이전트가 켜져 있습니다.</dd>
+    <dt>해결</dt><dd><code>Esc</code>나 <code>Ctrl</code>+<code>C</code>로 입력을 지우고, <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 하나 더 열어 거기에 붙여 넣습니다. 구분하는 법은 이 페이지 위쪽의 "PowerShell과 에이전트 채팅 구분하기".</dd>
+  </dl></div></details>
+
+  <h3>파일</h3>
+
+  <details class="trouble"><summary>한글이 깨져 보인다 (占쏙옙, ���)<span class="os-chip">주로 Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>엑셀 등이 옛 한글 방식(EUC-KR/CP949)으로 저장한 파일을 UTF-8로 열었습니다.</dd>
+    <dt>해결</dt><dd>아래쪽 상태 표시줄의 <b>UTF-8</b>을 누르고 <span class="menu"><span>인코딩하여 다시 열기</span><i>→</i><span>Korean (EUC-KR)</span></span>을 고릅니다. 내용이 바로 보이면 그 방식의 파일입니다.</dd>
+    <dt>금지</dt><dd>깨져 보이는 상태에서 저장(<code>Ctrl</code>+<code>S</code>)하지 않습니다. 글자가 정말로 망가집니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>저장하려는데 "파일의 내용이 최신"이라며 비교하라고 한다 (The content of the file is newer)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>내가 고치는 동안 에이전트도 같은 파일을 고쳤습니다.</dd>
+    <dt>해결</dt><dd>덮어쓰지 않습니다. 내가 고친 부분을 복사해 두고, 파일을 닫으면서 저장하지 않음을 고른 뒤 다시 엽니다. <span class="where w-chat">에이전트 채팅</span>에 "○○ 파일에 이 내용을 넣어 줘"라고 부탁합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>소스 제어에 "리포지토리를 다른 사람이 소유하고 있어 안전하지 않다"고 나온다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>폴더의 주인이 내 계정이 아닙니다. 관리자 창에서 만든 폴더에서 납니다. Git의 "dubious ownership"과 같은 문제입니다.</dd>
+    <dt>해결</dt><dd><a href="01-git.html#trouble">매뉴얼 01의 트러블슈팅</a> "detected dubious ownership" 항목을 따릅니다.</dd>
+  </dl></div></details>
+
+  <h3>기관 PC</h3>
+
+  <details class="trouble"><summary>확장(언어 팩) 설치가 안 된다 / 확장 검색이 비어 있다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관망이 마이크로소프트의 확장 서버를 막았거나, 인증서를 바꿔 서명합니다.</dd>
+    <dt>해결</dt><dd>전산 담당에게 <code>marketplace.visualstudio.com</code>, <code>*.gallery.vsassets.io</code>, <code>*.gallerycdn.vsassets.io</code> 접속을 요청합니다. 언어 팩이 없어도 영어 화면으로 모두 쓸 수 있습니다. 이 매뉴얼에 영어 메뉴 이름을 함께 적었습니다.</dd>
+    <dt>금지</dt><dd>인증서 확인을 끄는 설정(<code>http.proxyStrictSSL</code> 끄기, <code>--ignore-certificate-errors</code>)은 쓰지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>업데이트 때마다 관리자 승인을 요구한다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>PC 전체용 설치는 업데이트에도 관리자 권한이 필요합니다. 정상입니다.</dd>
+    <dt>해결</dt><dd>관리자 권한이 없으면 전산 담당에게 업데이트를 요청합니다. 몇 주 늦어지는 것은 괜찮지만, 자동 업데이트를 끈 채로 오래 두지 않습니다.</dd>
+  </dl></div></details>
+
+  <h3>환경변수·권한</h3>
+
+  <details class="trouble"><summary>관리자 권한으로 열면 이상하게 동작한다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>VS Code를 관리자로 열면 그 안의 터미널과 에이전트도 관리자 권한으로 돕니다. 실수했을 때 PC 전체가 망가질 수 있고, 그때 만든 폴더의 주인이 달라져 Git 오류가 납니다.</dd>
+    <dt>해결</dt><dd>VS Code는 항상 <b>일반 권한</b>으로 엽니다. 관리자 승인이 필요한 명령은 일반 창에서 실행해도 승인 창이 따로 뜹니다.</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <div class="stop"><b>먼저 읽으세요</b>
+    VS Code를 지워도 프로젝트 폴더와 Git 기록은 남습니다. 먼저 에이전트를 끄고, 탭에 ● 표시(저장 안 됨)가 있는 파일을 저장한 뒤 VS Code를 모두 닫습니다. 매뉴얼 01 4절 ⑤로 Git 편집기를 VS Code로 정했다면 <code>git config --global --unset core.editor</code>도 실행합니다. AIGenEnv 전체를 정리할 때는 매뉴얼 13의 순서를 따릅니다.</div>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 프로그램 제거</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>winget uninstall --id Microsoft.VisualStudioCode --exact</pre></div>
+        <div class="expect">관리자 승인 창이 뜨고, 설치 제거 성공 문구(영문 Windows는 <code>Successfully uninstalled</code>)가 나옵니다.</div>
+        <p>winget이 없으면 <span class="where w-gui">Windows 화면</span> <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span><i>→</i><span>"Visual Studio Code" 검색</span><i>→</i><span>⋯</span><i>→</i><span>제거</span></span></p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 설정과 확장까지 지우기 (선택)</h4><span class="where w-gui">Windows 화면</span></div>
+        <p>다시 설치할 생각이면 남겨 둡니다. 지우면 내 설정과 확장이 모두 사라집니다. 파일 탐색기 주소창에 넣어 찾습니다.</p>
+        <ul>
+          <li><code>%APPDATA%</code> → <code>Code</code> 폴더 삭제</li>
+          <li><code>%USERPROFILE%</code> → <code>.vscode</code>, <code>.vscode-shared</code> 폴더 삭제</li>
+        </ul>
+        <div class="warn"><b>프로젝트 안의 <code>.vscode</code>와 다릅니다</b>지우는 것은 내 사용자 폴더 바로 아래에 있는 것입니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>창을 새로 열고 실행합니다.</p>
+        <div class="code"><pre>code --version</pre></div>
+        <div class="expect">"인식되지 않습니다"가 나오면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 프로그램 제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo apt remove code</pre></div>
+        <div class="expect">확인을 물으면 <code>Y</code>. 오류 없이 끝납니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 설정과 확장까지 지우기 (선택)</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>내 설정과 확장이 모두 사라지고 되돌릴 수 없습니다. 경로를 그대로 복사해 씁니다.</p>
+        <div class="code"><pre>rm -r ~/.config/Code ~/.vscode ~/.vscode-shared</pre></div>
+        <div class="expect">아무것도 출력되지 않습니다. "그런 파일이나 디렉터리가 없습니다"는 이미 없다는 뜻입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 프로그램 제거</h4></div>
+        <p>Finder의 <b>응용 프로그램</b>에서 Visual Studio Code를 마우스 오른쪽 단추로 누르고 <b>휴지통으로 이동</b>을 고릅니다.</p>
+        <div class="expect">응용 프로그램 목록에서 사라집니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 설정과 확장까지 지우기 (선택)</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>rm -r "$HOME/Library/Application Support/Code" ~/.vscode ~/.vscode-shared</pre></div>
+        <div class="expect">아무것도 출력되지 않습니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pager">
+  <a class="prev" href="02-github.html"><small>← 이전</small>02 GitHub 계정·gh</a>
+  <a class="next" href="04-uv.html"><small>다음 →</small>04 uv·pre-commit</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>

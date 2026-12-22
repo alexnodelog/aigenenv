@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 GitHub 계정·gh — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 02</p>
+  <h1>GitHub 계정과 gh</h1>
+  <ul class="meta">
+    <li><b>필요한 프로젝트</b> 모두</li>
+    <li><b>설치</b> gh는 설치 스크립트가 자동으로 (실패하면 이 매뉴얼로 직접)</li>
+    <li><b>직접 할 일</b> GitHub 가입과 로그인</li>
+    <li><b>비용</b> 무료</li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="01-git.html"><small>← 이전</small>01 Git</a>
+  <a class="next" href="03-vscode.html"><small>다음 →</small>03 VS Code</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  할 일은 두 가지입니다. <b>GitHub 가입과 로그인은 사람이 직접</b> 해야 하고(<a href="#setup">4. 초기 설정</a>), <b>gh 프로그램 설치는 매뉴얼 00의 설치 스크립트가</b> 이미 했을 가능성이 높습니다.
+  처음이라면 <a href="#install">3. OS별 설치</a>의 "확인"부터 하고, 4절을 위에서 아래로 따라 하세요. 10~20분쯤 걸리고, 내 이메일 주소와 휴대폰이 필요합니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 비격리 모드에서는 명령마다 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <p>이름이 비슷한 세 가지를 먼저 구분합니다.</p>
+  <table>
+    <tr><th>이름</th><th>무엇인가</th><th>어디에 있나</th></tr>
+    <tr><td><b>Git</b></td><td>파일이 바뀐 기록을 남기는 프로그램 (<a href="01-git.html">매뉴얼 01</a>)</td><td>내 PC</td></tr>
+    <tr><td><b>GitHub(깃허브)</b></td><td>그 기록을 인터넷에 보관하고, 자동 검사·배포까지 해 주는 웹 서비스</td><td>github.com</td></tr>
+    <tr><td><b>gh</b> (GitHub CLI)</td><td>PC의 명령 창에서 GitHub에 로그인하고 일을 시키는 공식 프로그램</td><td>내 PC</td></tr>
+  </table>
+  <figure class="draw">
+    <svg viewBox="0 0 640 190" role="img" aria-label="내 PC의 프로젝트 폴더에서 푸시로 GitHub 저장소에 올리고, GitHub 저장소에서 Actions가 자동 검사와 배포를 하는 그림. gh는 내 PC와 GitHub 사이의 로그인을 맡는다">
+      <style>.gb{fill:none;stroke:#7a8699;stroke-width:2}.gi{fill:none;stroke:#2457c5;stroke-width:2}.ga{stroke:#2457c5;stroke-width:3;fill:none}.gh1{font:bold 14px sans-serif;fill:#2457c5}.gt{font:13px sans-serif;fill:#7a8699}</style>
+      <rect class="gb" x="10" y="20" width="230" height="140" rx="10"/><text class="gt" x="24" y="42">내 PC</text>
+      <rect class="gi" x="30" y="56" width="190" height="44" rx="6"/><text class="gh1" x="44" y="83">프로젝트 폴더 (Git)</text>
+      <text class="gt" x="30" y="126">gh: 로그인을 맡아 줌</text>
+      <path class="ga" d="M240 78 H388"/><path class="ga" d="M378 71 L390 78 L378 85"/>
+      <text class="gt" x="262" y="66">올리기 (푸시)</text>
+      <rect class="gb" x="396" y="20" width="234" height="140" rx="10"/><text class="gt" x="410" y="42">GitHub (인터넷)</text>
+      <rect class="gi" x="416" y="56" width="194" height="36" rx="6"/><text class="gh1" x="430" y="79">원격 저장소</text>
+      <rect class="gi" x="416" y="108" width="194" height="36" rx="6"/><text class="gh1" x="430" y="131">Actions: 검사·배포</text>
+    </svg>
+    <figcaption>gh로 한 번 로그인해 두면 Git도 그 로그인을 같이 씁니다.</figcaption>
+  </figure>
+  <table>
+    <tr><th>용어</th><th>뜻</th></tr>
+    <tr><td>원격 저장소 (remote)</td><td>GitHub에 있는 내 프로젝트의 사본. 보통 <code>origin</code>이라는 이름으로 연결됩니다.</td></tr>
+    <tr><td>푸시 (push)</td><td>내 PC의 커밋을 GitHub로 올리는 일.</td></tr>
+    <tr><td>공개 / 비공개 (public / private)</td><td>공개는 전 세계 누구나 코드를 볼 수 있음. 비공개는 나와 내가 초대한 사람만.</td></tr>
+    <tr><td>Actions</td><td>올린 코드를 GitHub의 컴퓨터가 자동으로 검사·빌드·배포하는 기능.</td></tr>
+    <tr><td>릴리스 (Release)</td><td>버전 번호를 붙여 내보낸 결과물(설치 파일 등)의 페이지.</td></tr>
+    <tr><td>이슈 (Issue)</td><td>문제·요청을 적는 게시판. AIGenEnv 자체의 문제도 여기에 알립니다.</td></tr>
+    <tr><td>토큰 (token)</td><td>비밀번호 대신 프로그램이 쓰는 로그인 증표. gh가 받아서 보관합니다.</td></tr>
+  </table>
+  <p>공식 문서: <a href="https://docs.github.com/ko">docs.github.com (한국어)</a> · <a href="https://cli.github.com/manual/">gh 명령 설명서 (영문)</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <ol>
+    <li><b>PC가 고장 나도 남게.</b> 기록이 내 PC에만 있으면 PC와 함께 사라집니다. GitHub에 올린 것은 다른 PC에서 그대로 받을 수 있습니다.</li>
+    <li><b>검사를 사람 대신 하게.</b> 올릴 때마다 시험(테스트), 비밀값 검사, 보안 검사가 깨끗한 컴퓨터에서 자동으로 돕니다. "내 PC에서는 됐는데"가 줄어듭니다.</li>
+    <li><b>배포를 한 곳에서.</b> 버전 표시(릴리스 태그)를 올리면 설치 파일이나 웹 사이트가 정해진 순서로 나갑니다. 마지막 승인은 사람이 합니다.</li>
+  </ol>
+  <p><b>gh를 따로 쓰는 이유</b>는 로그인입니다. GitHub는 <code>git push</code>에 비밀번호를 받지 않습니다. gh로 웹 브라우저에서 한 번 로그인하면 Git이 그 로그인을 같이 쓰고, 토큰을 직접 만들어 복사할 필요가 없습니다. 에이전트가 검사 결과와 저장소 설정을 읽을 때도 gh를 씁니다.</p>
+  <p>무료 계정으로 공개·비공개 저장소를 모두 개수 제한 없이 만들 수 있습니다. 다만 비공개 저장소는 일부 기능이 빠집니다(<a href="#visibility">공개와 비공개 고르기</a>).</p>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치 (gh)</h2>
+  <p>순서는 <b>확인 → 설치 스크립트 → 직접 설치(스크립트가 실패했을 때만)</b>입니다. GitHub 자체는 웹 서비스라 설치할 것이 없습니다.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>gh --version</pre></div>
+        <div class="expect"><pre>gh version 2.xx.x (20xx-xx-xx)
+https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니다. "인식되지 않습니다"가 나오면 ②로 갑니다.</div>
+        <p>PC 전체용으로 설치됐는지도 봅니다.</p>
+        <div class="code"><pre>where.exe gh</pre></div>
+        <div class="expect"><pre>C:\Program Files\GitHub CLI\gh.exe</pre><code>C:\Users\…</code>로 시작하는 경로만 보이면 사용자용 설치입니다 → <a href="#t-user-install">트러블슈팅</a>.</div>
+        <label class="check"><input type="checkbox" data-check="win-verify"> 두 결과가 모두 맞다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>매뉴얼 00의 설치 스크립트를 실행하면 gh가 다른 도구와 함께 설치됩니다. 설치 전 안내 표에서 gh 줄을 확인하고 승인합니다.</p>
+        <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다. 탭만 새로 열면 안 보일 수 있으니 창 전체를 닫습니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>중간에 <b>관리자 승인 창</b>이 뜨면 "예"를 누릅니다.</p>
+        <div class="code"><pre>winget install --id GitHub.cli --exact --source winget --scope machine</pre></div>
+        <div class="expect">마지막 줄에 설치 성공 문구(영문 Windows는 <code>Successfully installed</code>)가 나옵니다.</div>
+        <div class="warn"><b>winget이 막힌 PC</b>
+          <ol>
+            <li><span class="where w-web">웹 화면</span> <a href="https://github.com/cli/cli/releases/latest">github.com/cli/cli/releases/latest</a>를 열고, 아래쪽 <span class="menu"><span>Assets</span></span> 목록에서 이름이 <code>windows_amd64.msi</code>로 끝나는 파일을 받습니다. (ARM PC는 <code>windows_arm64.msi</code>)</li>
+            <li><span class="where w-gui">Windows 화면</span> 받은 파일을 더블클릭하고 <span class="menu"><span>Next</span></span>를 눌러 설치합니다. 설치 위치는 기본값 <code>C:\Program Files\GitHub CLI</code> 그대로 둡니다.</li>
+          </ol>
+          <code>.zip</code> 파일은 받지 않습니다. 압축만 풀리고 명령이 등록되지 않습니다.
+        </div>
+        <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다.</p>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>gh --version</pre></div>
+        <div class="expect"><pre>gh version 2.xx.x (20xx-xx-xx)</pre><code>Command 'gh' not found</code>가 나오면 ②로 갑니다. 버전이 <code>2.45</code>나 <code>2.46</code>이면 Ubuntu가 따로 묶은 옛 판입니다 → <a href="#t-old-gh">트러블슈팅</a>.</div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> 버전이 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다. 끝나면 ①을 다시 합니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>gh 제작사의 공식 저장소를 등록하고 설치합니다. 아래 상자 전체를 한 번에 복사해 붙여 넣습니다. 비밀번호를 물으면 내 로그인 비밀번호를 넣습니다(입력해도 화면에 보이지 않습니다).</p>
+        <div class="code"><pre>(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
+  && sudo mkdir -p -m 755 /etc/apt/keyrings \
+  && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+  && cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+  && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+  && sudo mkdir -p -m 755 /etc/apt/sources.list.d \
+  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+  && sudo apt update \
+  && sudo apt install gh -y</pre></div>
+        <div class="expect">오류 없이 끝나고, ①의 <code>gh --version</code>이 버전을 보여 줍니다.</div>
+        <p>명령이 바뀌었을 수 있으니, 안 되면 <a href="https://github.com/cli/cli/blob/trunk/docs/install_linux.md">공식 설치 안내</a>의 Debian 부분을 봅니다. Snap으로는 설치하지 않습니다(제작사가 권하지 않습니다).</p>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        AIGenEnv는 macOS에서 시험하지 않았습니다. 따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>gh --version</pre></div>
+        <div class="expect"><pre>gh version 2.xx.x (20xx-xx-xx)</pre><code>command not found</code>가 나오면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> 버전이 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>macOS용 설치 도구 <a href="https://brew.sh/ko/">Homebrew</a>가 있으면 한 줄입니다.</p>
+        <div class="code"><pre>brew install gh</pre></div>
+        <div class="expect">오류 없이 끝나고, ①이 버전을 보여 줍니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정</h2>
+  <p>한 번만 하면 됩니다. ①~③은 GitHub 웹 사이트에서, ④~⑥은 명령 창에서 합니다. 이미 계정이 있으면 ②부터 확인합니다.</p>
+  <div class="warn"><b>기관·회사 업무에 쓴다면 먼저 확인하세요</b>
+    업무 코드를 외부 서비스인 GitHub에 올려도 되는지 기관의 보안 규정을 확인합니다. 허용되더라도 실제 업무 데이터·개인정보·내부 주소·비밀번호는 저장소에 넣지 않습니다. 비공개 저장소라도 같습니다.</div>
+
+  <h3>GitHub 웹 사이트에서</h3>
+
+  <div class="step">
+    <div class="step-head"><h4>① 계정 만들기</h4><span class="where w-web">웹 화면</span></div>
+    <ol>
+      <li><a href="https://github.com/signup">github.com/signup</a>을 엽니다.</li>
+      <li>이메일, 비밀번호, 사용자 이름(Username)을 넣습니다. 사용자 이름은 저장소 주소(<code>github.com/<span class="ph">&lt;사용자 이름&gt;</span>/…</code>)에 <b>모두에게 보입니다.</b> 실명이나 소속이 드러나지 않는 영문 이름이 무난합니다.</li>
+      <li>이메일로 온 확인 코드를 넣어 주소를 인증합니다. 인증하지 않으면 저장소를 만들 수 없습니다.</li>
+      <li>요금제를 물으면 무료(Free)를 고릅니다.</li>
+    </ol>
+    <div class="expect">로그인된 GitHub 첫 화면이 나오고, 오른쪽 위에 내 프로필 그림이 보입니다.</div>
+    <div class="shot"><b>스크린샷 자리</b>가입 화면 (시험 PC에서 찍어 넣음)</div>
+    <label class="check"><input type="checkbox" data-check="acct"> 가입하고 이메일을 인증했다</label>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>② 2단계 인증 켜기</h4><span class="where w-web">웹 화면</span></div>
+    <p>비밀번호가 새어 나가도 남이 들어오지 못하게 휴대폰 코드를 하나 더 받는 설정입니다. 저장소에서 릴리스를 만들면 GitHub가 2단계 인증을 <b>의무로 요구</b>하고, 기한을 넘기면 켤 때까지 사이트를 쓸 수 없습니다. 어차피 켜야 하므로 지금 합니다.</p>
+    <ol>
+      <li>휴대폰에 인증 앱(Google Authenticator, Microsoft Authenticator 등)을 설치합니다.</li>
+      <li>GitHub 오른쪽 위 <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Password and authentication</span><i>→</i><span>Enable two-factor authentication</span></span></li>
+      <li>화면의 QR 코드를 인증 앱으로 찍고, 앱에 나온 6자리 숫자를 넣습니다.</li>
+      <li><b>복구 코드</b>(recovery codes)가 나오면 <span class="menu"><span>Download</span></span>로 받아 둡니다. 그다음 <span class="menu"><span>I have saved my recovery codes</span></span>를 누릅니다.</li>
+    </ol>
+    <div class="expect">같은 화면에 2단계 인증이 켜졌다고(Enabled) 표시됩니다.</div>
+    <div class="stop"><b>복구 코드를 꼭 따로 보관하세요</b>
+      휴대폰을 잃어버렸을 때 계정에 들어가는 열쇠입니다. 인쇄하거나 비밀번호 관리 프로그램에 넣습니다. <b>프로젝트 폴더에는 두지 않습니다</b>(실수로 GitHub에 올라갈 수 있습니다).</div>
+    <label class="check"><input type="checkbox" data-check="2fa"> 2단계 인증을 켜고 복구 코드를 따로 보관했다</label>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>③ 내 이메일 가리기</h4><span class="where w-web">웹 화면</span></div>
+    <p>커밋에는 작성자 이메일이 남고, 공개 저장소에서는 누구나 볼 수 있습니다. GitHub가 주는 가림 주소를 쓰면 진짜 주소가 드러나지 않습니다.</p>
+    <ol>
+      <li>오른쪽 위 <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Emails</span></span></li>
+      <li><b>Keep my email addresses private</b>를 켭니다. 그 설명 안에 <code><span class="ph">&lt;숫자&gt;</span>+<span class="ph">&lt;사용자 이름&gt;</span>@users.noreply.github.com</code> 모양의 주소가 보입니다. 이 주소를 복사합니다.</li>
+      <li><b>Block command line pushes that expose my email</b>도 켭니다. 진짜 주소가 담긴 커밋을 올리려 하면 GitHub가 막아 줍니다.</li>
+    </ol>
+    <p>복사한 주소를 Git에 설정합니다. <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span></p>
+    <div class="code"><pre>git config --global user.email "<span class="ph">&lt;복사한 가림 주소&gt;</span>"</pre></div>
+    <div class="expect">아무것도 출력되지 않으면 성공입니다. 매뉴얼 01에서 넣은 이메일이 이 주소로 바뀝니다.</div>
+    <label class="check"><input type="checkbox" data-check="email"> <code>git config --global user.email</code>을 치면 가림 주소가 나온다</label>
+  </div>
+
+  <h3>명령 창에서</h3>
+  <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>입니다.</p>
+
+  <div class="step" id="login">
+    <div class="step-head"><h4>④ gh 로그인</h4></div>
+    <div class="code"><pre>gh auth login --hostname github.com --git-protocol https --web</pre></div>
+    <p>아래 순서로 진행됩니다. gh 버전에 따라 문구가 조금 다를 수 있습니다.</p>
+    <table>
+      <tr><th>화면에 나오는 것</th><th>할 일</th></tr>
+      <tr><td><code>How would you like to proceed?</code><br>(옛 버전은 <code>Authenticate Git with your GitHub credentials?</code>)</td><td>첫 번째 <b>Set up gh as your Git credential helper (recommended)</b>가 골라진 채로 <code>Enter</code>. 옛 버전은 <code>Y</code>와 <code>Enter</code>.</td></tr>
+      <tr><td><code>One-time code (XXXX-XXXX) copied to clipboard</code></td><td>8자리 코드가 이미 복사됐습니다. "First copy your one-time code"라고 나오면 그 코드를 직접 복사합니다.</td></tr>
+      <tr><td><code>Press Enter to open https://github.com/login/device …</code></td><td><code>Enter</code>. 브라우저가 열립니다.</td></tr>
+      <tr><td>브라우저: 계정 확인과 코드 입력 칸</td><td>내 계정인지 보고, 코드를 붙여 넣고 계속합니다. 이어서 GitHub CLI에 권한을 주는 화면에서 초록색 <b>Authorize</b> 단추를 누릅니다. 2단계 인증 숫자를 물으면 넣습니다.</td></tr>
+    </table>
+    <div class="expect"><pre>✓ Authentication complete.
+✓ Configured git protocol
+✓ Logged in as <span class="ph">&lt;사용자 이름&gt;</span></pre>브라우저를 닫고 명령 창으로 돌아오면 보입니다.</div>
+    <div class="stop"><b>이 코드는 내가 방금 시작한 로그인에만 씁니다</b>
+      다른 사람이 메신저나 메일로 보낸 코드를 <code>github.com/login/device</code>에 넣으면 그 사람에게 내 계정을 열어 주게 됩니다. 넣지 않습니다.</div>
+    <div class="shot"><b>스크린샷 자리</b>브라우저의 코드 입력 화면과 Authorize 화면 (시험 PC에서 찍어 넣음)</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>⑤ Git에 로그인 연결</h4></div>
+    <p>④에서 첫 번째를 골랐다면 이미 된 것입니다. 한 번 더 실행해도 괜찮습니다.</p>
+    <div class="code"><pre>gh auth setup-git</pre></div>
+    <div class="expect">아무것도 출력되지 않으면 성공입니다. 이제 <code>git push</code>가 비밀번호를 묻지 않습니다.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>⑥ 확인</h4></div>
+    <div class="code"><pre>gh auth status</pre></div>
+    <div class="expect"><pre>github.com
+  ✓ Logged in to github.com account <span class="ph">&lt;사용자 이름&gt;</span> (keyring)
+  - Active account: true
+  - Git operations protocol: https
+  - Token: gho_************</pre><b>(keyring)</b>은 로그인 정보가 OS의 안전한 보관함에 있다는 뜻입니다(Windows는 자격 증명 관리자). 파일 경로가 보이면 → <a href="#t-plain">트러블슈팅</a>. <code>Token expires</code> 줄이 보여도 정상입니다. gh가 알아서 새로 받습니다.</div>
+    <label class="check"><input type="checkbox" data-check="status"> 내 사용자 이름과 (keyring)이 보인다</label>
+  </div>
+
+  <h3>올리면 안 되는 파일</h3>
+  <p>gh는 프로젝트 폴더에 파일을 만들지 않습니다. 로그인 정보는 프로젝트 밖(OS 보관함과 사용자 폴더의 gh 설정)에 있어서 <code>.gitignore</code>에 넣을 것이 없습니다. 대신 사람이 만들 수 있는 아래 세 가지를 조심합니다.</p>
+  <ul>
+    <li><b>복구 코드 파일</b>(<code>github-recovery-codes.txt</code>): 프로젝트 폴더에 저장하지 않습니다.</li>
+    <li><b>직접 만든 토큰</b>(<code>ghp_…</code>, <code>github_pat_…</code>): 파일이나 채팅에 적지 않습니다. 배포에 필요한 비밀값은 GitHub의 Secrets에 넣습니다(매뉴얼 12).</li>
+    <li><b><code>.env</code>와 실제 데이터 파일</b>: 올리기 전에 무시되는지 확인합니다. 방법은 <a href="01-git.html#gitignore">매뉴얼 01의 .gitignore</a>.</li>
+  </ul>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+  <p>평소에는 <b>에이전트가 gh를 쓰고, 사람은 결과를 보고 승인합니다.</b> 아래 명령은 프로젝트 폴더에서 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>로 실행합니다.</p>
+
+  <h3>명령어 사전</h3>
+  <table class="dict">
+    <tr><th>명령</th><th>하는 일</th></tr>
+    <tr><th colspan="2">보기 — 아무것도 바꾸지 않습니다 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td><code>gh auth status</code></td><td>누구로 로그인돼 있는지.</td></tr>
+    <tr><td><code>gh repo view --web</code></td><td>이 프로젝트의 GitHub 페이지를 브라우저로 엽니다.</td></tr>
+    <tr><td><code>gh repo list</code></td><td>내 저장소 목록과 공개·비공개.</td></tr>
+    <tr><td><code>gh run list --limit 5</code></td><td>최근 자동 검사(Actions) 5개의 결과. ✓ 통과, X 실패, * 진행 중.</td></tr>
+    <tr><td><code>gh run view <span class="ph">&lt;번호&gt;</span> --log-failed</code></td><td>실패한 검사의 기록. 번호는 위 목록의 ID 칸.</td></tr>
+    <tr><td><code>gh release list</code></td><td>내보낸 버전 목록.</td></tr>
+    <tr><td><code>gh issue list</code></td><td>열려 있는 이슈 목록.</td></tr>
+    <tr><td><code>git remote -v</code></td><td>이 폴더가 어느 GitHub 저장소에 연결됐는지.</td></tr>
+    <tr><th colspan="2">로그인 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td><code>gh auth login</code></td><td>로그인. 옵션을 붙인 전체 명령은 <a href="#login">4절 ④</a>.</td></tr>
+    <tr><td><code>gh auth setup-git</code></td><td>Git이 gh 로그인을 쓰게 연결.</td></tr>
+    <tr><td><code>gh auth logout</code></td><td>로그아웃. 이 로그인의 토큰도 못 쓰게 합니다.</td></tr>
+    <tr><th colspan="2">만들기·올리기 <span class="tag tag-care">주의</span></th></tr>
+    <tr><td><code>gh repo create …</code></td><td>GitHub에 새 저장소를 만듭니다. <a href="#flow">작업 흐름 2번</a>의 명령을 씁니다.</td></tr>
+    <tr><td><code>git push</code></td><td>커밋을 GitHub로 올립니다. 공개 저장소면 올리는 순간 누구나 볼 수 있습니다.</td></tr>
+    <tr><td><code>gh issue create --web</code></td><td>브라우저에서 이슈를 씁니다. 공개 저장소의 이슈는 모두에게 보입니다.</td></tr>
+    <tr><th colspan="2">에이전트가 하려 하면 멈추고 확인 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td><code>gh repo edit --visibility public</code></td><td>비공개 저장소를 공개로 바꿉니다. 지금까지의 <b>모든 기록</b>과 검사 기록이 공개됩니다. 다시 비공개로 돌려도 이미 복사된 것은 되돌릴 수 없습니다.</td></tr>
+    <tr><td><code>gh repo delete</code></td><td>저장소를 지웁니다.</td></tr>
+    <tr><td><code>gh release delete</code></td><td>내보낸 버전을 지웁니다.</td></tr>
+    <tr><td><code>git push --force</code></td><td>GitHub의 기록을 덮어씁니다. <code>main</code>에는 금지입니다.</td></tr>
+    <tr><td><code>gh auth token</code>, <code>gh auth status --show-token</code></td><td>로그인 토큰을 화면에 그대로 보여 줍니다. 이 값을 채팅이나 이슈에 붙이지 않습니다.</td></tr>
+  </table>
+
+  <h3 id="visibility">공개와 비공개 고르기</h3>
+  <p>기획(discover) 때 에이전트가 "코드를 공개해도 되나요?"라고 묻고 답을 <code>PRD.md</code>에 적습니다. 저장소는 그 답대로 만듭니다. <b>모르겠으면 비공개</b>로 시작합니다. 비공개에서 공개로는 언제든 갈 수 있지만 반대는 이미 늦을 수 있습니다.</p>
+  <table>
+    <tr><th></th><th>공개 (public)</th><th>비공개 (private)</th></tr>
+    <tr><td>누가 보나</td><td>전 세계 누구나. 지난 기록까지 전부</td><td>나와 초대한 사람만</td></tr>
+    <tr><td>맞는 경우</td><td>개인 취미, 나눠 쓰려고 만든 도구</td><td>업무용, 수익용, 아직 정하지 못한 것</td></tr>
+    <tr><td>자동 검사(Actions)</td><td>표준 실행 환경은 무료</td><td>매달 무료 사용량 안에서 무료</td></tr>
+    <tr><td>GitHub Pages(무료 웹 사이트)</td><td>됨</td><td>무료 계정에서는 안 됨</td></tr>
+    <tr><td>배포 전 승인 단추</td><td>됨. 사람이 GitHub에서 승인해야 배포 비밀값이 열립니다</td><td>무료 계정에서는 없음. 그래서 <b>올리기(푸시)를 사람이</b> 합니다(아래)</td></tr>
+  </table>
+  <div class="note"><b>비공개 저장소를 무료 계정으로 쓸 때: 푸시는 사람이</b>
+    승인 단추가 없으면, 저장소에 올라간 자동 작업 파일이 배포 비밀값을 바로 읽을 수 있습니다. 그래서 AIGenEnv 룰은 이 경우 에이전트에게 올리는 권한을 주지 않습니다. 에이전트가 커밋과 태그를 준비하고 명령을 보여 주면, 사람이 바뀐 파일을 한 번 보고 직접 올립니다. 특히 <code>.github/workflows</code> 폴더의 파일이 바뀌었으면 왜 바뀌었는지 에이전트에게 묻습니다.</div>
+
+  <h3 id="flow">작업 흐름: 저장소 만들기부터 배포까지</h3>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>기획 때 코드를 공개할지 답합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>GitHub에 저장소를 만듭니다. 프로젝트 폴더에서, 첫 커밋이 된 뒤에 실행합니다. 에이전트가 이름까지 채운 명령을 보여 주면 그것을 씁니다. 먼저 <a href="01-git.html#gitignore"><code>.env</code>가 무시되는지</a> 봅니다.
+      <div class="code"><pre>gh repo create <span class="ph">&lt;저장소 이름&gt;</span> --private --source . --remote origin --push</pre></div>
+      <p>공개로 정했으면 <code>--private</code>를 <code>--public</code>으로 바꿉니다. 이름은 영문 소문자·숫자·<code>-</code>로 짓습니다.</p>
+      <div class="expect"><pre>✓ Created repository <span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span> on github.com
+✓ Added remote https://github.com/<span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span>.git
+✓ Pushed commits to https://github.com/<span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span>.git</pre></div>
+    </li>
+    <li><span class="who">에이전트</span> (비공개·무료 계정이면 <span class="who you">사람</span>)<br>작업이 <code>main</code>에 병합되면 GitHub로 올립니다. 사람이 올릴 때는:
+      <div class="code"><pre>git push origin main</pre></div>
+      <div class="expect">마지막 줄에 <code>main -> main</code>이 보입니다. <code>Everything up-to-date</code>는 올릴 것이 없다는 뜻입니다.</div>
+    </li>
+    <li><span class="who">GitHub Actions</span><br>올라간 코드를 자동으로 검사합니다. 몇 분 걸립니다. 결과는 <code>gh run list --limit 5</code>나 GitHub 페이지의 <span class="menu"><span>Actions</span></span> 탭에서 봅니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>실패(X)가 있으면 "자동 검사가 실패했어"라고 알립니다. 에이전트가 기록을 읽고 고칩니다. 검사를 끄거나 건너뛰자고 하면 거절합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>버전을 내보낼 때가 되면 에이전트가 버전 번호와 바뀐 내용을 보여 줍니다. 승인하면 릴리스 태그(<code>v1.2.0</code> 같은 표시)를 올립니다. 비공개·무료 계정이면 이것도 사람이 올립니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span> (공개 저장소)<br>배포 비밀값을 쓰는 작업은 승인을 기다리며 멈춥니다. <span class="menu"><span>Actions</span><i>→</i><span>기다리는 실행</span><i>→</i><span>Review deployments</span></span>에서 버전이 맞는지 보고, 환경(<code>release</code> 등)을 체크한 뒤 <span class="menu"><span>Approve and deploy</span></span>를 누릅니다. 내가 승인한 버전이 아니면 <span class="menu"><span>Reject</span></span>를 누릅니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span><br>저장소 첫 화면 오른쪽의 <span class="menu"><span>Releases</span></span>에서 결과물을 확인합니다. 배포 서비스별 설정과 Secrets 등록은 매뉴얼 12.</li>
+  </ol>
+  <label class="check"><input type="checkbox" data-check="flow-read"> 내 프로젝트가 공개인지 비공개인지, 푸시를 누가 하는지 안다</label>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>명령</th><th>실행 위치</th></tr>
+    <tr><td>버전</td><td><code>gh --version</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>어느 gh가 실행되는지</td><td>Windows <code>where.exe gh</code> / Linux·macOS <code>which gh</code></td><td>같음</td></tr>
+    <tr><td>로그인 상태와 보관 위치</td><td><code>gh auth status</code></td><td>같음</td></tr>
+    <tr><td>Git이 gh 로그인을 쓰는지</td><td><code>git config --global --get-all credential.https://github.com.helper</code><br>결과에 <code>gh … auth git-credential</code>이 있어야 합니다(첫 줄은 비어 있어도 정상).</td><td>같음</td></tr>
+    <tr><td>GitHub 자체의 장애</td><td><a href="https://www.githubstatus.com">githubstatus.com</a></td><td><span class="where w-web">웹 화면</span></td></tr>
+  </table>
+
+  <h3>설치·실행</h3>
+
+  <details class="trouble"><summary>'gh' 용어가 cmdlet, 함수, 스크립트 파일 또는 실행할 수 있는 프로그램 이름으로 인식되지 않습니다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치 전에 열어 둔 창이라 새 경로를 모릅니다. 또는 설치가 끝나지 않았습니다.</dd>
+    <dt>해결</dt><dd>① PowerShell 창 전체(VS Code라면 VS Code 전체)를 닫고 새로 엽니다. ② 그래도 같으면 <a href="#install">3절</a>의 설치를 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-user-install"><summary>where.exe gh 결과가 C:\Users\… 로 시작한다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>gh가 사용자용(압축 파일 판 등)으로 설치됐습니다. 격리 안의 명령은 사용자 폴더를 열지 못합니다.</dd>
+    <dt>해결</dt><dd>① <a href="#remove">7절</a> ②로 제거합니다. 로그아웃은 하지 않아도 됩니다. ② <a href="#install">3절</a> ③의 명령(<code>--scope machine</code>)으로 다시 설치합니다. ③ <code>gh auth setup-git</code>을 다시 실행합니다(Git이 옛 경로를 기억하고 있습니다).</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-old-gh"><summary>버전이 2.45나 2.46이고 명령이 이상하게 실패한다<span class="os-chip">Linux</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>Ubuntu가 따로 묶은 옛 gh입니다. GitHub가 없앤 기능을 써서 제대로 동작하지 않습니다.</dd>
+    <dt>해결</dt><dd><a href="#install">3절</a> Linux 탭 ③의 공식 저장소 명령을 실행합니다. 새 버전으로 바뀝니다.</dd>
+  </dl></div></details>
+
+  <h3>로그인</h3>
+
+  <details class="trouble"><summary>브라우저가 열리지 않는다 / Failed opening a web browser</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기본 브라우저가 없거나 막혀 있습니다.</dd>
+    <dt>해결</dt><dd>브라우저를 직접 열어 <code>https://github.com/login/device</code>로 가서, 명령 창에 보이는 8자리 코드를 넣습니다. 명령 창은 닫지 않습니다. 같은 계정이면 휴대폰 브라우저에서 해도 됩니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>코드가 만료됐다 / 코드가 맞지 않는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>코드는 짧은 시간만 쓸 수 있고 한 번만 쓸 수 있습니다.</dd>
+    <dt>해결</dt><dd>명령 창에서 <code>Ctrl</code>+<code>C</code>로 멈추고 <a href="#login">4절 ④</a>를 처음부터 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>The value of the GH_TOKEN environment variable is being used for authentication</summary><div class="body"><dl>
+    <dt>원인</dt><dd>환경변수 <code>GH_TOKEN</code>(또는 <code>GITHUB_TOKEN</code>)이 설정돼 있어 gh가 그 값을 먼저 씁니다.</dd>
+    <dt>해결</dt><dd>그 환경변수를 내가 넣은 것이 맞는지 확인하고 지웁니다. <span class="where w-gui">Windows 화면</span> <span class="menu"><span>시작</span><i>→</i><span>"환경 변수" 입력</span><i>→</i><span>계정의 환경 변수 편집</span></span>에서 두 이름을 찾아 삭제하고 창을 새로 엽니다. Linux·macOS는 <code>~/.bashrc</code>, <code>~/.zshrc</code>에 그 줄이 있는지 봅니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>어제까지 됐는데 오늘 로그인이 풀렸다 / Token … has expired / Bad credentials</summary><div class="body"><dl>
+    <dt>원인</dt><dd>로그인 증표가 만료됐거나, 오래 쓰지 않았거나, GitHub에서 취소됐습니다.</dd>
+    <dt>해결</dt><dd>먼저 <code>gh auth status</code>를 실행합니다(만료된 증표는 이때 새로 받습니다). 그래도 실패로 나오면 <a href="#login">4절 ④</a>로 다시 로그인합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-plain"><summary>gh auth status에 (keyring) 대신 파일 경로(hosts.yml)가 나온다<span class="os-chip">주로 Linux</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>OS의 보관함을 쓸 수 없어 로그인 정보가 일반 글자 그대로 파일에 저장됐습니다. 화면 없는 Linux에서 흔합니다.</dd>
+    <dt>해결</dt><dd>Windows라면 <code>gh auth logout</code> 후 <a href="#login">4절 ④</a>를 다시 합니다. Linux 데스크톱이라면 로그인 보관함(GNOME 키링)이 잠겨 있지 않은지 보고 다시 로그인합니다. 그대로 써야 한다면 이 파일을 남에게 주거나 백업에 넣지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>휴대폰을 잃어버려 2단계 인증을 못 한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>인증 앱이 그 휴대폰에만 있었습니다.</dd>
+    <dt>해결</dt><dd>로그인 화면의 2단계 인증 칸에서 복구 코드를 쓰는 링크를 눌러, 보관해 둔 코드 하나를 넣습니다. 들어간 뒤 새 휴대폰으로 인증 앱을 다시 등록합니다. 복구 코드도 없으면 <a href="https://docs.github.com/ko/authentication/securing-your-account-with-two-factor-authentication-2fa/recovering-your-account-if-you-lose-your-2fa-credentials">공식 계정 복구 안내</a>를 따릅니다. 되찾지 못할 수도 있습니다.</dd>
+  </dl></div></details>
+
+  <h3>올리기 (푸시)</h3>
+
+  <details class="trouble"><summary>Support for password authentication was removed / Authentication failed for 'https://github.com/…'</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Git이 gh 로그인을 쓰지 않고 비밀번호나 옛 로그인을 썼습니다.</dd>
+    <dt>해결</dt><dd>① <code>gh auth status</code>로 로그인을 확인합니다. ② <code>gh auth setup-git</code>을 실행하고 다시 올립니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>remote: Repository not found / Permission to … denied (403)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>저장소 주소가 틀렸거나, 그 저장소에 권한이 없는 다른 계정으로 로그인돼 있습니다. GitHub는 권한이 없는 비공개 저장소도 "없다"고 답합니다.</dd>
+    <dt>해결</dt><dd><code>git remote -v</code>의 주소와 <code>gh auth status</code>의 계정을 비교합니다. 계정이 여러 개면 <code>gh auth switch</code>로 바꿉니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>GH007: Your push would publish a private email address</summary><div class="body"><dl>
+    <dt>원인</dt><dd>커밋에 진짜 이메일이 들어 있고, 4절 ③의 막기 설정이 그것을 잡았습니다. 설정이 제대로 일한 것입니다.</dd>
+    <dt>해결</dt><dd>4절 ③대로 가림 주소를 Git에 설정합니다. 이미 만든 커밋은 옛 주소 그대로이므로 <span class="where w-chat">에이전트 채팅</span>에 오류 문구를 알립니다. 커밋을 고쳐 쓰는 일이라 에이전트가 설명하고 승인을 받습니다. 막기 설정을 끄지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>GH013 … Push cannot contain secrets (비밀값이 있어 막힘)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>올리려는 커밋에 API 키 같은 비밀값이 있습니다.</dd>
+    <dt>해결</dt><dd>① 올리지 않습니다. ② 그 키를 만든 서비스에서 <b>키를 바꾸거나 폐기</b>합니다. ③ <span class="where w-chat">에이전트 채팅</span>에 오류 문구를 알려 커밋에서 빼게 합니다. 자세한 것은 <a href="01-git.html#gitignore">매뉴얼 01의 .gitignore</a>.</dd>
+    <dt>금지</dt><dd>오류에 나온 링크로 가서 "허용(Allow)"을 눌러 통과시키지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>File … exceeds GitHub's file size limit of 100.00 MB (GH001)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치 파일, 모델 파일, 데이터 파일처럼 큰 파일이 커밋에 들어갔습니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 알립니다. 파일을 지우고 다시 커밋해도 앞 기록에 남아 있어 계속 막히므로, 에이전트가 기록에서 빼는 방법을 설명하고 승인을 받습니다. 이런 파일은 <code>.gitignore</code>에 넣습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>refusing to allow an OAuth App to create or update workflow … without workflow scope</summary><div class="body"><dl>
+    <dt>원인</dt><dd>로그인할 때 자동 작업 파일(<code>.github/workflows</code>)을 올리는 권한을 받지 않았습니다. 4절 ④에서 Git 연결을 고르지 않으면 그렇습니다.</dd>
+    <dt>해결</dt><dd>권한을 더 받습니다. 로그인 때와 같은 브라우저 순서가 나옵니다.
+      <div class="code"><pre>gh auth refresh --hostname github.com --scopes workflow</pre></div>
+      <div class="expect"><code>✓ Authentication complete.</code>가 나옵니다. 다시 올립니다.</div></dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>[rejected] main -> main (fetch first) / non-fast-forward</summary><div class="body"><dl>
+    <dt>원인</dt><dd>GitHub 쪽에 내 PC에 없는 커밋이 있습니다. 웹에서 파일을 고쳤거나 다른 PC에서 올렸을 때 납니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 알려 받아서 합치게 합니다. <code>--force</code>로 덮어쓰지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>에이전트가 푸시하지 못한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>격리 장치가 접속이나 로그인 정보를 막았거나, 비공개·무료 계정이라 룰에 따라 사람이 올려야 합니다.</dd>
+    <dt>해결</dt><dd>에이전트가 보여 준 <code>git push …</code> 명령을 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>에서 직접 실행하고 "올렸어"라고 알립니다. 에이전트에게 토큰을 붙여 주지 않습니다.</dd>
+  </dl></div></details>
+
+  <h3>기관 PC</h3>
+
+  <details class="trouble"><summary>github.com이 열리지 않는다 / dial tcp … i/o timeout / connection refused</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관망에서 GitHub가 막혀 있거나, 프록시를 거쳐야 합니다. gh는 Windows의 프록시 설정을 자동으로 읽지 않습니다.</dd>
+    <dt>해결</dt><dd>① 브라우저에서 <code>github.com</code>이 열리는지 봅니다. 안 열리면 전산 담당에게 <code>github.com</code>, <code>api.github.com</code> 접속을 요청합니다. ② 브라우저만 되면 프록시 주소를 전산 담당에게 물어 환경변수로 넣습니다. 아래는 그 창에서만 적용됩니다.
+      <div class="code"><pre>$env:HTTPS_PROXY = "http://<span class="ph">&lt;프록시 주소&gt;</span>:<span class="ph">&lt;포트&gt;</span>"</pre></div>
+      <div class="expect">아무것도 출력되지 않습니다. 같은 창에서 <code>gh auth status</code>를 다시 해 봅니다. (Linux·macOS는 <code>export HTTPS_PROXY=http://…</code>)</div></dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>x509: certificate signed by unknown authority / certificate is not trusted</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관 보안 장비가 HTTPS를 검사하면서 자기 인증서로 바꿔 서명합니다. gh는 OS의 인증서 목록을 쓰는데, 거기에 기관 인증서가 없습니다.</dd>
+    <dt>해결</dt><dd>전산 담당에게 기관 인증서를 이 PC의 "신뢰할 수 있는 루트 인증 기관"에 넣어 달라고 합니다. gh는 되는데 <code>git push</code>에서만 인증서 오류가 나면 <a href="01-git.html#setup">매뉴얼 01의 4절 ④</a>(schannel)를 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>gh를 처음 실행했더니 PowerShell 실행 정책(.ps1) 오류가 난다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>gh와는 관계없습니다. <code>gh</code>는 <code>.exe</code> 프로그램이라 실행 정책에 막히지 않습니다. npm으로 설치한 도구에서 나는 오류입니다.</dd>
+    <dt>해결</dt><dd>오류에 나온 도구 이름을 보고 매뉴얼 05를 봅니다.</dd>
+  </dl></div></details>
+
+  <h3>자동 검사(Actions)</h3>
+
+  <details class="trouble"><summary>검사가 실패(X)로 나온다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>시험 실패, 비밀값 발견, 보안 검사 지적 등 여러 가지입니다. 실패가 잡힌 것은 정상 동작입니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 "자동 검사가 실패했어"라고 알립니다. 직접 보려면 <code>gh run list --limit 5</code>에서 번호를 찾아 <code>gh run view <span class="ph">&lt;번호&gt;</span> --log-failed</code>를 실행합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>실행이 Waiting에서 넘어가지 않는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>사람의 배포 승인을 기다리는 중입니다.</dd>
+    <dt>해결</dt><dd><span class="where w-web">웹 화면</span> 그 실행을 열고 <span class="menu"><span>Review deployments</span></span>를 누릅니다(<a href="#flow">작업 흐름 7번</a>).</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <div class="stop"><b>먼저 읽으세요</b>
+    gh를 지우면 Git의 GitHub 로그인도 같이 끊깁니다. 아래 순서(로그아웃 → 연결 끊기 → 프로그램 제거)대로 합니다. gh를 지워도 <b>GitHub의 저장소와 계정은 그대로</b> 남습니다. AIGenEnv 전체를 정리할 때는 매뉴얼 13의 순서를 따릅니다.</div>
+
+  <div class="step">
+    <div class="step-head"><h4>① 로그아웃하고 Git 연결 끊기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>한 줄씩 실행합니다.</p>
+    <div class="code"><pre>gh auth logout</pre></div>
+    <div class="expect"><code>✓ Logged out of github.com account …</code>. 이 로그인의 토큰도 GitHub에서 취소됩니다.</div>
+    <div class="code"><pre>git config --global --unset-all credential.https://github.com.helper</pre></div>
+    <div class="code"><pre>git config --global --unset-all credential.https://gist.github.com.helper</pre></div>
+    <div class="expect">아무것도 출력되지 않습니다. 이미 지워져 있어도 아무것도 나오지 않습니다.</div>
+  </div>
+
+  <h3>② 프로그램 제거</h3>
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>프로그램 제거</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>winget uninstall --id GitHub.cli --exact</pre></div>
+        <div class="expect">관리자 승인 창이 뜨고, 설치 제거 성공 문구(영문 Windows는 <code>Successfully uninstalled</code>)가 나옵니다.</div>
+        <p>winget이 없으면 <span class="where w-gui">Windows 화면</span> <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span><i>→</i><span>"GitHub CLI" 검색</span><i>→</i><span>⋯</span><i>→</i><span>제거</span></span></p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>남는 것 지우기 (선택)</h4><span class="where w-gui">Windows 화면</span></div>
+        <ul>
+          <li>gh 설정: 파일 탐색기 주소창에 <code>%APPDATA%</code> → <code>GitHub CLI</code> 폴더 삭제.</li>
+          <li>로그인 정보: <span class="menu"><span>제어판</span><i>→</i><span>자격 증명 관리자</span><i>→</i><span>Windows 자격 증명</span></span>에 <code>gh:github.com</code>으로 시작하는 항목이 남아 있으면 제거.</li>
+        </ul>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>창을 새로 열고 실행합니다.</p>
+        <div class="code"><pre>gh --version</pre></div>
+        <div class="expect">"인식되지 않습니다"가 나오면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>프로그램 제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo apt remove gh</pre></div>
+        <div class="expect">확인을 물으면 <code>Y</code>. 오류 없이 끝납니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>남는 것 지우기 (선택)</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>등록한 저장소와 gh 설정을 지웁니다. 한 줄씩 실행합니다.</p>
+        <div class="code"><pre>sudo rm /etc/apt/sources.list.d/github-cli.list /etc/apt/keyrings/githubcli-archive-keyring.gpg</pre></div>
+        <div class="code"><pre>rm -r ~/.config/gh</pre></div>
+        <div class="expect">아무것도 출력되지 않습니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>프로그램 제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>brew uninstall gh</pre></div>
+        <div class="expect">오류 없이 끝납니다. gh 설정까지 지우려면 <code>rm -r ~/.config/gh</code>를 실행합니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>③ GitHub 쪽 정리 (선택)</h3>
+  <div class="step">
+    <div class="step-head"><h4>저장소·계정</h4><span class="where w-web">웹 화면</span></div>
+    <ul>
+      <li>PC를 잃어버렸거나 로그아웃을 못 하고 PC를 넘겼다면: <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Applications</span><i>→</i><span>Authorized OAuth Apps</span></span>에서 <b>GitHub CLI</b>의 권한을 취소(Revoke)합니다.</li>
+      <li>저장소 삭제: 저장소 <span class="menu"><span>Settings</span><i>→</i><span>General</span><i>→</i><span>Danger Zone</span><i>→</i><span>Delete this repository</span></span>. 먼저 내 PC에 최신 사본이 있는지 봅니다.</li>
+      <li>계정 삭제: <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Account</span><i>→</i><span>Delete your account</span></span>. 저장소·릴리스가 모두 사라지고 <b>되돌릴 수 없습니다.</b></li>
+    </ul>
+  </div>
+</section>
+
+<div class="pager">
+  <a class="prev" href="01-git.html"><small>← 이전</small>01 Git</a>
+  <a class="next" href="03-vscode.html"><small>다음 →</small>03 VS Code</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>
