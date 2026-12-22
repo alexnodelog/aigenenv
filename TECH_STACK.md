@@ -118,9 +118,9 @@ Applies to every archetype.
 | Node runtime | Node.js LTS, installed by pnpm, pinned in `package.json` `devEngines.runtime` | — | `.nvmrc` and separate version managers (nvm, fnm, Volta) as the version record |
 | Node packaging | **pnpm**, standalone install, exact version in `package.json` `packageManager` (`pnpm-lock.yaml`) | — | npm, yarn; Corepack |
 | Frontend language | TypeScript, `strict: true` | — | Plain JavaScript in new code |
-| Python lint + format | Ruff | — | Black + isort + flake8 (superseded) |
+| Python lint + format | Ruff, with the `S` rules (flake8-bandit) added by `extend-select` | — | Black + isort + flake8 (superseded); bandit run as a second linter |
 | Python typing | mypy, strict on domain code | pyright | — |
-| TS lint + format | Biome | ESLint + Prettier | — |
+| TS lint + format | Biome, `security` group at `error` | ESLint + Prettier | — |
 | Python tests | pytest, pytest-cov | — | unittest-only |
 | TS tests | Vitest | Jest (mobile only) | — |
 | Config / secrets | `.env` + committed `.env.example` | — | Secrets in source or in Git |
@@ -130,6 +130,9 @@ Applies to every archetype.
 | CI | GitHub Actions | — | — |
 | Commits | Conventional Commits | — | — |
 | Pre-commit | pre-commit (lint, format, type check) | — | `--no-verify` |
+| Dependency vulnerability scan | osv-scanner, tagged release binary, version and SHA-256 in `DECISIONS.md`; runs in CI only | `uv audit` once uv no longer marks it experimental, with `pnpm audit` for `pnpm-lock.yaml` | A scan in the builder's or reviewer's check commands; any setting that turns a failed lookup into a pass |
+| SBOM | Syft, tagged release binary, version and SHA-256 in `DECISIONS.md`; CycloneDX JSON | — | An SBOM generated on a developer machine |
+| Accessibility check | axe-core: `@axe-core/playwright` (`web-ts`, `web-api`), `axe-core` in Vitest browser mode (`web-static`), axe-playwright-python (`web-python`) | — | Accessibility overlay widgets; a passing automated check reported as conformance |
 
 **Why uv instead of Poetry.** uv resolves and installs an order of magnitude faster, ships
 as a single binary, and replaces pip, virtualenv, pipx, and pyenv at once — so Python
@@ -140,6 +143,24 @@ standalone executable and installs the Node.js version the project declares in
 `devEngines.runtime`, the way uv installs Python. The older route — Corepack, bundled with
 Node, fetching pnpm — ends with Node 25, which no longer ships Corepack. One tool installed
 first, one file recording both versions.
+
+**Why these security checks.** The rules forbid; the checks make the forbidding stick,
+because a rule nothing checks is eventually ignored. Ruff's `S` rules and Biome's
+`security` group run offline with every lint, so the builder sees them. Known-vulnerability
+data changes daily and must be downloaded, so the dependency scan runs in CI, not inside
+the agent's sandbox, which allows no network. osv-scanner is a released tool that reads
+both `uv.lock` and `pnpm-lock.yaml`, so one command covers every archetype, and its ignore
+file records each ignored advisory with a reason and an expiry date. `uv audit` queries the
+same advisory database from inside uv, for Python only, and uv still marks it experimental
+(0.14); it becomes the alternative once it is stable, paired with `pnpm audit`.
+Syft builds an SBOM from the checked-out tree for both ecosystems. Each check covers what a
+public-sector security weakness review looks for; `SECURE_CODING.md` maps every item of
+that review to the rule or check that covers it.
+
+**Why axe-core.** Automated checks find only part of what KWCAG requires, but they find it
+on every release at no cost. axe-core is the engine most tools wrap; it is MPL-2.0, which
+permits commercial use. Overlay widgets that claim to fix a site at runtime are prohibited:
+they do not make the markup accessible.
 
 ---
 
@@ -371,6 +392,7 @@ JavaScript framework.
 | Schemas | Pydantic v2, separate from ORM models | — | ORM models as API response models |
 | Accounts | Users table in the app's own database, server-side sessions | — | Accounts held by a hosting or database vendor's auth service |
 | Password hashing | pwdlib (Argon2) | — | passlib — unmaintained, broken on Python 3.13+ |
+| Second factor | None | TOTP with pyotp, by ADR, when an organization's standard requires it | SMS codes |
 | User file uploads | None by default; storage chosen by ADR | — | The local disk of a host without a persistent disk |
 | Server | Uvicorn | — | — |
 | Tests | pytest + FastAPI `TestClient` (built on httpx) | — | — |
@@ -410,6 +432,17 @@ contains no UI calls. Presentation lives in templates and route handlers and con
 business logic. When several agents work in parallel here, each is scoped to one side of
 that line. This split is what makes the archetype survivable as it grows.
 
+**Why a security level separate from use.** Use decides where a project may be hosted; it
+cannot decide how hard the project must be. A work tool is first tried by the human and a
+few colleagues, and becomes a real service only when moved to the organization's server;
+a hobby project that takes public sign-ups holds strangers' accounts from day one. So
+`PRD.md` records a security level — verification or production — beside use, and the web
+archetypes (§5.4–§5.6) set session lifetime, re-authentication and password history by it.
+The production values follow the public-sector design criteria for session control and
+password management, except where a stated reason departs: re-entering the password
+before a sensitive action replaces a 2–5 minute session timeout, and no forced periodic
+password change, since forced changes push people toward weak passwords.
+
 ### 5.5 Web — TypeScript
 
 One language, one process, one deployment. Next.js runs as a Node.js server in a
@@ -426,7 +459,7 @@ container, the same way `web-python` runs.
 | Database | PostgreSQL. PGlite (Postgres compiled to WASM, in-process) for development and tests; Neon Free in production | — | SQLite and Cloudflare D1 — Drizzle schemas are written per engine, so one codebase holds one engine |
 | ORM | Drizzle, `drizzle-kit` migrations | — | Prisma |
 | Validation | Zod 4 | — | Hand-written parsing of request input |
-| Accounts | Better Auth, tables in the app's own database through its Drizzle adapter | — | Accounts held by a vendor's auth service (Clerk, Supabase Auth, Firebase Auth, Auth0); Auth.js / NextAuth for new projects |
+| Accounts | Better Auth, tables in the app's own database through its Drizzle adapter | Better Auth `twoFactor` plugin (TOTP), by ADR, when an organization's standard requires it | Accounts held by a vendor's auth service (Clerk, Supabase Auth, Firebase Auth, Auth0); Auth.js / NextAuth for new projects |
 | Deploy artifact | Work or revenue use: container image from a `Dockerfile`. Personal use: Vercel's build of the tagged commit (§6) | — | Docker required for local development or tests |
 | Tests | Vitest — `node` for logic, browser mode in Chromium for client components; Playwright for whole pages | — | jsdom, happy-dom |
 
@@ -460,6 +493,9 @@ caught by tests. Better Auth stores accounts in the app's own tables, so the use
 never leaves the project's database. The Auth.js team recommends it for new projects.
 Vercel acquired it in July 2026; it remains MIT-licensed. Its tables are ordinary
 Drizzle tables, so replacing it later is a data migration, not a vendor exit.
+It hashes passwords with scrypt by default, a memory-hard function in the same class as
+Argon2; a project whose security review names another algorithm replaces it through
+Better Auth's `password.hash` and `password.verify` options.
 
 ### 5.6 Web — Split
 
@@ -480,7 +516,7 @@ Node server.
 | Server state | TanStack Query v5 | — | SWR; `useEffect` + `fetch` to load a page's data |
 | Client state | None — React state and URL search params | Zustand, for state shared across distant client components | Redux, Redux Toolkit |
 | Frontend → backend wiring | Same origin by construction: one process serves both | — | A separate frontend host; a proxy in front of the backend; CORS in any deployed environment; backend URLs in source |
-| Accounts | As §5.4 Track B: users table, server-side sessions, HTTP-only cookie | — | Tokens in `localStorage`; bearer tokens handed to the browser; JWT browser sessions |
+| Accounts | As §5.4 Track B: users table, server-side sessions, HTTP-only cookie | TOTP with pyotp, by ADR, when an organization's standard requires it | Tokens in `localStorage`; bearer tokens handed to the browser; JWT browser sessions |
 | Deploy artifact | One container image: a Node stage builds the export, a Python stage serves it | — | Two images; Docker required for local development or tests |
 | Tests | Backend as §5.4 Track B; frontend as §5.5, with Playwright against the backend serving the export | — | jsdom, happy-dom |
 
@@ -857,6 +893,8 @@ release: a workflow that only runs tests still executes third-party code with a 
 | Action references | Full commit SHA in `uses:`, the release tag as a trailing comment; repository policy "Require actions to be pinned to a full-length commit SHA" on | Workflow lockfile (`.github/workflows/actions.lock`, `gh actions-lock`) | Tags, branches, short SHAs |
 | Action updates | Dependabot, `github-actions` ecosystem, with a cooldown | — | Auto-merging update PRs |
 | Workflow check | zizmor, offline audits, pinned version | — | — |
+| Dependency vulnerability scan | osv-scanner over the lockfiles on every push and pull request and at the start of a release; a finding fails the job | `uv audit` + `pnpm audit`, once `uv audit` is stable | `continue-on-error` on the scan; an ignore without a reason and an expiry |
+| SBOM | Production level: Syft over the tagged checkout, CycloneDX JSON attached to the release | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary, version and SHA-256 in `DECISIONS.md` | Betterleaks | gitleaks-action |
 | Backup encryption | age, tagged release binary, version and SHA-256 in `DECISIONS.md`; CI holds only the recipient public key | — | A passphrase or private key stored as a CI secret |
 | Release record | GitHub Release, immutable, drafted, assets and `SHA256SUMS` attached, then published | — | Assets added or replaced after publish |

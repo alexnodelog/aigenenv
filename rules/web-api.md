@@ -39,12 +39,23 @@ designed UI (`web-python`), or if one person uses it on one machine with local d
 | User file uploads | None | Storage chosen by ADR | The container's filesystem on a host without a persistent disk |
 | Background work | None — work finishes inside the request | FastAPI `BackgroundTasks` for best-effort, non-durable follow-ups; a durable job mechanism, chosen by ADR, for work whose loss is unacceptable | Threads or tasks started from a handler that must outlive it |
 | Server | Uvicorn, one process | — | Multiple workers or processes on SQLite |
-| Lint / format | Ruff; Biome | ESLint + Prettier, for the frontend | Black + isort + flake8; `next lint` (removed in Next.js 16) |
+| Lint / format | Ruff with `extend-select = ["S"]`; Biome with `linter.rules.security` = `"error"` | ESLint + Prettier, for the frontend | Black + isort + flake8; `next lint` (removed in Next.js 16) |
 | Type check | mypy strict on `domain/`, `services/`; `tsc --noEmit` before `next build` | pyright | `typescript.ignoreBuildErrors` |
 | Tests | pytest + pytest-cov + FastAPI `TestClient`; Vitest — `node` for plain TypeScript, browser mode (`@vitest/browser-playwright`, `vitest-browser-react`) for components; Playwright for pages | — | unittest-only; jsdom, happy-dom; Jest; Cypress |
 | Third-party runtime resources | None: scripts, styles and fonts ship in the export; fonts through `next/font` | — | `<script>` or `<link>` to a CDN; tracking or analytics tags |
 | Deploy artifact | One `Dockerfile`: a Node stage builds the export, a Python stage serves it | — | Two images; Node in the runtime image; Docker required for local development or tests; a release image built on a developer machine |
 | Hosting | Render free web service, plus Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free VM | A separate frontend host (Cloudflare, Vercel, Netlify, a Render static site); Render's disk or Render free Postgres as the store of record; artificial traffic or CPU load to defeat a host's idle policy |
+
+Ruff's `S` rules ignore `S101` under `tests/` only, and `S603` and `S607` everywhere. `S603`
+flags every `subprocess` call without a shell, which `GLOBAL_RULES.md` §11 already requires;
+what makes such a call unsafe is an unparsed argument, which §11 covers. `S607` asks for a
+full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: they catch
+a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
+reason on the same line.
+
+A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
 
 ---
 
@@ -266,6 +277,12 @@ paint happens in the browser.
 - Shipped revisions are append-only: a file under `migrations/versions/`, once on `main`,
   is never modified or deleted. Fixes are new revisions.
 
+- When `PRD.md` Constraints says institution adoption is possible, every table and column
+  carries its Korean name and a one-line description in `comment=`, and every column
+  carries `info={"personal": bool, "encrypted": bool, "public": bool}`. An institution's
+  data-standard review reads these; adding them later means reading every column again.
+  A migration test fails on a table or column without them.
+
 ### 4.4 Settings, credentials, errors
 
 - Settings: a frozen dataclass built once by `config.py` from the environment, validated
@@ -283,8 +300,33 @@ paint happens in the browser.
   verification, notifications — needs an ADR naming the provider and its free-tier terms
   before it is built. Until then, a password reset is done by an administrator.
 - Sessions: a random session ID in a cookie with `HttpOnly`, `Secure` and `SameSite=Lax`,
-  the row server-side, rotated on login, deleted on logout, expiring after an idle
-  time of 24 hours and an absolute time of 30 days, unless an ADR names other values.
+  the row server-side, rotated on login, deleted on logout. The row stores its creation
+  and last-use times, and the session reader enforces both expiry limits below.
+- Values by security level (`GLOBAL_RULES.md` §11), unless an ADR names others:
+
+  | | Verification | Production |
+  |---|---|---|
+  | Session idle expiry | 24 hours | 30 minutes |
+  | Session absolute expiry | 30 days | 12 hours |
+  | Before a sensitive action | Signed in | The password is entered again and verified |
+  | Password reuse | — | The previous password is refused |
+  | Last sign-in | — | Time and address of the previous sign-in shown after sign-in |
+
+  A sensitive action is changing a password or email address, changing anyone's role or
+  permissions, deleting an account or a user's data, and every administrator function.
+- At both levels: a password change deletes the user's other sessions and issues a new
+  session ID for the current one. A password is accepted with at least 10 characters, or
+  at least 8 from two of letters, digits and symbols; one that contains the account name
+  or appears on a common-password list is refused. The list is a file committed to the
+  repository, its source and licence recorded in `DECISIONS.md`; no password is checked
+  against an online service. No periodic forced change, unless an organization's standard
+  requires it by ADR.
+- Production level, when the app handles real personal data: each view, change, export or
+  deletion of a person's data writes an access record — the account, the data subject's
+  identifier, the time, the client address, and the action. Records are append-only in
+  their own table, never editable by the app's own roles, kept at least one year — two
+  years for 50,000 or more data subjects or for national identification or sensitive data
+  — and their retention is recorded in `DECISIONS.md`.
 - Failed logins are counted in the database, so the limits survive a restart. Two
   separate counters, unless an ADR names other values:
   - Account and client address together: after 5 consecutive failures the pair is refused
@@ -318,6 +360,11 @@ paint happens in the browser.
 - Logs go to stdout, one line per event, with a request ID. The app writes no log files.
 - An error response carries the request ID and a message for the user, never SQL, a
   traceback, or an exception's text. `debug` is off outside development.
+- When `PRD.md` Constraints says institution adoption is possible, an administrator page
+  shows daily unique visitors, page views, sessions, and views per page. A visitor is
+  counted by a hash of the client address and user agent with a salt that changes every
+  day; the raw address is never stored for this. Counting happens in the app's own
+  middleware and database — a third-party analytics tag stays prohibited (§1).
 
 ---
 
@@ -452,6 +499,13 @@ the right endpoint and the result is shown — not the rule itself.
   413, each with and without `Content-Length`.
 - Waiting real time — `time.sleep()`, `setTimeout`, `page.waitForTimeout` — is PROHIBITED;
   wait for an element, a URL, or a response.
+- Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
+  (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
+  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  personal use the check SHOULD run. A clean result is not a conformance claim: the manual
+  checks are done when an institution adopts the app.
+  A Playwright test visits each route of the exported frontend,
+  served by the backend, and runs `@axe-core/playwright`'s `AxeBuilder`.
 
 ---
 

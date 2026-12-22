@@ -35,6 +35,8 @@ applies where a release publishes files people download.
 | Action updates | Dependabot, `github-actions` ecosystem, with a cooldown of at least 7 days | — | — |
 | Workflow check | zizmor, offline audits, version pinned in the workflow | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary | Betterleaks | gitleaks-action |
+| Dependency vulnerability scan | osv-scanner, tagged release binary | `uv audit` + `pnpm audit`, once `uv audit` is stable | — |
+| SBOM | Syft, tagged release binary, CycloneDX JSON | — | — |
 | Release record | GitHub Release, immutable; drafted, assets and `SHA256SUMS` attached, then published | — | Third-party release actions |
 | Versioning | SemVer from Conventional Commits; the agent proposes, the human approves | — | semantic-release, and any tool that tags or publishes on merge |
 
@@ -170,8 +172,8 @@ Procedure: skill `ci-setup`.
 
 ### 5.1 Lock the toolchain
 
-- Action SHAs (§4.4), the zizmor version and the Gitleaks version are pinned in the
-  workflow files. Changing any of them is a dependency change.
+- Action SHAs (§4.4) and the versions of zizmor, Gitleaks, osv-scanner and Syft are pinned
+  in the workflow files. Changing any of them is a dependency change.
 - `runs-on` names an OS version label, never `*-latest`, so a release never moves to a new
   OS version unannounced. GitHub still updates the image under a label; exact image
   reproducibility needs a self-hosted runner, which §1 prohibits.
@@ -192,14 +194,17 @@ Run in `ci.yml` on every push and pull request, before the archetype's checks:
 - Gitleaks over the full history. An allowlist entry in `.gitleaks.toml` names one
   fixture file under `tests/`, holds a value made up for the test, and states its reason;
   a directory or pattern entry is PROHIBITED.
+- osv-scanner over every lockfile in the repository, failing on any known vulnerability.
+  An ignore is an entry in `osv-scanner.toml` with the advisory ID, the reason, and an
+  `ignoreUntil` date no more than 90 days ahead; it is reviewed when it expires.
 
 Both workflows check out with `fetch-depth: 0`, which brings every branch and tag; a
 shallow checkout makes "full history" a lie.
 
 `release.yml` starts, before anything is built, by failing unless the tag's commit is an
 ancestor of `origin/main` (`git merge-base --is-ancestor`), then runs zizmor and Gitleaks
-over the full history reachable from the tag. A result from an earlier `ci.yml` run is not
-reused.
+over the full history reachable from the tag, and osv-scanner over the tag's lockfiles.
+A result from an earlier `ci.yml` run is not reused.
 
 ### 5.4 Package
 
@@ -225,6 +230,9 @@ For every archetype:
   target branch (`git merge-base --is-ancestor <Try-it SHA> <proposed SHA>` succeeds). Any
   other status means the human has not yet tried what would ship: skill `try-it` comes
   first.
+- At production security level (`GLOBAL_RULES.md` §11), the release job runs Syft over the
+  tagged checkout and attaches `sbom.cdx.json` to the release, listed in `SHA256SUMS` where
+  the archetype writes one.
 
 ### 5.5 CI
 

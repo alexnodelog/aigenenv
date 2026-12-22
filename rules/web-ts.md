@@ -39,12 +39,16 @@ hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
 | Accounts | Better Auth: email and password, database sessions, Drizzle adapter | — | A vendor's auth service (Clerk, Auth0, Supabase Auth, Firebase Auth); Auth.js / NextAuth; Better Auth `session.cookieCache`; JWT browser sessions; tokens in `localStorage` |
 | User file uploads | None | Storage chosen by ADR | The container's filesystem; a function's filesystem |
 | Background work | None — work finishes inside the request | `after()` for best-effort, non-durable follow-ups; a durable job mechanism, chosen by ADR, for work whose loss is unacceptable | Timers or loops started from a request |
-| Lint / format | Biome | ESLint + Prettier | `next lint` (removed in Next.js 16) |
+| Lint / format | Biome, `linter.rules.security` = `"error"` | ESLint + Prettier | `next lint` (removed in Next.js 16) |
 | Type check | `tsc --noEmit` before `next build` | — | `typescript.ignoreBuildErrors` |
 | Tests | Vitest — `node` for logic, browser mode (`@vitest/browser-playwright`, `vitest-browser-react`) for client components; Playwright for pages | — | jsdom, happy-dom; Jest; Cypress |
 | Third-party runtime resources | None: scripts, styles and fonts ship in the build; fonts through `next/font` | — | `<script>` or `<link>` to a CDN; tracking or analytics tags |
 | Deploy artifact | Container hosts: `Dockerfile` → container image. Vercel: Vercel's build of the tagged commit, uploaded by the locked Vercel CLI | — | Docker required for local development or tests; a release image built on a developer machine; Vercel's Git deployments |
 | Hosting | Personal use: Vercel Hobby. Otherwise: Render free web service. Either with Neon Free Postgres, created at Neon directly, when the app keeps durable data | Oracle Cloud Always Free VM | Vercel Hobby for work or revenue use, or from a private repository of a GitHub organization; the Vercel-managed Neon integration; Cloudflare Workers; Render's disk or Render free Postgres as the store of record; artificial traffic or CPU load to defeat a host's idle policy |
+
+A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
 
 ---
 
@@ -236,6 +240,13 @@ hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
   are never modified or deleted, and generated metadata such as `meta/_journal.json`
   only gains entries at its end. Fixes are new migrations.
 
+- When `PRD.md` Constraints says institution adoption is possible, each table in
+  `src/db/schema.ts` is followed by a typed `<table>Meta` object giving the table's and every
+  column's Korean name and description, and for each column whether it is personal data,
+  encrypted, and public. An institution's data-standard review reads these; adding them
+  later means reading every column again. A test fails when a column in the table has no
+  entry in its meta object, or an entry names a column that no longer exists.
+
 ### 4.4 Settings, credentials, errors
 
 - `src/config.ts` builds a frozen settings object from `process.env`, validated with Zod.
@@ -248,9 +259,37 @@ hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
 - Better Auth: `BETTER_AUTH_SECRET` (at least 32 characters) and `BETTER_AUTH_URL` come
   from the environment; secure cookies in production; its built-in rate limiting on,
   stored in the database (`rateLimit.storage = "database"`) so it survives a restart.
-- Sessions expire after an idle time of 24 hours and an absolute time of 30 days, unless
-  an ADR names other values. Better Auth's `expiresIn` sets the idle time; the app's own
-  session reader refuses and revokes a session older than the absolute time.
+- Values by security level (`GLOBAL_RULES.md` §11), unless an ADR names others:
+
+  | | Verification | Production |
+  |---|---|---|
+  | Session idle expiry | 24 hours | 30 minutes |
+  | Session absolute expiry | 30 days | 12 hours |
+  | Before a sensitive action | Signed in | The password is entered again and verified |
+  | Password reuse | — | The previous password is refused |
+  | Last sign-in | — | Time and address of the previous sign-in shown after sign-in |
+
+  A sensitive action is changing a password or email address, changing anyone's role or
+  permissions, deleting an account or a user's data, and every administrator function.
+- At both levels: a password change deletes the user's other sessions and issues a new
+  session ID for the current one. A password is accepted with at least 10 characters, or
+  at least 8 from two of letters, digits and symbols; one that contains the account name
+  or appears on a common-password list is refused. The list is a file committed to the
+  repository, its source and licence recorded in `DECISIONS.md`; no password is checked
+  against an online service. No periodic forced change, unless an organization's standard
+  requires it by ADR.
+- Production level, when the app handles real personal data: each view, change, export or
+  deletion of a person's data writes an access record — the account, the data subject's
+  identifier, the time, the client address, and the action. Records are append-only in
+  their own table, never editable by the app's own roles, kept at least one year — two
+  years for 50,000 or more data subjects or for national identification or sensitive data
+  — and their retention is recorded in `DECISIONS.md`.
+- Better Auth's `expiresIn` sets the idle time, with `updateAge` shorter than it; the app's
+  own session reader refuses and revokes a session older than the absolute time.
+  `revokeSessionsOnPasswordReset` is on, and a password change through the app also revokes
+  the other sessions. Better Auth's default `minPasswordLength` of 8 is kept and the other
+  password rules run in a `before` hook. Re-entry before a sensitive action is checked by
+  verifying the password, never by the session's age.
 - Failed sign-ins are counted in the database. Better Auth's built-in limiter counts every
   request per address and path, so two separate counters are added through its hooks,
   unless an ADR names other values:
@@ -291,6 +330,11 @@ hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
 - Logs go to stdout, one line per event. The app writes no log files.
 - Vercel: the project token can read the project's environment variables, including
   `DATABASE_URL`, so it is handled as the database credential (§5.5).
+- When `PRD.md` Constraints says institution adoption is possible, an administrator page
+  shows daily unique visitors, page views, sessions, and views per page. A visitor is
+  counted by a hash of the client address and user agent with a salt that changes every
+  day; the raw address is never stored for this. Counting happens in the app's own
+  middleware and database — a third-party analytics tag stays prohibited (§1).
 
 ---
 
@@ -427,6 +471,13 @@ right use case and the result is shown — not the rule itself.
   reads a body.
 - Waiting real time — `setTimeout`, `page.waitForTimeout` — is PROHIBITED; wait for an
   element, a URL, or a response.
+- Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
+  (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
+  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  personal use the check SHOULD run. A clean result is not a conformance claim: the manual
+  checks are done when an institution adopts the app.
+  A Playwright test visits each route and runs
+  `@axe-core/playwright`'s `AxeBuilder`.
 
 ---
 

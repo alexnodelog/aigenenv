@@ -39,7 +39,7 @@ Track B (§1 Hosting).
 | HTML — Track B | Jinja2 via `Jinja2Templates`, autoescape on | — | HTML built in Python strings; `\|safe` or `Markup` on anything a user supplied |
 | Interactivity — Track B | htmx 2.x, vendored as `static/vendor/htmx.min.js` | htmx 4; Alpine.js for local client state | React, Vue, Svelte, a bundler, npm; any `<script src>` loaded from a third-party host at runtime |
 | Styling — Track B | Tailwind CSS v4 via its standalone CLI; compiled CSS committed, never hand-edited | Plain CSS | A Node-based asset pipeline; the Tailwind Play CDN; v3-style `tailwind.config.js` |
-| Styling — Track A | Theme in `.streamlit/config.toml` | — | CSS or JS injected through `unsafe_allow_html` or a component to restyle the app |
+| Styling — Track A | Theme in `.streamlit/config.toml` | — | CSS or JS injected through `unsafe_allow_html` or a component to restyle the app; user-supplied or stored data rendered through `unsafe_allow_html` or `st.html` |
 | Charts — Track A | Streamlit built-ins, Plotly | — | — |
 | Persistence | SQLAlchemy 2.0 (`Mapped[]`), sync `Session`. SQLite for development, tests, and hosts with a persistent disk; PostgreSQL via psycopg 3 in production when the host has no persistent disk and the app keeps durable data (§4.3) | PostgreSQL on a host that has a persistent disk | async SQLAlchemy; SQLModel; any other ORM; string-built SQL |
 | Migrations | Alembic, `render_as_batch=True` on SQLite | — | `create_all()` against a deployed DB; editing a shipped revision; hand-applied schema changes |
@@ -50,11 +50,18 @@ Track B (§1 Hosting).
 | User file uploads | None | Storage chosen by ADR | The local disk of a host without a persistent disk |
 | Background work | None — work finishes inside the request or rerun | FastAPI `BackgroundTasks` for best-effort, non-durable follow-ups; a durable job mechanism, chosen by ADR, for work whose loss is unacceptable | Threads or tasks started from a handler that must outlive it |
 | Server — Track B | Uvicorn, one process | — | Multiple workers or processes on SQLite |
-| Lint / format | Ruff | — | Black + isort + flake8 |
+| Lint / format | Ruff, with `extend-select = ["S"]` | — | Black + isort + flake8 |
 | Type check | mypy strict on `domain/`, `services/` | pyright | — |
-| Tests | pytest + pytest-cov; FastAPI `TestClient` (Track B); `streamlit.testing.v1.AppTest` (Track A) | — | unittest-only |
+| Tests | pytest + pytest-cov; FastAPI `TestClient` (Track B); `streamlit.testing.v1.AppTest` (Track A); Playwright for Python + axe-playwright-python, in CI against the built image | — | unittest-only |
 | Deploy artifact | `Dockerfile` → container image | The host's native Python runtime building from `uv.lock` | Docker required for local development or tests; a release image built on a developer machine |
 | Hosting | Render free web service, plus Neon Free Postgres when the app keeps durable data | Oracle Cloud Always Free VM; Streamlit Community Cloud — Track A, personal non-commercial projects with public data only | Render's local disk or Render free Postgres as the store of record; a work tool on Streamlit Community Cloud; artificial traffic or CPU load to defeat a host's idle policy |
+
+Ruff's `S` rules ignore `S101` under `tests/` only, and `S603` and `S607` everywhere. `S603`
+flags every `subprocess` call without a shell, which `GLOBAL_RULES.md` §11 already requires;
+what makes such a call unsafe is an unparsed argument, which §11 covers. `S607` asks for a
+full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: they catch
+a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
+reason on the same line.
 
 ---
 
@@ -232,6 +239,12 @@ Track B — FastAPI runs each plain `def` handler on a worker thread.
 - Shipped revisions are append-only: a file under `migrations/versions/`, once on `main`,
   is never modified or deleted. Fixes are new revisions.
 
+- When `PRD.md` Constraints says institution adoption is possible, every table and column
+  carries its Korean name and a one-line description in `comment=`, and every column
+  carries `info={"personal": bool, "encrypted": bool, "public": bool}`. An institution's
+  data-standard review reads these; adding them later means reading every column again.
+  A migration test fails on a table or column without them.
+
 ### 4.4 Settings, credentials, errors
 
 - Settings: a frozen dataclass built once at startup by `config.py` from the environment,
@@ -249,9 +262,37 @@ Track B — FastAPI runs each plain `def` handler on a worker thread.
   verification, notifications — needs an ADR naming the provider and its free-tier terms
   before it is built. Until then, a password reset is done by an administrator.
 - Track B sessions: a random session ID in a cookie with `HttpOnly`, `Secure` and
-  `SameSite=Lax`, the row server-side, rotated on login, deleted on logout, expiring after
-  an idle time of 24 hours and an absolute time of 30 days, unless an ADR names other
-  values.
+  `SameSite=Lax`, the row server-side, rotated on login, deleted on logout. The row stores
+  its creation and last-use times, and the session reader enforces both expiry limits below.
+- Values by security level (`GLOBAL_RULES.md` §11), unless an ADR names others:
+
+  | | Verification | Production |
+  |---|---|---|
+  | Session idle expiry | 24 hours | 30 minutes |
+  | Session absolute expiry | 30 days | 12 hours |
+  | Before a sensitive action | Signed in | The password is entered again and verified |
+  | Password reuse | — | The previous password is refused |
+  | Last sign-in | — | Time and address of the previous sign-in shown after sign-in |
+
+  A sensitive action is changing a password or email address, changing anyone's role or
+  permissions, deleting an account or a user's data, and every administrator function.
+- At both levels: a password change deletes the user's other sessions and issues a new
+  session ID for the current one. A password is accepted with at least 10 characters, or
+  at least 8 from two of letters, digits and symbols; one that contains the account name
+  or appears on a common-password list is refused. The list is a file committed to the
+  repository, its source and licence recorded in `DECISIONS.md`; no password is checked
+  against an online service. No periodic forced change, unless an organization's standard
+  requires it by ADR.
+- Production level, when the app handles real personal data: each view, change, export or
+  deletion of a person's data writes an access record — the account, the data subject's
+  identifier, the time, the client address, and the action. Records are append-only in
+  their own table, never editable by the app's own roles, kept at least one year — two
+  years for 50,000 or more data subjects or for national identification or sensitive data
+  — and their retention is recorded in `DECISIONS.md`.
+- Track A: login is OIDC and the provider's session governs expiry. The production values
+  for sensitive actions and the password rules do not apply, since the app holds no
+  passwords; a sensitive action asks for a confirmation step and is limited to
+  allowlisted administrators.
 - Track B failed logins are counted in the database, so the limits survive a restart. Two
   separate counters, unless an ADR names other values:
   - Account and client address together: after 5 consecutive failures the pair is refused
@@ -291,6 +332,12 @@ Track B — FastAPI runs each plain `def` handler on a worker thread.
   `[client] showErrorDetails = "none"`; the default, `"full"`, shows tracebacks to every
   viewer.
 - A failed request or callback leaves no partial write: the transaction rolls back.
+- When `PRD.md` Constraints says institution adoption is possible, an administrator page
+  shows daily unique visitors, page views, sessions, and views per page. A visitor is
+  counted by a hash of the client address and user agent with a salt that changes every
+  day; the raw address is never stored for this. Counting happens in the app's own
+  middleware and database — a third-party analytics tag stays prohibited (§1).
+  Track A counts a session at its first rerun and a page view on each page change.
 
 ---
 
@@ -402,6 +449,14 @@ right use case and the result is shown — not the rule itself.
   empty before anything else. Tests never contact an OIDC provider; the identity is an
   argument.
 - `time.sleep()` to wait for anything is PROHIBITED.
+- Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
+  (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
+  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  personal use the check SHOULD run. A clean result is not a conformance claim: the manual
+  checks are done when an institution adopts the app.
+  The CI job that smoke-tests the image (§5.3) also opens each
+  route in Playwright for Python and runs axe-playwright-python. Chromium is installed in CI
+  only; the default test run stays without a browser.
 
 ---
 

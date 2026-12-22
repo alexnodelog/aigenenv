@@ -71,6 +71,9 @@ Size never downgrades these. Any task that touches:
   financial account data — newly collected, stored, or sent
 - A dependency update that remediates a known vulnerability — the patch is small, but
   what it exposes until it ships is not. An ordinary version bump stays Small
+- External input newly reaching a file path, a shell command, the URL of an outbound
+  request, a redirect target, an uploaded file, or data being deserialized — where an
+  injection becomes code execution or data exposure
 
 ---
 
@@ -436,6 +439,11 @@ a defect. Long but clear code stays; splitting it to satisfy a number is PROHIBI
   case". Git remembers.
 - Magic numbers and strings MUST be named constants.
 - Comments explain **why**, never **what**.
+- Structured text — HTML, XML, JSON, YAML, TOML, CSV, URLs, file paths — MUST be read and
+  written with a parser or library for that format. Extracting from or modifying it with
+  regular expressions or chained string replacement is PROHIBITED. A regular expression
+  on a plain value — an ID, a version string — is not structured text.
+- XML from outside the project is parsed with DTDs and external entities disabled.
 
 ### Dependencies
 
@@ -528,13 +536,50 @@ looked up by its request ID before any retry.
   the human proceeds, `DECISIONS.md` records why it is needed, what is kept and where, and
   how it is protected — including whether it is encrypted at rest and what happens if that
   key is lost.
+- Real work data and real personal data never sit in the repository or the working folder,
+  committed or not. Development and tests use public or synthetic data. Data the running
+  application handles is governed by the archetype and module rules.
+- **Security level.** `PRD.md` Constraints records one of two levels, separately from use:
+  **verification** — only the human and a few people around them use it, with no real work
+  data or real personal data, and it does not run as a service on an organization's
+  internal server or for the public; **production** — any of those. Archetype rules give
+  values per level. Moving from verification to production revises `PRD.md` through
+  discover, and the production values are in place before the next release.
 - `.env` MUST be in `.gitignore` before the first commit.
 - All external input — user input, API responses, file contents, environment variables —
-  MUST be validated at the boundary before reaching business logic.
-- SQL MUST be parameterized. String-built queries are PROHIBITED.
+  MUST be parsed at the boundary into the project's own types before reaching business
+  logic. Code past the boundary relies on those types and does not check the same
+  property again.
+- SQL, XPath and LDAP filters MUST take external values as bound parameters or through
+  the library's escaping API. A query string built by concatenating or formatting
+  external input is PROHIBITED.
 - A file path built from external input is resolved and checked to stay inside its allowed
-  directory before use. A command takes its arguments as a list; a shell command string
-  built from external input is PROHIBITED.
+  directory before use.
+- A command runs without a shell. Its arguments are a list; `shell=True`, `os.system`, and
+  Node's `exec` and `execSync` are PROHIBITED unless every part of the command is a literal
+  in the source. A value from external input passed as an argument is parsed at the
+  boundary into an allowed form, and goes after `--` where the program accepts it, so it
+  cannot be read as an option.
+- TLS certificate verification MUST NOT be turned off — `verify=False`,
+  `rejectUnauthorized: false`, `NODE_TLS_REJECT_UNAUTHORIZED=0` and their equivalents. A
+  network that inspects HTTPS is handled by trusting its certificate through the OS
+  certificate store, never by skipping verification.
+- Code is never built from data the application did not write itself: no `eval`, `exec`,
+  `new Function`, or `setTimeout`/`setInterval` with a string, and no format that runs code
+  when read (`pickle`, `marshal`, `yaml.load` without a safe loader) on such data. External
+  input is never used as a template or a format string.
+- Tokens, one-time codes, salts, session IDs and any identifier that must not be guessed
+  come from a cryptographic random source (`secrets`, `crypto.getRandomValues`,
+  `crypto.randomUUID`). `random` and `Math.random` are for values that may be guessed.
+- Cryptography uses a maintained library's high-level API. MD5, SHA-1, DES, 3DES, RC4 and
+  ECB mode are PROHIBITED for any security purpose; RSA keys are at least 2048 bits.
+  Encryption is authenticated (AES-GCM, ChaCha20-Poly1305, or the library's recipe that
+  includes a MAC).
+- A redirect target taken from a request is a same-origin relative path or a key into an
+  allowlist. An absolute URL from the request is never followed.
+- A request the server sends to a URL that came from external input goes only to hosts on
+  an allowlist in settings, and the address the host resolves to is checked against it
+  before connecting, so a redirect or DNS answer cannot reach an internal address.
 - Least privilege: every credential, token, and service account gets the narrowest scope
   that works. An agent MUST NOT be given write access it does not need for the current
   task.

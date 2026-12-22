@@ -37,9 +37,20 @@ executable.
 | Packaging **(B)** | pnpm, standalone, exact version in `packageManager`; `pnpm-lock.yaml`. Python: `uv.lock` | — | npm, yarn, bun, Corepack; `npx` in `package.json` scripts, CI or developer docs |
 | MCP SDK **(B)** | `@modelcontextprotocol/server` (v2); Python `mcp` 2.x (`MCPServer`) | `@modelcontextprotocol/sdk` (v1) for an existing server only | `mcp<2` in a new server; the separate `fastmcp` package; framework wrappers |
 | Transport **(B)** | stdio | Streamable HTTP, for a server that must be remote | HTTP+SSE |
-| Lint / type check **(B)** | Biome, `tsc --noEmit`. Python: Ruff, mypy strict on `core/` | ESLint + Prettier; pyright | — |
+| Lint / type check **(B)** | Biome with `linter.rules.security` = `"error"`, `tsc --noEmit`. Python: Ruff with `extend-select = ["S"]`, mypy strict on `core/` | ESLint + Prettier; pyright | — |
 | Tests **(B)** | Vitest. Python: pytest | — | Jest; testing only through the host's model |
 | Registries **(B)** | npm or PyPI by trusted publishing (OIDC); the official MCP registry for a server | — | A long-lived publish token |
+
+**(B)** A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
+
+**(B)** Ruff's `S` rules ignore `S101` under `tests/` only, and `S603` and `S607` everywhere. `S603`
+flags every `subprocess` call without a shell, which `GLOBAL_RULES.md` §11 already requires;
+what makes such a call unsafe is an unparsed argument, which §11 covers. `S607` asks for a
+full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: they catch
+a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
+reason on the same line.
 
 ---
 

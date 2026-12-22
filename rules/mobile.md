@@ -31,13 +31,17 @@ iOS is deferred. Nothing here builds, tests or ships for iOS; starting iOS work 
 | Persistence | SQLite via `expo-sqlite`, async API, plain SQL | AsyncStorage for a few key-value preferences | An ORM (Drizzle, TypeORM, WatermelonDB); records in AsyncStorage; the `*Sync` methods of `expo-sqlite` |
 | Migrations | Ordered functions on `PRAGMA user_version` (§4.3) | — | Editing a shipped migration |
 | Credentials | `expo-secure-store` | — | Tokens in AsyncStorage, SQLite, or a file |
-| Lint / format | Biome | ESLint + Prettier | — |
+| Lint / format | Biome, `linter.rules.security` = `"error"` | ESLint + Prettier | — |
 | Type check | `tsc --noEmit` | — | Treating a running Metro bundle as a type check |
 | Tests | Jest via `jest-expo`, `@testing-library/react-native`; Maestro on an Android emulator | — | `react-test-renderer`; Detox, Appium |
 | Development build | `pnpm expo run:android` with `expo-dev-client`, on the emulator or a USB device | EAS cloud build | Expo Go as the only test path |
 | Release build | GitHub Actions: `expo prebuild` + Gradle, unsigned; then a separate job signs with `apksigner` (APK) and `jarsigner` (AAB) and the upload key from CI secrets | EAS cloud build — personal non-commercial projects only | A release built on a developer machine; `eas build --local` on Windows; the upload key inside the Gradle build |
 | OTA updates | None | EAS Update — personal non-commercial projects only | Shipping a native change as an OTA update |
 | Third-party runtime services | None: no analytics, crash-reporting or advertising SDK | One error-reporting service, by ADR (§4.4) | Tracking SDKs |
+
+A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
 
 ---
 
@@ -197,6 +201,14 @@ after the cause of a build error is identified, never the first try.
 - Shipped migrations are append-only. Fixes are new migrations. A test records a checksum
   of every shipped migration and fails if one changes; a new migration adds its checksum in
   the release that ships it.
+
+- When `PRD.md` Constraints says institution adoption is possible, `adapters/` holds a typed
+  `tableMeta` object beside the migrations, giving every table's and column's Korean name and
+  description, and for each column whether it is personal data, encrypted, and public. An
+  institution's data-standard review reads these; adding them later means reading every
+  column again. A test runs all migrations on an empty database, reads each table's columns
+  with `PRAGMA table_info`, and fails on a table or column with no entry, or an entry for a
+  column that no longer exists.
 
 ### 4.4 Settings, credentials, errors
 

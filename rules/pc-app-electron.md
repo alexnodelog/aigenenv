@@ -35,12 +35,16 @@ it, and choosing it needs an ADR and its own rule.
 | Settings | JSON in `userData`, parsed with Zod, read at startup | — | Renderer `localStorage` for settings |
 | User credentials | `safeStorage` async API; ciphertext in the DB | — | keytar; `safeStorage.setUsePlainTextEncryption`; a credential in settings, logs, or renderer storage |
 | Background work | `utilityProcess` | — | Long synchronous work on the main process; `child_process.fork` of app code (disabled by the `runAsNode` fuse) |
-| Lint / format | Biome | ESLint + Prettier | — |
+| Lint / format | Biome, `linter.rules.security` = `"error"` | ESLint + Prettier | — |
 | Type check | `tsc --noEmit` on every config (§3) | — | Treating a passing `electron-vite build` as a type check |
 | Tests | Vitest — `node` for logic and adapters; browser mode (`@vitest/browser-playwright`, `vitest-browser-react`) for renderer components; Playwright `_electron` for the app | — | jsdom, happy-dom; Jest; Spectron |
 | Package | electron-builder: Windows NSIS (per-user), macOS `.dmg`, Linux AppImage | Electron Forge | Building another OS's installer on one machine (Wine or equivalents); distributing a dev-machine build |
 | Auto-update | None; `README.md` links to GitHub Releases | electron-updater from GitHub Releases | — |
 | Third-party runtime resources | None: scripts, styles, fonts and images ship in the app | — | `<script>` or `<link>` to a CDN; remote content in a window that has the preload |
+
+A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
 
 ---
 
@@ -196,6 +200,14 @@ it, and choosing it needs an ADR and its own rule.
 - Shipped migrations are append-only. Fixes are new migrations. A test records a checksum
   of every shipped migration and fails if one changes; a new migration adds its checksum
   in the release that ships it.
+
+- When `PRD.md` Constraints says institution adoption is possible, `adapters/` holds a typed
+  `tableMeta` object beside the migrations, giving every table's and column's Korean name and
+  description, and for each column whether it is personal data, encrypted, and public. An
+  institution's data-standard review reads these; adding them later means reading every
+  column again. A test runs all migrations on an empty database, reads each table's columns
+  with `PRAGMA table_info`, and fails on a table or column with no entry, or an entry for a
+  column that no longer exists.
 
 ### 4.4 Settings, credentials, errors
 

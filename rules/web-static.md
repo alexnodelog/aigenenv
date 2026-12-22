@@ -33,10 +33,14 @@ Pages", the line applies to that host only.
 | Interactivity | Standard DOM APIs | Alpine.js CSP build (`@alpinejs/csp`), bundled | Alpine's standard build (needs `unsafe-eval`); jQuery; htmx — there is no server to answer it |
 | Third-party runtime resources | None: every script, stylesheet, font and image ships in `dist/` | — | `<script>` or `<link>` to a CDN; Google Fonts links; tracking or analytics tags |
 | Browser storage | `localStorage` (§4.3) | IndexedDB | Cookies for application data |
-| Lint / format | Biome | ESLint + Prettier | — |
+| Lint / format | Biome, `linter.rules.security` = `"error"` | ESLint + Prettier | — |
 | Type check | `tsc --noEmit` on both configs (§3); Astro: `astro check` | — | Treating a passing `vite build` as a type check |
-| Tests | Vitest; DOM code runs in real Chromium through Vitest browser mode (`@vitest/browser-playwright`) | — | jsdom, happy-dom; Jest |
+| Tests | Vitest; DOM code runs in real Chromium through Vitest browser mode (`@vitest/browser-playwright`); `axe-core` for accessibility | — | jsdom, happy-dom; Jest |
 | Hosting | Personal use with public code: GitHub Pages, deployed by `actions/deploy-pages`. Otherwise: Cloudflare Workers, assets only: `wrangler.jsonc` with `assets` and no `main` | Netlify Free | GitHub Pages for work or revenue use, or with a private repository; Vercel Hobby; a Worker script, Pages Functions or any edge function; form-backend services; `not_found_handling = "single-page-application"` |
+
+A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
+<reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
+the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).
 
 ---
 
@@ -300,6 +304,13 @@ and the result is shown — not the rule itself.
   test, and the path where storage throws is tested.
 - Time is controlled with fake timers. Waiting real time is PROHIBITED.
 - One test renders input containing markup and asserts it comes back as text.
+- Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
+  (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
+  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  personal use the check SHOULD run. A clean result is not a conformance claim: the manual
+  checks are done when an institution adopts the app.
+  In the page's Vitest browser test, after the real HTML is
+  loaded, `axe.run(document)` returns no violations.
 
 ---
 

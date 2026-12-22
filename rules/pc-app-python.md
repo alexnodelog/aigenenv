@@ -25,13 +25,20 @@ Wrong archetype if the UI is HTML (`pc-app-electron`), if two people share the d
 | Settings | TOML in `user_config_dir`, read at startup only | JSON, only if the app writes settings back | INI, pickle, `QSettings` |
 | User credentials | `keyring`, declared as a runtime dependency | — | Credentials in the settings file, the DB, or a log line |
 | Background work | `QThread` + worker `QObject` | `concurrent.futures`, results by signal | Blocking the GUI thread; touching widgets off it; killing a running `QThread` |
-| Lint / format | Ruff | — | Black + isort + flake8 |
+| Lint / format | Ruff, with `extend-select = ["S"]` | — | Black + isort + flake8 |
 | Type check | mypy strict on `domain/`, `application/` | pyright | — |
 | Tests | pytest + pytest-qt + pytest-cov | — | unittest-only |
 | Build | `pyside6-deploy`, `mode = standalone` | PyInstaller for local iteration | `onefile` for distribution; cx_Freeze, py2exe, Briefcase; distributing a dev-machine build |
 | Windows package | Inno Setup | — | — |
 | macOS package | `.app` from `pyside6-deploy` | — | — |
 | Linux package | AppImage via `appimagetool` | `.tar.gz` of the standalone dir | — |
+
+Ruff's `S` rules ignore `S101` under `tests/` only, and `S603` and `S607` everywhere. `S603`
+flags every `subprocess` call without a shell, which `GLOBAL_RULES.md` §11 already requires;
+what makes such a call unsafe is an unparsed argument, which §11 covers. `S607` asks for a
+full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: they catch
+a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
+reason on the same line.
 
 ---
 
@@ -148,6 +155,12 @@ Wrong archetype if the UI is HTML (`pc-app-electron`), if two people share the d
 - Shipped migrations are append-only. Fixes are new migrations. A test records a checksum
   of every shipped migration and fails if one changes; a new migration adds its checksum in
   the release that ships it.
+
+- When `PRD.md` Constraints says institution adoption is possible, every table and column
+  carries its Korean name and a one-line description in `comment=`, and every column
+  carries `info={"personal": bool, "encrypted": bool, "public": bool}`. An institution's
+  data-standard review reads these; adding them later means reading every column again.
+  A migration test fails on a table or column without them.
 
 ### 4.4 Settings, credentials, errors
 
