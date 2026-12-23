@@ -2,7 +2,8 @@
 
 Applies to every project, from planning through release. The project's `CLAUDE.md` adds
 what is specific to that project; it never relaxes a rule here. On conflict, this document
-wins.
+wins. `CLAUDE.md` in this file means the project's entry file: `CLAUDE.md` under Claude Code,
+`AGENTS.md` under the other coding agents.
 
 ---
 
@@ -91,7 +92,13 @@ phase's file exists and the human has approved it.
 
 **Approval is explicit.** It is the human saying so in the session. Silence is not
 approval, and neither is the absence of objection. When the human instructs the agent to
-skip a phase, that instruction is the approval.
+skip a phase, that instruction is the approval — except for a task in §2.1.
+
+**Skipping a phase for a §2.1 task takes one confirmation.** Before writing any code, the
+agent MUST say in plain words which decisions the skipped phase would have settled, five at
+most, and what can go wrong without them, then ask once whether to skip anyway. "Just build
+it" said before that question is not the answer to it. Once the human confirms, that is the
+approval, and the agent MUST NOT ask again for the same task.
 
 Every approval is recorded in `state.md` with the path and commit of the approved file. No
 agent writes `Approved:` into a phase file. An agent that finds no record, or finds the file
