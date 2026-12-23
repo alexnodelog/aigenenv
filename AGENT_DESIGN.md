@@ -896,8 +896,13 @@ settings. The fences differ; the blocking tests they must pass are one set.
 a command that fails inside the sandbox is never offered for a re-run outside it, so no one
 is asked to approve an unisolated run. Other prompt categories stay as Codex sets them.
 `approvals_reviewer = "user"`, so no model approves for the human. The managed requirements
-file blocks `danger-full-access` (and with it `--yolo`). On Linux, where Codex starts even
-when its sandbox cannot, the shortcut's start command checks the sandbox first (§10.8).
+file allows one permission profile, `aigenenv`, and makes it the default
+(`default_permissions = "aigenenv"`). Codex's own modes are refused, `danger-full-access`
+(`--yolo`), `:workspace` and `:read-only` alike: they let shell commands read the user folder,
+and the VS Code extension starts in one of them. The file applies to the whole PC, so the
+user's own Codex settings also define `aigenenv`; without it Codex does not start in other
+folders. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
+command checks the sandbox first (§10.8).
 
 **OpenCode plugin.** `hosts/opencode/plugin/` is copied to `.opencode/plugins/`, which
 OpenCode loads at start.
