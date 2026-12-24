@@ -1,0 +1,12 @@
+{
+  "srt": "@anthropic-ai/sandbox-runtime@0.0.84",
+  "claude": "@anthropic-ai/claude-code@2.1.354",
+  "opencode": "@opencode/cli@2.6.6",
+  "codex": "@openai/codex@0.179.0",
+  "copilot": "@github/copilot@1.0.129",
+  "uv": "0.11.32",
+  "uvSha256": "acfde570451cfdb8689fa159a138ee805ba4e241c466432750302c86254b0984",
+  "powershell": "7.7.1",
+  "powershellSha256": "8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48",
+  "python": "3.13"
+}

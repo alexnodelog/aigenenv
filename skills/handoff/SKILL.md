@@ -167,7 +167,8 @@ The human approves `PRD.md` or `PLAN.md` in the session, in words. Silence is no
    `git log -n 1 --format=%H -- <path>`, today's date. An earlier line for the same file is
    kept and marked `superseded` with today's date.
 3. When the human tells you to skip a phase, that instruction is the approval: record
-   `<file>: skipped by the human — YYYY-MM-DD`.
+   `<file>: skipped by the human — YYYY-MM-DD`. For a task in GLOBAL_RULES.md §2.1, record
+   it only after the human has confirmed the skip as §3 there requires.
 4. Never write `Approved:` into `PRD.md` or `PLAN.md` itself.
 5. Commit `state.md` (§6) before acting on the approval.
 
