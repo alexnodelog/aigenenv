@@ -174,6 +174,7 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 /* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
 details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 .dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
 .dict code{white-space:normal}
 @media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
 </style>
@@ -226,9 +227,10 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
   <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
@@ -528,7 +530,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
       <div class="code"><pre>pnpm dev</pre></div>
       <div class="expect"><code>http://localhost:3000</code>이나 <code>http://localhost:5173</code> 같은 주소가 나옵니다. 이 창은 앱이 켜져 있는 동안 계속 돌고, 입력이 안 되는 것이 정상입니다.</div></li>
     <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span><br>나온 주소를 엽니다. <code>localhost</code>는 내 PC라는 뜻이라 다른 사람은 볼 수 없습니다. Electron 앱은 브라우저 대신 앱 창이 뜹니다. 모바일은 매뉴얼 07을 봅니다. Next.js + FastAPI 프로젝트는 FastAPI도 다른 창에서 함께 켜야 화면에 자료가 나옵니다(<a href="04-uv.html#run">매뉴얼 04</a>).</li>
-    <li><span class="who you">사람</span> 앱을 켠 창<br>다 봤으면 <code>Ctrl</code>+<code>C</code>로 끕니다. "일괄 작업을 끝내시겠습니까 (Y/N)?"가 나오면 <code>Y</code>.</li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span> 앱을 켠 창<br>다 봤으면 <code>Ctrl</code>+<code>C</code>로 끕니다. "일괄 작업을 끝내시겠습니까 (Y/N)?"가 나오면 <code>Y</code>.</li>
   </ol>
 
   <h3 id="update">업데이트</h3>
@@ -544,6 +546,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 <!-- ===== 6. 트러블슈팅 ===== -->
 <section class="card" id="trouble">
   <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다.</p>
 
   <h3>먼저 확인할 것</h3>
   <table>
@@ -608,6 +611,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <details class="trouble"><summary>ENOSPC / 디스크 공간이 부족하다</summary><div class="body"><dl>
     <dt>원인</dt><dd>보관 폴더에 더는 쓰지 않는 패키지가 쌓였습니다.</dd>
     <dt>해결</dt><dd>아무 프로젝트도 쓰지 않는 것만 지웁니다. 쓰는 프로젝트는 그대로 동작합니다.
+    <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span>
     <div class="code"><pre>pnpm store prune</pre></div>
     <div class="expect"><code>Removed … packages</code>가 나옵니다. 지운 것이 필요해지면 다시 받습니다.</div></dd>
   </dl></div></details>
@@ -651,9 +655,11 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <details class="trouble"><summary>SELF_SIGNED_CERT_IN_CHAIN / UNABLE_TO_VERIFY_LEAF_SIGNATURE / unable to get local issuer certificate</summary><div class="body"><dl>
     <dt>원인</dt><dd>기관 보안 장비가 HTTPS를 검사하면서 자기 인증서로 바꿔 서명합니다. Node.js로 실행되는 프로그램은 자기 안에 든 인증서 목록만 봅니다. (pnpm 12는 OS의 인증서 목록을 쓰므로 보통 괜찮습니다.)</dd>
     <dt>해결</dt><dd>Node.js도 OS의 인증서 목록을 쓰게 합니다. 아래는 그 창에서만 적용됩니다.
+    <span class="where w-ps">PowerShell 일반 창</span>
     <div class="code"><pre>$env:NODE_OPTIONS = "--use-system-ca"</pre></div>
     <div class="expect">아무것도 출력되지 않습니다. 같은 창에서 실패한 명령을 다시 합니다. (Linux·macOS는 <code>export NODE_OPTIONS=--use-system-ca</code>)</div>
     되면 계속 적용되게 저장하고 창을 새로 엽니다.
+    <span class="where w-ps">PowerShell 일반 창</span>
     <div class="code"><pre>[Environment]::SetEnvironmentVariable("NODE_OPTIONS", "--use-system-ca", "User")</pre></div>
     그래도 안 되면 전산 담당에게 기관 인증서를 Windows의 "신뢰할 수 있는 루트 인증 기관"에 넣어 달라고 합니다. 인증서 검사를 끄는 <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>이나 <code>strict-ssl=false</code>는 쓰지 않습니다. 룰에서 금지입니다.</dd>
   </dl></div></details>

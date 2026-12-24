@@ -174,6 +174,7 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 /* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
 details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 .dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
 .dict code{white-space:normal}
 @media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
 </style>
@@ -227,9 +228,10 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
   <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
@@ -511,7 +513,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>입니다.</p>
 
   <div class="step" id="login">
-    <div class="step-head"><h4>④ gh 로그인</h4></div>
+    <div class="step-head"><h4>④ gh 로그인</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <div class="code"><pre>gh auth login --hostname github.com --git-protocol https --web</pre></div>
     <p>아래 순서로 진행됩니다. gh 버전에 따라 문구가 조금 다를 수 있습니다.</p>
     <table>
@@ -563,14 +565,14 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>⑤ Git에 로그인 연결</h4></div>
+    <div class="step-head"><h4>⑤ Git에 로그인 연결</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <p>④에서 첫 번째를 골랐다면 이미 된 것입니다. 한 번 더 실행해도 괜찮습니다.</p>
     <div class="code"><pre>gh auth setup-git</pre></div>
     <div class="expect">아무것도 출력되지 않으면 성공입니다. 이제 <code>git push</code>가 비밀번호를 묻지 않습니다.</div>
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>⑥ 확인</h4></div>
+    <div class="step-head"><h4>⑥ 확인</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <div class="code"><pre>gh auth status</pre></div>
     <div class="expect"><pre>github.com
   ✓ Logged in to github.com account <span class="ph">&lt;사용자 이름&gt;</span> (keyring)
@@ -624,7 +626,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   </table>
 
   <h3 id="visibility">공개와 비공개 고르기</h3>
-  <p>기획(discover) 때 에이전트가 "코드를 공개해도 되나요?"라고 묻고 답을 <code>PRD.md</code>에 적습니다. 저장소는 그 답대로 만듭니다. <b>모르겠으면 비공개</b>로 시작합니다. 비공개에서 공개로는 언제든 갈 수 있지만 반대는 이미 늦을 수 있습니다.</p>
+  <p>기획(discover) 때 에이전트가 "코드를 공개해도 되나요?"라고 묻고 답을 <code>PRD.md</code>에 적습니다. 저장소는 그 답대로 만듭니다. <b>기본은 공개</b>입니다. AIGenEnv의 자동 배포와 승인 단추가 무료 계정에서 모두 되는 쪽이 공개이기 때문입니다. <b>업무용·수익용이거나 남이 보면 안 되는 내용이 있으면 비공개</b>로 합니다. 아직 판단이 서지 않을 때도 비공개로 시작합니다. 비공개에서 공개로는 언제든 갈 수 있지만, 한 번 공개한 것은 되돌릴 수 없습니다.</p>
   <table>
     <tr><th></th><th>공개 (public)</th><th>비공개 (private)</th></tr>
     <tr><td>누가 보나</td><td>전 세계 누구나. 지난 기록까지 전부</td><td>나와 초대한 사람만</td></tr>
@@ -640,17 +642,26 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   <ol class="timeline">
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>기획 때 코드를 공개할지 답합니다.</li>
     <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>GitHub에 저장소를 만듭니다. 프로젝트 폴더에서, 첫 커밋이 된 뒤에 실행합니다. 에이전트가 이름까지 채운 명령을 보여 주면 그것을 씁니다. 먼저 <a href="01-git.html#gitignore"><code>.env</code>가 무시되는지</a> 봅니다.
-      <div class="code"><pre>gh repo create <span class="ph">&lt;저장소 이름&gt;</span> --private --source . --remote origin --push</pre></div>
-      <p>공개로 정했으면 <code>--private</code>를 <code>--public</code>으로 바꿉니다. 이름은 영문 소문자·숫자·<code>-</code>로 짓습니다.</p>
+      <div class="code"><pre>gh repo create <span class="ph">&lt;저장소 이름&gt;</span> --public --source . --remote origin --push</pre></div>
+      <p>실행하는 순간 지금까지의 기록까지 전 세계에 공개됩니다. 이름은 영문 소문자·숫자·<code>-</code>로 짓습니다.</p>
+      <div class="note"><b>비공개로 정했으면</b> <code>--public</code>을 <code>--private</code>로 바꿔 실행합니다. 무료 계정의 비공개 저장소는 네 가지가 달라집니다.
+        <ul>
+          <li><b>푸시와 릴리스 태그를 사람이 직접 올립니다.</b> 배포 전 승인 단추가 없어, 에이전트에게 올리는 권한을 주면 배포 비밀값이 승인 없이 쓰일 수 있기 때문입니다.</li>
+          <li>배포 전에 GitHub에서 누르는 승인 단추가 없습니다(아래 7번이 없음).</li>
+          <li>GitHub Pages로 무료 웹 사이트를 열 수 없습니다.</li>
+          <li>자동 검사(Actions)는 매달 무료 사용량까지만 무료입니다.</li>
+        </ul>
+        자세한 비교는 <a href="#visibility">공개와 비공개 고르기</a>.</div>
       <div class="expect"><pre>✓ Created repository <span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span> on github.com
 ✓ Added remote https://github.com/<span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span>.git
 ✓ Pushed commits to https://github.com/<span class="ph">&lt;사용자 이름&gt;/&lt;저장소 이름&gt;</span>.git</pre></div>
     </li>
-    <li><span class="who">에이전트</span> (비공개·무료 계정이면 <span class="who you">사람</span>)<br>작업이 <code>main</code>에 병합되면 GitHub로 올립니다. 사람이 올릴 때는:
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>작업이 <code>main</code>에 병합되면 에이전트가 GitHub로 올립니다(푸시).<br><b>비공개·무료 계정이면</b> <span class="who you">사람</span>이 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>의 프로젝트 폴더에서 올립니다.
       <div class="code"><pre>git push origin main</pre></div>
       <div class="expect">마지막 줄에 <code>main -> main</code>이 보입니다. <code>Everything up-to-date</code>는 올릴 것이 없다는 뜻입니다.</div>
     </li>
-    <li><span class="who">GitHub Actions</span><br>올라간 코드를 자동으로 검사합니다. 몇 분 걸립니다. 결과는 <code>gh run list --limit 5</code>나 GitHub 페이지의 <span class="menu"><span>Actions</span></span> 탭에서 봅니다.</li>
+    <li><span class="who">GitHub Actions</span> <span class="where w-auto">자동 실행</span> GitHub의 컴퓨터<br>3번에서 코드가 올라가면 <b>GitHub가 자기 컴퓨터에서 저절로</b> 검사를 돌립니다. 내 PC에서 도는 것이 아니라서 PC를 꺼도 계속됩니다. 사람이 실행할 것은 없습니다. 무엇을 검사할지는 프로젝트의 <code>.github/workflows</code> 폴더에 적혀 있고, 그 파일은 에이전트가 만듭니다. 몇 분 걸립니다.<br>
+      <b>결과 보기</b>: <span class="where w-chat">에이전트 채팅</span> "자동 검사 결과 알려 줘" / <span class="where w-web">웹 화면</span> 저장소 페이지의 <span class="menu"><span>Actions</span></span> 탭 / <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span> <code>gh run list --limit 5</code></li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>실패(X)가 있으면 "자동 검사가 실패했어"라고 알립니다. 에이전트가 기록을 읽고 고칩니다. 검사를 끄거나 건너뛰자고 하면 거절합니다.</li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>버전을 내보낼 때가 되면 에이전트가 버전 번호와 바뀐 내용을 보여 줍니다. 승인하면 릴리스 태그(<code>v1.2.0</code> 같은 표시)를 올립니다. 비공개·무료 계정이면 이것도 사람이 올립니다.</li>
     <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span> (공개 저장소)<br>배포 비밀값을 쓰는 작업은 승인을 기다리며 멈춥니다. <span class="menu"><span>Actions</span><i>→</i><span>기다리는 실행</span><i>→</i><span>Review deployments</span></span>에서 버전이 맞는지 보고, 환경(<code>release</code> 등)을 체크한 뒤 <span class="menu"><span>Approve and deploy</span></span>를 누릅니다. 내가 승인한 버전이 아니면 <span class="menu"><span>Reject</span></span>를 누릅니다.</li>
@@ -662,6 +673,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
 <!-- ===== 6. 트러블슈팅 ===== -->
 <section class="card" id="trouble">
   <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다.</p>
 
   <h3>먼저 확인할 것</h3>
   <table>
@@ -753,6 +765,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   <details class="trouble"><summary>refusing to allow an OAuth App to create or update workflow … without workflow scope</summary><div class="body"><dl>
     <dt>원인</dt><dd>로그인할 때 자동 작업 파일(<code>.github/workflows</code>)을 올리는 권한을 받지 않았습니다. 4절 ④에서 Git 연결을 고르지 않으면 그렇습니다.</dd>
     <dt>해결</dt><dd>권한을 더 받습니다. 로그인 때와 같은 브라우저 순서가 나옵니다.
+      <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span>
       <div class="code"><pre>gh auth refresh --hostname github.com --scopes workflow</pre></div>
       <div class="expect"><code>✓ Authentication complete.</code>가 나옵니다. 다시 올립니다.</div></dd>
   </dl></div></details>
@@ -772,6 +785,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   <details class="trouble"><summary>github.com이 열리지 않는다 / dial tcp … i/o timeout / connection refused</summary><div class="body"><dl>
     <dt>원인</dt><dd>기관망에서 GitHub가 막혀 있거나, 프록시를 거쳐야 합니다. gh는 Windows의 프록시 설정을 자동으로 읽지 않습니다.</dd>
     <dt>해결</dt><dd>① 브라우저에서 <code>github.com</code>이 열리는지 봅니다. 안 열리면 전산 담당에게 <code>github.com</code>, <code>api.github.com</code> 접속을 요청합니다. ② 브라우저만 되면 프록시 주소를 전산 담당에게 물어 환경변수로 넣습니다. 아래는 그 창에서만 적용됩니다.
+      <span class="where w-ps">PowerShell 일반 창</span>
       <div class="code"><pre>$env:HTTPS_PROXY = "http://<span class="ph">&lt;프록시 주소&gt;</span>:<span class="ph">&lt;포트&gt;</span>"</pre></div>
       <div class="expect">아무것도 출력되지 않습니다. 같은 창에서 <code>gh auth status</code>를 다시 해 봅니다. (Linux·macOS는 <code>export HTTPS_PROXY=http://…</code>)</div></dd>
   </dl></div></details>

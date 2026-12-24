@@ -174,6 +174,7 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 /* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
 details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 .dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
 .dict code{white-space:normal}
 @media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
 </style>
@@ -226,9 +227,10 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
   <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
@@ -427,7 +429,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <p>한 번만 하면 됩니다. 설치 스크립트가 이미 설정했다면 마지막 확인만 합니다. 실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>입니다.</p>
 
   <div class="step">
-    <div class="step-head"><h4>① 이름과 이메일</h4></div>
+    <div class="step-head"><h4>① 이름과 이메일</h4> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <p>커밋마다 남는 작성자 정보입니다. GitHub에 공개되는 저장소라면 이메일은 GitHub가 주는 가림 주소(<code>…@users.noreply.github.com</code>)를 씁니다. 주소 확인법은 매뉴얼 02.</p>
     <div class="code"><pre>git config --global user.name "<span class="ph">&lt;이름&gt;</span>"</pre></div>
     <div class="code"><pre>git config --global user.email "<span class="ph">&lt;이메일&gt;</span>"</pre></div>
@@ -435,20 +437,20 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>② 기본 갈래 이름을 main으로</h4></div>
+    <div class="step-head"><h4>② 기본 갈래 이름을 main으로</h4> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <div class="code"><pre>git config --global init.defaultBranch main</pre></div>
     <div class="expect">아무것도 출력되지 않으면 성공입니다.</div>
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>③ 긴 경로 허용</h4><span class="os-chip">Windows만</span></div>
+    <div class="step-head"><h4>③ 긴 경로 허용</h4><span class="os-chip">Windows만</span> <span class="where w-ps">PowerShell 일반 창</span></div>
     <p>Node 프로젝트처럼 폴더가 깊으면 Windows에서 "Filename too long"이 납니다. 미리 막아 둡니다.</p>
     <div class="code"><pre>git config --global core.longpaths true</pre></div>
     <div class="expect">아무것도 출력되지 않으면 성공입니다.</div>
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>④ 기관 PC: 인증서를 Windows에서 가져오기</h4><span class="os-chip">Windows · 기관 PC만</span></div>
+    <div class="step-head"><h4>④ 기관 PC: 인증서를 Windows에서 가져오기</h4><span class="os-chip">Windows · 기관 PC만</span> <span class="where w-ps">PowerShell 일반 창</span></div>
     <p>기관 보안 장비가 HTTPS를 검사하는 PC에서는, Git이 Windows 인증서 저장소를 쓰게 해야 <code>git clone</code>·<code>git push</code>가 됩니다. 설치 때 "Secure Channel"을 골랐다면 이미 된 것입니다.</p>
     <div class="code"><pre>git config --global http.sslBackend schannel</pre></div>
     <div class="expect">아무것도 출력되지 않으면 성공입니다.</div>
@@ -456,14 +458,14 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>⑤ (선택) 메시지 편집기를 VS Code로</h4></div>
+    <div class="step-head"><h4>⑤ (선택) 메시지 편집기를 VS Code로</h4> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <p>병합 충돌을 손으로 풀고 마무리할 때 메시지 편집 창이 열립니다. VS Code(매뉴얼 03)가 있으면 그 창으로 엽니다.</p>
     <div class="code"><pre>git config --global core.editor "code --wait"</pre></div>
     <div class="expect">아무것도 출력되지 않으면 성공입니다.</div>
   </div>
 
   <div class="step">
-    <div class="step-head"><h4>⑥ 확인</h4></div>
+    <div class="step-head"><h4>⑥ 확인</h4> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
     <div class="code"><pre>git config --global --list</pre></div>
     <div class="expect"><pre>user.name=<span class="ph">&lt;이름&gt;</span>
 user.email=<span class="ph">&lt;이메일&gt;</span>
@@ -583,9 +585,9 @@ d4e5f6a merge: task 3 로그인 화면
   </figure>
 
   <ol class="timeline">
-    <li><span class="who">에이전트 (project-setup)</span><br>프로젝트 폴더를 Git 저장소로 만들고 첫 커밋을 합니다. Windows의 프로젝트는 <code>C:\projects</code>처럼 내 사용자 폴더(<code>C:\Users\…</code>) <b>밖</b>에 둡니다. 그 안에 두면 격리 안에서 시험과 앱이 실행되지 않습니다.</li>
-    <li><span class="who">에이전트 (orchestrate)</span><br>작업마다 <code>task/&lt;번호&gt;</code> 갈래와 작업 폴더를 만듭니다. 작업 폴더는 프로젝트 옆 <code>&lt;프로젝트&gt;.worktrees</code> 폴더에 생깁니다. 궁금하면 <code>git worktree list</code>로 봅니다.</li>
-    <li><span class="who">에이전트 (builder → reviewer)</span><br>builder가 자기 작업 폴더에서 커밋하고, reviewer가 검토합니다.</li>
+    <li><span class="who">에이전트 (project-setup)</span> <span class="where w-chat">에이전트 채팅</span><br>프로젝트 폴더를 Git 저장소로 만들고 첫 커밋을 합니다. Windows의 프로젝트는 <code>C:\projects</code>처럼 내 사용자 폴더(<code>C:\Users\…</code>) <b>밖</b>에 둡니다. 그 안에 두면 격리 안에서 시험과 앱이 실행되지 않습니다.</li>
+    <li><span class="who">에이전트 (orchestrate)</span> <span class="where w-chat">에이전트 채팅</span><br>작업마다 <code>task/&lt;번호&gt;</code> 갈래와 작업 폴더를 만듭니다. 작업 폴더는 프로젝트 옆 <code>&lt;프로젝트&gt;.worktrees</code> 폴더에 생깁니다. 궁금하면 <code>git worktree list</code>로 봅니다.</li>
+    <li><span class="who">에이전트 (builder → reviewer)</span> <span class="where w-chat">에이전트 채팅</span><br>builder가 자기 작업 폴더에서 커밋하고, reviewer가 검토합니다.</li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>승인되면 채팅에 병합 명령이 나옵니다. 그 명령을 복사합니다. 붙여 넣기 전에 <a href="#gitignore">올라가면 안 되는 파일이 섞였는지</a> 한 번 봅니다.</li>
     <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>프로젝트 폴더에서 붙여 넣고 실행합니다.
       <div class="code"><pre>git merge --no-ff task/<span class="ph">&lt;번호&gt;</span> -m "merge: task <span class="ph">&lt;번호&gt;</span> <span class="ph">&lt;제목&gt;</span>" -m "Reviewed: approved @ <span class="ph">&lt;커밋&gt;</span> (<span class="ph">&lt;방식&gt;</span>)"</pre></div>
@@ -593,7 +595,7 @@ d4e5f6a merge: task 3 로그인 화면
  <span class="ph">&lt;바뀐 파일 목록&gt;</span></pre><code>CONFLICT</code>가 보이면 충돌입니다 → <a href="#t-conflict">트러블슈팅</a>.</div>
     </li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"병합했어"라고 알립니다. 에이전트가 병합 결과가 승인된 것과 같은지 검사하고 다음 작업으로 갑니다.</li>
-    <li><span class="who">에이전트</span><br>GitHub로 올리기(푸시)는 에이전트가 합니다. 단, 비공개 저장소를 GitHub 무료 계정으로 쓰면 사람이 올립니다(<a href="02-github.html#visibility">매뉴얼 02</a>). 배포로 이어지는 릴리스 태그는 사람이 승인한 뒤에만 올립니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>GitHub로 올리기(푸시)는 에이전트가 합니다. 단, 비공개 저장소를 GitHub 무료 계정으로 쓰면 사람이 올립니다(<a href="02-github.html#visibility">매뉴얼 02</a>). 배포로 이어지는 릴리스 태그는 사람이 승인한 뒤에만 올립니다.</li>
   </ol>
   <label class="check"><input type="checkbox" data-check="flow-read"> 내가 직접 하는 일은 4~6번(비공개·무료 계정이면 7번의 푸시도)이라는 걸 확인했다</label>
 </section>
@@ -601,6 +603,7 @@ d4e5f6a merge: task 3 로그인 화면
 <!-- ===== 6. 트러블슈팅 ===== -->
 <section class="card" id="trouble">
   <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다.</p>
 
   <h3>먼저 확인할 것</h3>
   <table>
@@ -670,6 +673,7 @@ d4e5f6a merge: task 3 로그인 화면
   <details class="trouble"><summary>fatal: detected dubious ownership in repository at '…'</summary><div class="body"><dl>
     <dt>원인</dt><dd>저장소 폴더의 주인이 내 계정이 아닙니다. 관리자 창에서 만든 폴더(예: <code>C:\projects</code> 아래)에서 자주 납니다.</dd>
     <dt>해결</dt><dd>오류 문구 아래에 Git이 보여 준 명령을 그대로 실행합니다. 모양은 아래와 같고, 경로는 오류에 나온 그대로 씁니다.
+      <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span>
       <div class="code"><pre>git config --global --add safe.directory <span class="ph">&lt;오류에 나온 경로&gt;</span></pre></div>
       모든 폴더를 믿게 하는 <code>*</code>는 쓰지 않습니다.</dd>
   </dl></div></details>
@@ -714,6 +718,7 @@ d4e5f6a merge: task 3 로그인 화면
   <details class="trouble"><summary>설정을 바꿨는데 반영되지 않는다</summary><div class="body"><dl>
     <dt>원인</dt><dd>같은 설정이 다른 곳(저장소 설정, PC 전체 설정)에도 있어서 그쪽이 이깁니다.</dd>
     <dt>해결</dt><dd>아래 명령으로 그 설정이 어느 파일에서 오는지 봅니다. 저장소 설정(<code>.git/config</code>)은 에이전트에게 확인을 부탁합니다.
+      <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span>
       <div class="code"><pre>git config --list --show-origin</pre></div>
     </dd>
   </dl></div></details>
