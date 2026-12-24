@@ -307,6 +307,15 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <li><b>배포를 한 곳에서.</b> 버전 표시(릴리스 태그)를 올리면 설치 파일이나 웹 사이트가 정해진 순서로 나갑니다. 마지막 승인은 사람이 합니다.</li>
   </ol>
   <p><b>gh를 따로 쓰는 이유</b>는 로그인입니다. GitHub는 <code>git push</code>에 비밀번호를 받지 않습니다. gh로 웹 브라우저에서 한 번 로그인하면 Git이 그 로그인을 같이 쓰고, 토큰을 직접 만들어 복사할 필요가 없습니다. 에이전트가 검사 결과와 저장소 설정을 읽을 때도 gh를 씁니다.</p>
+  <div class="note" id="git-only"><b>지금까지 Git만 설치해서 잘 써 왔다면</b>
+    gh는 Git을 대신하는 프로그램이 아니라 <b>옆에 하나 더 두는 프로그램</b>입니다. Git은 그대로 필요합니다.
+    <table>
+      <tr><th>하는 일</th><th>Git만 있을 때</th><th>gh가 있으면</th></tr>
+      <tr><td>커밋, 올리기(푸시), 받기</td><td>됨</td><td>그대로 Git이 함</td></tr>
+      <tr><td>GitHub 로그인</td><td>Windows용 Git에 든 로그인 도구(Git Credential Manager)가 첫 푸시 때 브라우저 창을 띄움</td><td>gh가 맡음</td></tr>
+      <tr><td>저장소 만들기, 자동 검사 결과 보기, 저장소 설정 확인, 릴리스</td><td>웹 사이트에서 직접 클릭</td><td>명령으로 됨. <b>그래서 에이전트가 대신할 수 있음</b></td></tr>
+    </table>
+    이미 만든 저장소와 Git 설정은 그대로 쓰면 됩니다. <a href="#login">4절 ④</a>의 gh 로그인만 한 번 합니다. 저장소가 이미 있으면 5절 작업 흐름의 2번(저장소 만들기)은 건너뜁니다.</div>
   <p>무료 계정으로 공개·비공개 저장소를 모두 개수 제한 없이 만들 수 있습니다. 다만 비공개 저장소는 일부 기능이 빠집니다(<a href="#visibility">공개와 비공개 고르기</a>).</p>
 </section>
 
