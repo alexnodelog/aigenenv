@@ -241,7 +241,8 @@ limit them to the same folders.
 
 In isolated mode the mechanism MUST provide all of:
 - Writes only to the repository, its task worktrees, and a temporary directory
-- No reads of the user's home folder or of the coding agent's own login and settings
+- No reads of the rest of the user's home folder (on Linux the repository may sit in it), nor
+  of the coding agent's own login and settings
 - Network only to an allowlist of hosts the work needs
 - No writes to what holds the fence up: the coding agent's settings, the fence's own files,
   `.git/hooks` and `.git/config`
@@ -328,9 +329,11 @@ The version of `srt` that passed is 0.0.84.
 - **`localhost` inside `srt` on Windows** is opened when `srt` is installed, because the web
   archetypes' tests need it. The cost: a fenced command also reaches any `localhost` service
   outside the fence, and a local proxy among them would bypass the host allowlist.
-- **MXC** needs no administrator rights but a recent Windows 11: 24H2 with KB5120998 for
-  Codex, 25H2 with KB5124010 for Copilot (their documentation). `srt` needs administrator
-  rights once, to install.
+- **MXC** needs no administrator rights but an updated Windows 11: 24H2 or 25H2 with
+  KB5120998, 26H2 with KB5124010 (MXC documentation). Copilot's documentation asks only for
+  a recent update, and VS Code's panel lists 25H2 with KB5124010 and does not name 24H2.
+  Only 26H2 was tested, so Copilot on 24H2 is unconfirmed; where its sandbox cannot do what
+  the settings ask, it refuses the command. `srt` needs administrator rights once, to install.
 
 Setting names, file locations and the wrapper's design are in `AGENT_DESIGN.md` §10 and §11.
 
@@ -1222,7 +1225,7 @@ final deployed state is listed, including items only needed at release time.
 | bubblewrap | System — Linux | The fence of Claude Code, OpenCode, Codex and Copilot |
 | socat | System — Linux, Claude Code and OpenCode | Carries the fence's network traffic |
 | ripgrep | System — Linux, OpenCode | `srt` uses it |
-| slirp4netns | System — Linux, Copilot | `/dev/net/tun` must also be open to a standard user, or Copilot does not start |
+| slirp4netns, iptables | System — Linux, Copilot | Its fence uses them when network access is allowed. `/dev/net/tun` must also be open to a standard user, or Copilot does not start |
 | uv | System | Required even for TypeScript-only projects. Its Python goes in a PC-wide folder and its cache inside the project, or a fenced command cannot open them |
 | pre-commit | Tool (`uv tool install`) | — |
 
