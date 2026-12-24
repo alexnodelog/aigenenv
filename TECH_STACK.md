@@ -970,7 +970,9 @@ environment.
 **Why the runtime needs its own advisory check.** The scan of §7.2 reads lockfiles, and this
 is a binary. In 2026 the server had a use-after-free reachable by a request
 (CVE-2026-107183, fixed in build b11393) and one in the idle-sleep option (CVE-2026-43631).
-No build older than b11393 is acceptable.
+Later flaws were fixed in b11972 (a crafted GGUF file could run code, CVE-2026-126975) and
+b12604 (CVE-2026-137057), so no build older than b12604 is acceptable, and the check is
+repeated before every release.
 
 **Why a hash is not enough for GGUF.** The chat template inside the file is a small program
 that shapes every prompt. An altered template leaves the weights intact and passes a hash
