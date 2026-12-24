@@ -155,9 +155,11 @@ without the hesitation a person has, so the guard is a setting.
   (checked with 0.11.32 and 0.14.0).
 - pnpm waits one day by default, but that default gives way: when no older version fits, it
   installs the new one. A value written in `pnpm-workspace.yaml` is enforced instead.
-- A security fix younger than seven days is let through for that one package only
-  (`exclude-newer-package`, `minimumReleaseAgeExclude`), with the human's approval, and the
-  exception is removed once the version is old enough.
+- When a newer version is needed sooner, such as a security fix, it is let through for that
+  one package only (`exclude-newer-package`, `minimumReleaseAgeExclude`), with the human's
+  approval, and the exception is removed once the version is old enough.
+- The wait does not stop malicious code that stays hidden for longer. Lockfile hashes, the
+  vulnerability scan and the fence (§4.3) cover other parts of the risk.
 
 **Why these security checks.** The rules forbid; the checks make the forbidding stick,
 because a rule nothing checks is eventually ignored. Ruff's `S` rules and Biome's
