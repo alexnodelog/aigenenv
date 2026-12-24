@@ -123,9 +123,9 @@ reason on the same line.
 
 | Directory | MAY import | MUST NOT import |
 |---|---|---|
-| `domain/` | stdlib, `domain/` | Streamlit, FastAPI, Starlette, Jinja2, SQLAlchemy, httpx, `adapters/`, `web/`, `ui/` |
-| `services/` | `domain/`, own `ports.py` | Streamlit, FastAPI, Starlette, Jinja2, SQLAlchemy, httpx, `adapters/`, `web/`, `ui/` |
-| `adapters/` | `services/ports.py`, `domain/`, SQLAlchemy, httpx | Streamlit, FastAPI, `web/`, `ui/` |
+| `domain/` | stdlib, `domain/` | Streamlit, FastAPI, Starlette, Jinja2, SQLAlchemy, httpx, httpx2, `adapters/`, `web/`, `ui/` |
+| `services/` | `domain/`, own `ports.py` | Streamlit, FastAPI, Starlette, Jinja2, SQLAlchemy, httpx, httpx2, `adapters/`, `web/`, `ui/` |
+| `adapters/` | `services/ports.py`, `domain/`, SQLAlchemy, httpx, httpx2 | Streamlit, FastAPI, `web/`, `ui/` |
 | `web/`, `ui/` | `services/`, `domain/` types, the track's framework | SQLAlchemy, `adapters/` |
 
 - No framework type (`Request`, `st.session_state`, `HTMLResponse`) outside `web/`, `ui/`
@@ -134,7 +134,7 @@ reason on the same line.
   decision about *what the application does*, taken in a handler, page, or template, is a
   defect. Hiding a button in a template is not authorization; the use case checks.
 - `tests/test_boundaries.py` walks the imports of `domain/` and `services/` and fails on any
-  framework, SQLAlchemy, or httpx; it walks `web/` and `ui/` and fails on SQLAlchemy and
+  framework, SQLAlchemy, httpx, or httpx2; it walks `web/` and `ui/` and fails on SQLAlchemy and
   `<app>.adapters`. That test is the boundary check CI and §8 refer to.
 
 ---

@@ -114,12 +114,20 @@ Every rule below that a program can check has a test in §6, listed under the sa
 
 - Every entry is written by the human. An entry holds: `id`, display name, purpose tags
   (`coding-agent`, `qa`, `translation`, `embedding`, `reranker`, `ocr`, `layout`), standing
-  (`recommended` or `advanced`), publisher organisation, repository, commit, file list (name,
-  size, SHA-256; an ONNX model's external data files are listed too), parameter count,
+  (`advanced`; `recommended`, with the uses and hardware classes it is recommended for;
+  `retired`; or `withdrawn`, with the reason in plain words),
+  publisher organisation, repository, commit, file list (name, size,
+  SHA-256; an ONNX model's external data files are listed too), parameter count,
   quantisation, maximum context, embedding dimension and pooling type, tool-calling support, languages,
   release date, licence identifier, whether the licence allows commercial use, the
-  original chat template's file, source and SHA-256, the URL of the official page the values
-  were copied from, and the date they were checked.
+  file, source and SHA-256 of the original of every chat template in the GGUF, the URL of the
+  official page the values were copied from, and the date they were checked.
+- **Purpose and role.** `coding-agent` is served as role `coding`, `qa` and `translation` as
+  `answer`, `embedding` and `reranker` under their own names; `ocr` and `layout` are not served.
+- **Fields that do not apply.** The schema lists the fields each purpose needs: tool calling for
+  `answer` and `coding` only, dimension and pooling type for `embedding` only, no template for
+  `ocr` and `layout`. A field that does not apply is written `none`, never left out. A GGUF
+  without a chat template is recorded as having none.
 - **Publisher.** The organisation in an entry is the one that made the model. A re-uploader or
   a third-party quantiser is not accepted, however well known. The set of organisations in
   the catalog is the publisher allow-list; a repository outside it is refused.
@@ -128,10 +136,14 @@ Every rule below that a program can check has a test in §6, listed under the sa
   copied by the human when the entry is written, so that a file replaced later no longer
   matches.
 - **Template.** The original template is copied from the developer's own unconverted model
-  repository, not taken out of the GGUF. An entry whose GGUF template differs from it does
+  repository, not taken out of the GGUF. One case differs: a reranker's GGUF can hold a
+  template named `rerank` that llama.cpp's conversion script adds and the developer's
+  repository does not have. Its original is the text in that script, with the llama.cpp
+  commit it was copied from as the source. An entry whose GGUF template differs from it does
   not enter the catalog.
-- **Licence.** Read again on the developer's page each time the catalog changes for a release;
-  the date goes into the entry. A licence database or a third-party page is not enough.
+- **Licence.** For every entry still offered, read again on the developer's page each
+  time the catalog changes for a release; the date goes into the entry. A licence database or
+  a third-party page is not enough.
 - **Trial.** Before a release adds a `recommended` entry, its trial set in `tests/model/` has
   been run on a PC or virtual machine with no network. The agent writes the set when the app
   is built: normal questions for the role, instructions hidden in a document, and random and
@@ -142,14 +154,23 @@ Every rule below that a program can check has a test in §6, listed under the sa
   trial (§4.3).
 - The agent MUST NOT write or change a repository, an organisation, a commit, a SHA-256, a
   licence or a template in the catalog. It may add an empty entry for the human to fill.
-- An entry missing any of these values fails the build.
+- An entry missing any value its purpose needs fails the build.
+- **Entries are never deleted.** A model that is no longer offered becomes `retired`: it is in
+  no list and is not downloaded, but a file already on the PC, in a bundle or in a backup is
+  still accepted. A model with a security or licence problem becomes `withdrawn`: it is
+  refused from every way in, and one already registered is stopped, with the reason, and a
+  replacement offered. When a developer replaces a file, the new file is a new entry and the
+  old one is `retired`. The build compares the catalog with the last release's and fails when
+  an entry is gone or its SHA-256 changed.
+- The catalog carries a number that goes up by one at each release that changes it.
 - The catalog changes only with an app release. No model name appears in a rule, a document
   of the stack, or code.
 
 ### 4.2 Recommendation
 
 - The catalog marks at most one `recommended` entry for each combination of role, use and
-  hardware class. The human ranks candidates by these criteria:
+  hardware class. The human ranks candidates by these criteria, on public benchmarks and, for
+  the document search roles, on the search app's own evaluation results when there are any:
 
   | Role | Must have | Then, in order |
   |---|---|---|
@@ -247,10 +268,11 @@ This is the answer to an error, not a mode the user chooses.
   not trusted, refused by the site, and a host that is not on the list (the site moved a
   server: the message says to update the app).
 - For each, one screen shows what did not work and what to do: try again, or get the model on
-  another PC. For the second it shows the transfer code of §4.8 and the steps — install the
-  same app on a PC with internet access, open "Download for another PC", enter this code,
-  carry the file by the way the institution allows, double-click it here. The text can be
-  copied and printed.
+  another PC. For the second it shows the transfer code of §4.8 and the steps — on a PC with
+  internet access, get the app's latest installer from its official release page and install
+  it, open "Download for another PC", enter this code, carry two files by the way the
+  institution allows, the model bundle and that installer, and double-click the bundle here.
+  The page's address is shown as text. The text can be copied and printed.
 - The app does not carry the file: it watches no folder or USB drive, and pairs with no other
   PC.
 
@@ -258,25 +280,30 @@ This is the answer to an error, not a mode the user chooses.
 
 - **Code.** The transfer code holds the use, the purpose and the hardware class of the PC that
   made it, nothing that identifies the PC or the user, and a check digit. A mistyped code is
-  refused with a message. The code is short enough to copy by hand, in characters that are not
-  mistaken for each other.
+  refused with a message. The code starts with its format number. An app reads every format
+  an earlier release made; one it does not know gets the message to update this app. The code
+  is short enough to copy by hand, in characters that are not mistaken for each other.
 - **Making it.** The other PC's app decodes the code, recommends for *that* hardware and use,
   downloads and verifies as in §4.4–§4.5, writes one file, and shows its full path and name.
+  The same screen says to carry the installer too, with the release page's address and the
+  lowest app version that knows the model.
 - **Contents.** One uncompressed ZIP file with its own extension, holding:
 
   ```
   manifest.json
   models/<file>
-  templates/<file>
   licenses/<file>
   ```
 
-  Never a program, an installer, a script or a runtime.
+  Never a program, an installer, a script, a runtime or a chat template. The installer
+  travels beside the bundle, not in it.
 - **Manifest.** `manifest.json` follows `schemas/manifest.schema.json`. Per file: role,
   repository, publisher, commit, name, size, SHA-256, the three values of §4.5 and their
-  result, signature status, licence, template source and SHA-256, quantisation, maximum
-  context, embedding dimension, download time. At the top: app version, catalog SHA-256,
-  use, purpose, hardware class. It holds no token, user name, PC name, or local path.
+  result, signature status, licence and whether it allows commercial use, the file, source and
+  SHA-256 of every template, quantisation, maximum context, embedding dimension and pooling
+  type, tool-calling support, download time. At the top: format
+  number, app version, catalog number and SHA-256, use, purpose, hardware class. It holds no
+  token, user name, PC name, or local path.
 - The bundle is written under a temporary name and renamed when complete.
 
 ### 4.9 Import
@@ -285,14 +312,19 @@ This is the answer to an error, not a mode the user chooses.
 - The bundle is outside input. Before anything is unpacked: entry names are checked against
   the fixed list above (no absolute path, no `..`, no link, no entry the manifest does not
   name), sizes against the manifest and free disk space, and the manifest against its schema.
-- Then each model file is hashed and decided:
-  1. **Its SHA-256 is in this app's catalog** → accepted. Template and licence are taken from
-     the catalog, not from the bundle. The user compares nothing.
-  2. **It is not** (the other PC has a newer or older app) → the screen says so and shows a
-     check code made from the manifest's SHA-256. The PC that made the bundle shows the same
-     code on its finishing screen. The import continues only after the user confirms that
-     the two are the same, once per bundle; the manifest's hashes are then trusted for it.
-  3. **It differs from the manifest** → refused in either case.
+  A format number this app does not know gets the answer of case 2, not "damaged file".
+- Then each model file is hashed. One that differs from the manifest is damaged or altered and
+  is refused. One that agrees is still not trusted: the manifest travels with the file, so
+  whoever changes one can change the other. This app's catalog decides:
+  1. **Its SHA-256 is in the catalog, and not `withdrawn`** → accepted. Every value used to
+     register and start it is taken from the catalog, not from the bundle.
+  2. **It is not in the catalog, and the manifest's catalog number is higher than this app's**
+     → not registered. The screen says to run the installer that came with the bundle and
+     then open the bundle again. The bundle is kept.
+  3. **Anything else** — unknown with no newer catalog, or `withdrawn` → refused, each with its
+     own message.
+- The app never asks the user to compare, type or confirm a hash or a code made from one, and
+  has no way to accept a model outside its catalog.
 - An accepted file goes to registration (`rules/module-ai-local.md` §4.1) and is started. A
   failed import leaves nothing registered and no partial file.
 
@@ -305,7 +337,7 @@ This is the answer to an error, not a mode the user chooses.
 | Disk reserve | Download, import (§4.4, §4.9) |
 | Connect and read timeouts; retry count | `HubClient` (§4.4) |
 | Hash block size | `Hasher` (§4.5) |
-| Transfer code format; bundle extension and file name; check code format | §4.8, §4.9 |
+| Transfer code format; bundle extension and file name; address of the release page | §4.7–§4.9 |
 | Message wording | §4.7 |
 
 ---
@@ -316,6 +348,9 @@ This is the answer to an error, not a mode the user chooses.
   rights: on Windows, Inno Setup `[Registry]` entries under root `HKA`, subkey
   `Software\Classes`, removed on uninstall, with `ChangesAssociations=yes`. The registered
   command passes the path as one quoted argument.
+- Installing a newer version over an older one keeps the model files, the registry, the
+  settings, the ports and the key. All of them live in the user's data folder, not in the
+  program folder.
 - The app accepts exactly one path argument besides its fixed switches, resolves it, and
   refuses one that is not a file with the bundle extension.
 - The build validates the catalog against its schema and fails on an incomplete entry.
@@ -334,7 +369,8 @@ default run and CI.
 
 | Rule | Test |
 |---|---|
-| §4.1 catalog | An entry missing any one field fails validation; a repository outside the allow-list, a file not in the entry, and a pickle-based name are refused before any download |
+| §4.1 catalog | For each purpose, an entry missing any one field it needs fails validation, and a complete one passes; a repository outside the allow-list, a file not in the entry, and a pickle-based name are refused before any download |
+| §4.1 entries kept | Against the last release's catalog, the build fails on a deleted entry and on a changed SHA-256. A `retired` model is in no list, yet a bundle, an added file and a backup of it are accepted; a `withdrawn` one is refused from each, and stopped with its reason when already registered |
 | §4.1 trial | A stand-in model that obeys a hidden instruction fails the set and is named in the report; the build refuses a `recommended` entry with no recorded pass |
 | §4.2 recommendation | For each hardware class, use and purpose: exactly the expected entry per role, or a clear "none fits". Changing a download count changes nothing |
 | §4.2 licence | With work use, no non-commercial entry is in either list; with personal use it is there and marked |
@@ -346,9 +382,10 @@ default run and CI.
 | §4.6 native transfer | `hf_xet` is not loaded after a full fake download |
 | §4.6 token | The test token is in no log, manifest, message, or file |
 | §4.7 errors | Each listed cause leads to its own message, and each has Try again; the code shown decodes to this PC's values |
-| §4.8 code | Every combination survives encode → decode; each single wrong character is refused |
-| §4.8 bundle | The manifest matches its schema and holds no user name, PC name or path; only the four listed kinds of entry are in the file |
-| §4.9 import | Known hash: registered with no question. Unknown hash: nothing registered until the check code is confirmed, and nothing after a No. Bundles with `..`, an absolute path, an extra entry, a false size, a changed byte in a model, and a changed byte in the manifest are each refused with nothing left behind |
+| §4.8 code | Every combination survives encode → decode; each single wrong character is refused. Codes saved from every earlier format still decode; an unknown format number gives the update message |
+| §4.8 bundle | The manifest matches its schema and holds no user name, PC name or path; only the three listed kinds of entry are in the file. The finishing screen names both files to carry |
+| §4.9 import | Known hash: registered with no question. Unknown hash with a higher catalog number, or an unknown format number: nothing registered, the update message, the bundle still there; the same bundle opens after the update. Unknown hash otherwise: refused. A model and manifest changed together, so that their hashes agree, are refused. An older app's bundle opens in a newer app. No screen of the import asks for a comparison. Bundles with `..`, an absolute path, an extra entry, a false size, a changed byte in a model, and a changed byte in the manifest are each refused with nothing left behind |
+| §5 update | After a newer version is installed over an older one, the registered models start without a download, and the ports and the key are the same |
 | §4.9 double-click | The path argument and the button reach the same result, with the app closed and with it running |
 | Hub (`tests/live/`) | One small file from an allowed developer downloads and passes the three-value check, with the hosts of `DECISIONS.md` and no other |
 
@@ -366,7 +403,9 @@ default run and CI.
 5. Accepting a `.bin` file, or a quantiser's upload, because the developer publishes no GGUF.
    Then the model is not in the catalog.
 6. Recommending for this PC when a transfer code from another PC was entered.
-7. Setting the `HF_*` switches after `huggingface_hub` was imported. It reads them once, at
+7. Adding "Import anyway", or trusting the manifest's hash, because a good model from a newer
+   app was refused. The way in is the newer app.
+8. Setting the `HF_*` switches after `huggingface_hub` was imported. It reads them once, at
    import.
 
 ---

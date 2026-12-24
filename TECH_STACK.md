@@ -79,6 +79,7 @@ Hosting follows the use recorded in the PRD's Constraints (§6), not the archety
 | Module | File | Adds |
 |---|---|---|
 | AI / RAG | `rules/module-ai-rag.md` | An open-source model run on the user's own PC, over the user's own files, with nothing leaving the machine |
+| Calling a model | `rules/module-ai-api.md` | The product calls a model server over HTTP: the model app on the same PC, an institution's server, or a hosted service |
 | Local model | `rules/module-ai-local.md` and `rules/module-model-fetch.md`, together | Downloading open-weight models and serving them on 127.0.0.1 to other programs on the same PC |
 | Deployment | `rules/module-deployment.md` | Release automation, signing, distribution |
 
@@ -102,8 +103,8 @@ toolchains — uv and pnpm — and two test stacks in one repository, and every 
 pays for both.
 
 **AI at build time is not a module.** Using Claude, Cursor, or Copilot to write the code is
-universal and belongs to `GLOBAL_RULES.md`. The AI/RAG module applies only when the
-shipped product itself calls a model. A photo-classification desktop app written with AI
+universal and belongs to `GLOBAL_RULES.md`. The AI modules apply only when the
+shipped product itself uses a model. A photo-classification desktop app written with AI
 assistance but running purely offline is `pc-app-python` with **no** AI module.
 
 ---
@@ -827,7 +828,7 @@ implementation per interface is enough. `DocumentSource` exists for two reasons 
 not depend on swapping anything: tests feed it fixtures instead of real files, and every
 file read passes through the one place that enforces the allowed folders.
 
-A product that calls a hosted model is outside this module and decides how by ADR (§2).
+A product that calls a model server over HTTP, hosted or local, uses §7.4.
 
 **Why a child process without a port.** No port is opened, so nothing else on the machine
 — or on a network the PC later joins — can reach the model. A native call cannot be
@@ -1003,6 +1004,71 @@ read on 22 December 2026 from the published packages 1.19.6 and 2.6.6: sharing i
 `"update": "disable"` in 2.x; the model list download is the environment variable
 `OPENCODE_DISABLE_MODELS_FETCH=1` in both, and the 2.x documentation does not mention it.
 The first project confirms them again for the version it tests.
+
+### 7.4 Model Calling Module
+
+Applies when a shipped product calls a model server over HTTP. Rule file:
+`module-ai-api.md`. The server may be the model app of §7.3 on the same PC, an institution's
+internal server, or a hosted service; the product changes between them by settings.
+
+| Category | Default | Alternative | Prohibited |
+|---|---|---|---|
+| Archetypes | `web-python`, `web-ts`, `web-api`, `pc-app-python`, `pc-app-electron`; `agent-plugin` when its own server calls a model | — | `web-static`, `mobile`: no server to hold the key |
+| API | OpenAI-compatible `chat/completions`, `embeddings`, `models`; `rerank` in `llama-server`'s format | A provider's native API behind the same port | — |
+| Client — Python | `httpx2` | The `openai` package with its defaults overridden | `litellm` and other multi-provider wrappers; `requests`, `aiohttp` |
+| Client — TypeScript | Node's built-in `fetch` | The `openai` package with its defaults overridden; `undici` for waits over 300 seconds | `axios`; the `ai` package; any client in browser or renderer code |
+| Provider | None; chosen by the project's ADR | — | A paid service as a default; a plan that trains on inputs, for anything but public data |
+| Connection, PC apps | Automatic, through the model app's two files | Entered by the user, key in the OS credential store | A copy of the model app's key |
+| Tool protocol | Project-owned functions | A fixed list of MCP servers | Servers added by a user, a document or a model |
+| Personal data | Patterns, a failed check digit never clearing a match; a Korean named-entity model on the same machine | — | A detection service over the network |
+| Evaluation | Project-owned code | — | An evaluation framework or hosted service |
+| Blocking the network in tests | `pytest-socket`; in Vitest, a setup file that patches Node's sockets | — | Tests that call a real model by default |
+
+**Why no default provider.** Any choice of a paid service would break the free-first rule, and
+which service an institution may use is the institution's decision. The address is a
+setting, so the rule needs none.
+
+**Why chat completions and not the newer Responses API.** Read on 23 December 2026: OpenAI
+recommends Responses for new projects and says Chat Completions remains supported, with no end
+date. `llama-server`, vLLM and Gemini's compatible endpoint all speak chat completions, and
+it is what the connection to the model app promises (§7.3).
+
+**Why "compatible" is not trusted.** Read on 23 December 2026. Anthropic calls its compatible
+endpoint a means to test and compare, not a production solution for most uses; it ignores
+the `strict` flag of tools and most unknown fields. Google's is marked beta. vLLM's `--api-key`
+guards only some paths. So the app checks every answer itself, and a project that depends on
+one provider's feature may use that provider's native API behind the same port.
+
+**Why a plain HTTP client.** Four request shapes are needed, one of which — reranking — no
+OpenAI library covers. Read in the source of `openai` 3.76.1 (Python) and 7.82.1 (npm): two
+automatic retries, a ten-minute timeout, and an address, extra headers and a key taken from
+environment variables; the Python client also follows redirects. Each is a problem for an
+app that must bound cost and know where its text goes. The cost of the choice is a short
+stream parser the project owns.
+
+**Why `httpx2`.** It continues `httpx` under Pydantic's maintenance, BSD-3-Clause, because
+`httpx` had slowed; `openai` and `huggingface_hub` have moved to it, and Starlette supports
+it. It checks certificates against the operating system's store, which an institution's
+HTTPS inspection needs; `httpx` 0.29 still depends on `certifi`. In a slim container the
+operating system's certificate package has to be installed. Version read: 2.18.1.
+
+**What a server does, tested.** `llama-server`, built from its main branch on 23 December 2026
+with a random-weight model: an output schema is enforced, but an answer cut by the token limit
+comes back with status 200, broken JSON and `finish_reason: "length"`; any model name is
+accepted; `tool_choice: "required"` can return no tool call; a long prompt returns 400 with
+the type `exceed_context_size_error`; usage arrives in the last stream piece when
+`stream_options.include_usage` is set; closing the connection stops the generation. When
+tools are present the server adds a hint of its own to the last user message unless
+`prompt_hints` is off.
+
+**Why the ledger reserves first.** Adding up usage after each call lets many requests at once
+pass the limit together, and a call that times out may still be charged.
+
+**Blocking tests.** Tested on 23 December 2026. `pytest-socket` 0.8.1 with `--disable-socket` breaks
+FastAPI's `TestClient`; with `--allow-hosts=127.0.0.1,::1` the client works and an outside
+address is refused, though a name lookup is not. In Vitest 5, replacing
+`net.Socket.prototype.connect` stopped `fetch`, `undici`, `http`, `https`, `http2`, `tls` and
+`net`.
 
 ---
 
@@ -1181,6 +1247,8 @@ session on every host the plugin claims to support.
 | llama-cpp-python, sqlite-vec, psutil | Project dependencies | Locked in `uv.lock` |
 | `llama-server` release archive | Bundled by the build — Local model | Version, archive and file SHA-256, and advisory check recorded in `DECISIONS.md` |
 | huggingface_hub, psutil | Project dependencies — Local model | Locked in `uv.lock` |
+| httpx2, pytest-socket | Project dependencies — Calling a model, Python | Locked in `uv.lock`. A slim container image also needs the OS certificate package |
+| Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Not chosen yet; the first project that needs one decides by ADR |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
 | age | System and CI — apps whose data users cannot recreate | Tagged release, version, SHA-256 and the backup public key recorded in `DECISIONS.md`. The private key stays on the human's machine with one offline copy |
@@ -1209,6 +1277,7 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 | Apple Developer membership | Yearly | Publishing an iOS app — deferred |
 | Windows / macOS code signing certificate | Yearly, optional | Distributing desktop builds without OS warnings |
 | Oracle Cloud Always Free | Free, card required for identity verification | Replacing a sleeping free-tier backend with an always-on one |
+| A hosted model service | Paid per use | Only when a project's ADR chooses one (§7.4); a model on the user's own PC is free |
 
 Nothing else in this stack requires payment at any stage, including the final deployed
 state. Free tiers that forbid commercial use — Vercel Hobby, GitHub Pages, EAS — are
@@ -1232,6 +1301,7 @@ that. On a restricted or filtered network, the column that matters is the middle
 | `agent-plugin` | Network | **Fully offline** for the executable's own tests and the Inspector; **network to test the bundle**, since the host's model is a cloud service | Network |
 | AI/RAG module | Network on the development machine: packages and model files | **Fully offline** | Installer and model files carried to the offline PC; SHA-256 checked there |
 | Local model module | Network on the development machine: packages, the runtime archive, model files | **Fully offline** | CI build. The user's PC needs the network only while downloading a model; without it, a bundle from another PC |
+| Model calling module | Network: packages | **Fully offline**: tests use a stand-in server. Evaluation needs a model server | As the archetype. At run time: nothing outside the PC with the model app; the network with any other server |
 
 Two rules follow from this table.
 

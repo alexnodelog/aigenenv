@@ -13,8 +13,8 @@ The §1 Prohibited column covers technology choices only; every other prohibitio
 
 Not this module: using an AI tool to write the code (`GLOBAL_RULES.md`); an app that serves
 models to other programs on the PC (`rules/module-ai-local.md` with
-`rules/module-model-fetch.md`); or a product that calls a hosted model (no rule yet; the first
-such project decides it by ADR).
+`rules/module-model-fetch.md`); or a product that
+calls a model server over HTTP (`rules/module-ai-api.md`).
 
 ---
 

@@ -109,19 +109,22 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - A model is served only from the registry. A row holds: role (`answer`, `coding`,
   `embedding`, `reranker`), state (`active`, `candidate`, `previous`), display name, file
   path, size, modification time, SHA-256, publisher, repository, commit, licence identifier,
-  quantisation, maximum context, embedding dimension (embedding models), the SHA-256 of the
-  verified chat template, how the file arrived (download, bundle, file added), and when.
+  quantisation, maximum context, embedding dimension and pooling type (embedding models),
+  tool-calling support, the SHA-256 of each verified chat template, how the file arrived
+  (download, bundle, file added), and when.
 - Registering checks, in this order, and refuses on the first failure:
-  1. The file's SHA-256 equals a value the app may trust: the one in the app's catalog, or
-     the one in a bundle the human confirmed (`rules/module-model-fetch.md` §4.9).
-     The computed hash is never accepted in place of it.
+  1. The file's SHA-256 is in the app's catalog and its entry is not withdrawn
+     (`rules/module-model-fetch.md` §4.1). A hash from a bundle, from the user, or computed
+     by the app is never accepted in place of it.
   2. The licence fits the use chosen at first setup. For work use a non-commercial licence
      is refused; work for a public institution counts as commercial use.
   3. The header reader finds no key twice, no key containing a NUL byte, and no key it
      cannot read to the end.
   4. Every header key that starts with `tokenizer.chat_template` is equal to the publisher's
      original template, after line endings are made the same. The original travels with the
-     catalog entry or the bundle, with its own SHA-256. An extra template is a failure.
+     catalog entry, with its own SHA-256. A template that has no recorded original
+     is a failure. This holds for every role: `llama-server` applies a reranker's template
+     named `rerank` straight from the file, and no option replaces it.
 - **Add a file.** A GGUF file already on the PC is registered only when its SHA-256 is in the
   app's catalog. Otherwise it is refused, and the message says to use Download instead: the
   app cannot tell where an unknown file came from, and a hash the user types proves nothing.
@@ -297,7 +300,8 @@ calls one. The rule for calling apps carries the same text. Change both or neith
   code alone, a traceback, or a message with no next step is a defect.
 - At least these have an entry: model site unreachable, not enough memory (with the amount
   present and the amount needed), not enough disk space (the same), damaged or altered file,
-  template mismatch, licence not allowed for work use, port taken, server failed to start,
+  template mismatch, app older than the model bundle,
+  model withdrawn, licence not allowed for work use, port taken, server failed to start,
   server stopped, runtime file altered, key file unreadable, OpenCode configuration
   unreadable, another app already serving.
 - The home screen shows an unresolved problem above everything else.
@@ -342,6 +346,9 @@ missing.
 - One installer, one app, one window. Downloading and serving are two processes of the same
   program (`rules/module-model-fetch.md` §4.6), never two products.
 - Model files are never in the installer.
+- The installer carries the licence text of llama.cpp and of every third-party part in its
+  release archive, and the app shows them. Installed models shows each model's own licence
+  text, kept from the download or the bundle.
 
 ### 5.2 Runtime binary
 
@@ -364,7 +371,7 @@ missing.
 Additions to the archetype's `--self-check`, in its temp directory, with no model file:
 
 - Every file of `runtime/` matches its recorded hash, and `llama-server --version` prints the
-  recorded version.
+  recorded version. The licence texts of §5.1 are there.
 - The network guard refuses a connection to `192.0.2.1`.
 - The endpoint folder is redirected into the temp directory; the key file is written there and
   its permissions are read back.
@@ -390,10 +397,10 @@ a missing model file is a failure, never a skip.
 
 | Rule | Test |
 |---|---|
-| §4.1 trust | A file whose hash is in neither the catalog nor a confirmed bundle is refused; so is one where only the computed hash was supplied |
+| §4.1 trust | A file whose hash is not in the catalog is refused, also when a bundle's manifest or the computed hash agrees with it; so is one whose entry is withdrawn |
 | §4.1 licence | With work use, a non-commercial entry is refused from every way in: download, bundle, file added |
 | §4.1 header | Made-up GGUF files with a repeated key, a key containing NUL, and a cut-off header are each refused |
-| §4.1 template | A changed template and an added second template are each refused; a template that differs only in line endings passes |
+| §4.1 template | For every role, a changed template and an added second template are each refused; so is a reranker with a changed `rerank` template, and one with the recorded text passes; a template that differs only in line endings passes |
 | §4.1 history | Each kind of event listed in §4.1 adds one line, and no code path updates or deletes a line |
 | §4.2 options | For every role, the full argument list equals the expected one. A setting that tries to add an option has no effect |
 | §4.2 environment | With `LLAMA_ARG_TOOLS`, `LLAMA_ARG_HOST`, `HF_TOKEN` and `HTTPS_PROXY` set in the app, the child receives none of them |

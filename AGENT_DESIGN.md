@@ -853,7 +853,7 @@ it is how a switch is noticed (§10.7).
 | Copilot | `AGENTS.md`; no `CLAUDE.md` is written | The same `@` lines in `AGENTS.md`; every agent definition has `include-custom-instructions: true`, without which a Copilot subagent gets no repository instructions | Rule marker reaches a subagent; rules not loaded twice |
 | OpenCode | `AGENTS.md` | `opencode.json` `"instructions": ["GLOBAL_RULES.md", "rules/<archetype>.md", …]`; OpenCode has no `@` | Rule marker reaches a subagent |
 | Codex | `AGENTS.md`, generated | `project-setup` writes `AGENTS.md` as the project part followed by the full text of `GLOBAL_RULES.md`, the archetype rule and module rules, and sets `project_doc_max_bytes` in the project's `.codex/config.toml` above the file's size. Codex has no `@`, and its default limit (32 KiB) would cut the rules: `GLOBAL_RULES.md` alone is about 31 KB. The file is regenerated whenever a rule file is updated, and never edited by hand | The raised limit is read from the project config; rule marker at the end of the archetype rule reaches a subagent |
-| Antigravity | `AGENTS.md` | The rule files placed in `.agents/rules/` | Candidate only: whether rule files there need frontmatter, and whether subagents receive them, are not documented |
+| Antigravity | `AGENTS.md` | The rule files placed in `.agents/rules/`, without frontmatter. Every agent definition also lists them in `rules:` (`"//.agents/rules/<file>.md"`), without which a subagent gets no rules | Rule marker reaches a subagent (passed); rule marker reaches the main session |
 
 Subagents are spawned from the main session, whose working folder is the main checkout, so
 they receive the rules from the main checkout's entry file — not from the copy in a task
@@ -871,7 +871,7 @@ Restating the rules in an agent definition stays prohibited (§6) under every co
 | Copilot | `.github/agents/<name>.agent.md` | Mapped to `read`, `edit`, `search`, `execute`, `agent`; `[]` for none. Adds `include-custom-instructions: true` | `model` is a definition field: `project-setup` writes one file per role and tier the role uses (`builder-light`, `builder-standard`, `builder-deep`, …), git-ignored, from the local tier table; the orchestrator spawns by name | — |
 | OpenCode | `.opencode/agents/<name>.md`, `mode: subagent` | `permissions` list mapped from `tools` (`shell`, `edit`, `subagent` …: allow or deny) | As Copilot | — |
 | Codex | `.codex/agents/<name>.toml` (`name`, `description`, `developer_instructions` = the body) | No tool allowlist: `planner` gets `features.shell_tool = false`; `reviewer` keeps the shell and has no way to drop file edits | `model` in the file, file value wins: per-tier files as Copilot | The §5 after-return check, as for `reviewer` under Claude Code |
-| Antigravity | `.agents/agents/<name>/agent.md` | `tools` list; a wrong name can stop the subagent, so names are tested | Only `inherit`, `flash`, `pro` | Candidate only |
+| Antigravity | `.agents/agents/<name>/agent.md` | `tools` list, always written out: without it the subagent has no write or command tool. Mapped to `read_file`, `edit_file`, `write_file`, `run_command`, `send_message`; a wrong name can stop the subagent | Only `inherit`, `flash`, `pro` | — |
 
 Per-tier generated files hold a model name, so they are git-ignored like the tier table; the
 committed canonical file holds none. Which coding agents really need per-tier files, and
@@ -886,11 +886,11 @@ settings. The fences differ; the blocking tests they must pass are one set.
 
 | Coding agent | Linux · macOS | Windows |
 |---|---|---|
-| Claude Code | Own sandbox: `sandbox.enabled`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, auto mode disabled (verified on Linux) | No own sandbox: the shell wrapper (§11) at `CLAUDE_CODE_GIT_BASH_PATH`, PowerShell tool off with `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, both in the project settings' `env`, auto mode disabled |
-| OpenCode | The plugin (below) wraps every shell command with `srt` | The plugin sets the shell to the Windows shell wrapper (§11); `$SHELL` from the start command as well. Which of `$SHELL`, the config `shell`, and the plugin hook takes effect is a test item |
-| Codex | Own sandbox, `workspace-write`, network through its allowlist | Own MXC: `windows.sandbox = "mxc"`, which fails instead of running unisolated when MXC cannot start |
-| Copilot | Own sandbox, enforced by the managed settings file (`sandbox.enabled`, `failIfUnavailable`, `allowBypass: false`) | Own MXC, same managed settings (Windows path confirmed in 9-1) |
-| Antigravity | Candidate only | Candidate only |
+| Claude Code | Own sandbox: `sandbox.enabled`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, auto mode disabled, `autoAllowBashIfSandboxed: true`; the allowed domains and `strictAllowlist` go in the user settings (verified on Linux) | No own sandbox: the shell wrapper (§11) at `CLAUDE_CODE_GIT_BASH_PATH`, PowerShell tool off with `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, both in the start environment and the user settings' `env`: in the project settings they apply only after the folder is trusted, and commands before that would run without the fence; `permissions.allow: ["Bash"]`, auto mode disabled |
+| OpenCode | The plugin (below) wraps every shell command with `srt` | The plugin sets the shell to the Windows shell wrapper (§11), and `opencode.json` names the same wrapper in `shell`; without it the model writes PowerShell commands, which are refused |
+| Codex | Own sandbox with the permission profile `aigenenv`, which holds the folders and the allowed sites | Own MXC: `windows.sandbox = "mxc"`, which fails instead of running unisolated when MXC cannot start |
+| Copilot | Own sandbox, enforced by the managed settings file (`sandbox.enabled`, `failIfUnavailable`, `allowBypass: false`); the start command passes `--allow-tool=shell`, `--allow-tool=write` and `--deny-tool` for the paths in §10.5 | Own MXC, same managed settings and start command (Windows path confirmed in 9-1) |
+| Antigravity | Own sandbox, off by default, turned on by our settings, plus the project hook (below) | The same |
 
 **Codex approval policy.** `approval_policy = { granular = { sandbox_approval = false, … } }`:
 a command that fails inside the sandbox is never offered for a re-run outside it, so no one
@@ -904,6 +904,31 @@ user's own Codex settings also define `aigenenv`; without it Codex does not star
 folders. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
 command checks the sandbox first (§10.8).
 
+**Antigravity.** Its sandbox is off by default and it starts in auto mode, in which a model
+decides which commands run outside the sandbox. No setting removes auto mode from the
+terminal on a personal account. Four things together hold the fence:
+
+- The settings: `enableTerminalSandbox: true`, `agentMode: "accept-edits"`,
+  `toolPermission: "proceed-in-sandbox"`, `allowNonWorkspaceAccess: false`, and deny rules for
+  the paths in §10.5. The start command passes them with `--settings`, together with
+  `--sandbox` and `--no-server` (a server left running may hold older settings).
+- The project hook, `.agents/hooks.json` and `.agents/fence.mjs`: a `PreToolUse` hook that
+  refuses, in every mode, a command that asks to leave the sandbox and a file tool used outside
+  the repository and its worktrees folder. When it has no objection it returns no decision, so
+  the settings still apply; `allow` would skip them.
+- The PC-wide file `admin_settings.json` (Windows `C:\ProgramData\Antigravity\`, Linux
+  `/etc/antigravity/`) with `agentControls.permissionPreset: "request_review"`. It greys out Auto
+  and Turbo in the VS Code panel. A wrong value makes Antigravity ignore the whole file.
+- The user's own settings, for a session opened without the start command: the VS Code panel
+  reads `~/.gemini/config/config.json`, a plain `agy` reads
+  `~/.gemini/antigravity-cli/settings.json`. The install script adds our values to both and
+  keeps what the user had.
+
+The hook needs Node and does nothing when Node or its file is missing, so the start command
+checks both (§10.8). It cannot tell that the sandbox itself is off.
+Tests: with auto mode on, a command that asks to leave the sandbox is refused; a plain `agy`
+starts with the sandbox on; the panel passes the same blocking tests.
+
 **OpenCode plugin.** `hosts/opencode/plugin/` is copied to `.opencode/plugins/`, which
 OpenCode loads at start.
 
@@ -914,18 +939,26 @@ OpenCode loads at start.
   permission to `ask`. The plugin's `ctx.permission.hook("evaluate")` turns that into `allow`
   only after it has confirmed at start that the fence runs. Without the plugin, every
   command waits for the human — non-isolated behaviour, never a silent unwrapped run.
-- `external_directory` is denied, and the credential database (`opencode.db`) is outside the
+- `external_directory` is denied except for the worktrees folder, and the credential database (`opencode.db`) is outside the
   fence's readable paths.
 - Tests: the hook reaches the built-in shell tool; with the plugin removed, a command asks;
   with the fence unavailable, a command fails; the background service obeys the same.
+
+**Approval prompts inside the fence.** Where the fence already decides, the human is not asked.
+Claude Code on Windows gets a `PermissionRequest` hook and Copilot a `preToolUse` hook that
+approve a shell command running inside the fence; Copilot's also approves file tools in the
+worktrees folder. Both stay silent, so the prompt appears, for a command that removes files and
+when the fence is not there.
 
 ### 10.5 Protection settings
 
 Nothing an agent runs may weaken its own fence. For every coding agent, the file-tool
 permissions deny writes, and the fence denies shell writes, to:
 
-- the coding agent's project settings files (`.claude/settings.json`, `opencode.json`,
-  `.codex/`, `.github/agents/`, the agent definition folders) and `.opencode/plugins/`;
+- the coding agent's project settings files (`.claude/settings.json`,
+  `.claude/settings.local.json`, `.claude/agents/`, `.claude/skills/`, `opencode.json`, `.codex/`,
+  `.github/agents/`, `.agents/agents/`, `.agents/hooks.json`, `.agents/fence.mjs`) and
+  `.opencode/plugins/`. `.claude/` as a whole is not denied: `srt` on Linux then fails to start;
 - the shell wrapper and the isolation's own settings;
 - `.git/hooks/` and `.git/config` (a hook or a config entry runs code outside the fence on the
   human's next git command).
@@ -937,6 +970,10 @@ fail. `project-setup`, run outside the fence, copies `user.name` and `user.email
 human's git settings into the repository's `.git/config`, which every worktree shares and
 which the fence keeps read-only. It does so under every coding agent and OS, so commits look
 the same everywhere, and asks for the two values when the human has none.
+
+Codex on Windows runs commands as the human's own account, so git looks for `~/.gitconfig`,
+may not open it, and stops. Its settings point `GIT_CONFIG_GLOBAL` at a small file of ours
+that the fence can read. The human's other global git settings do not apply inside the fence.
 
 Claude Code on Windows also keeps the PowerShell tool off: the setting sits in the protected
 settings file. Only `project-setup`, run by the human, changes these files, and it shows the
@@ -1009,6 +1046,9 @@ by its `.cmd` or executable on Windows — scripts npm creates (`.ps1`) are bloc
 execution policy. A coding agent started by hand in the VS Code terminal skips this check;
 the settings in §10.4 are what still hold there.
 
+For Antigravity the check also confirms that Node runs and that `.agents/fence.mjs` is present
+and unchanged.
+
 ---
 
 ## 11. Windows shell wrapper
@@ -1027,7 +1067,7 @@ needed.
 | Allowed writes | The project, its worktrees folder, the temporary folder (`CLAUDE_CODE_TMPDIR`), the uv cache (§13), and Claude Code's `shell-snapshots` |
 | Denied reads | The coding agent's settings folder except `shell-snapshots` (credentials), the command log folder (§12) |
 | Denied writes | §10.5 |
-| Environment | Variables whose names contain `TOKEN`, `SECRET`, `PASSWORD`, `KEY` or `CREDENTIAL` are not passed inside |
+| Environment | Variables whose names contain `TOKEN`, `SECRET`, `PASSWORD`, `KEY` or `CREDENTIAL` are not passed inside. `srt` builds a new environment, so the wrapper passes on the variables a command needs (the `UV_` ones of §13 among them) and puts Git's `bin` first in `PATH`. |
 | Processes | The command runs in a Windows Job Object; when it ends or is interrupted (Esc), every process it started ends too |
 | Log | One line per command (§12) |
 | Interactive programs | Not wrapped: `srt` on Windows attaches no console |

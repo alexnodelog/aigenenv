@@ -130,9 +130,9 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 
 | Backend directory | MAY import | MUST NOT import |
 |---|---|---|
-| `domain/` | stdlib, `domain/` | FastAPI, Starlette, Pydantic, SQLAlchemy, httpx, `adapters/`, `api/` |
-| `services/` | `domain/`, own `ports.py` | FastAPI, Starlette, SQLAlchemy, httpx, `adapters/`, `api/` |
-| `adapters/` | `services/ports.py`, `domain/`, SQLAlchemy, httpx | FastAPI, Starlette, `api/` |
+| `domain/` | stdlib, `domain/` | FastAPI, Starlette, Pydantic, SQLAlchemy, httpx, httpx2, `adapters/`, `api/` |
+| `services/` | `domain/`, own `ports.py` | FastAPI, Starlette, SQLAlchemy, httpx, httpx2, `adapters/`, `api/` |
+| `adapters/` | `services/ports.py`, `domain/`, SQLAlchemy, httpx, httpx2 | FastAPI, Starlette, `api/` |
 | `api/` | `services/`, `domain/` types, FastAPI, Pydantic | SQLAlchemy, `adapters/` |
 
 | Frontend directory | MAY import | MUST NOT import |
@@ -148,7 +148,7 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 - `fetch` and `openapi-fetch` appear only in `src/api/`. Nothing else in the frontend
   reaches the network.
 - `tests/test_boundaries.py` walks the imports of `domain/` and `services/` and fails on
-  any framework, SQLAlchemy or httpx, and walks `api/` and fails on SQLAlchemy and
+  any framework, SQLAlchemy, httpx or httpx2, and walks `api/` and fails on SQLAlchemy and
   `<app>.adapters`. `frontend/tests/boundaries.test.ts` fails on any import that breaks the
   frontend table and on any `fetch(` outside `src/api/`. These two are the boundary check
   CI and §8 refer to.
