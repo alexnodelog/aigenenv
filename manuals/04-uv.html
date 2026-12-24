@@ -226,12 +226,12 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
-  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 오른쪽 패널에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
   <figure class="draw">
     <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
       <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
@@ -501,6 +501,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><th colspan="2">실행하기 <span class="tag tag-safe">안전</span></th></tr>
     <tr><td><code>uv sync</code></td><td><code>uv.lock</code>대로 <code>.venv</code>를 맞춥니다. 프로젝트를 새로 받았거나 병합한 뒤에 씁니다. 목록에 없는 패키지는 <code>.venv</code>에서 지워집니다.</td></tr>
     <tr><td><code>uv run <span class="ph">&lt;명령&gt;</span></code></td><td>이 프로젝트의 파이썬으로 실행합니다. 필요하면 <code>uv sync</code>를 먼저 스스로 합니다. 예: <code>uv run pytest</code>(시험 실행).</td></tr>
+    <tr><td><code>uv run --env-file .env <span class="ph">&lt;명령&gt;</span></code></td><td>위와 같고, <code>.env</code>에 적어 둔 설정값을 함께 넣어 줍니다. 웹 앱을 켤 때 주로 씁니다.</td></tr>
     <tr><td><code>pre-commit run --all-files</code></td><td>커밋하지 않고 검사만 돌립니다. 검사가 파일을 자동으로 고칠 수는 있습니다.</td></tr>
     <tr><th colspan="2">바꾸기 <span class="tag tag-care">주의</span> 에이전트가 승인을 받고 합니다</th></tr>
     <tr><td><code>uv add <span class="ph">&lt;패키지&gt;</span></code></td><td>패키지를 더합니다. 두 파일이 함께 바뀝니다.</td></tr>
@@ -522,6 +523,21 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <li><b>라이선스가 맞는가.</b> 업무용이나 남에게 나눠 줄 프로그램이면 "라이선스가 무엇이고 이 용도에 써도 되는지"를 묻습니다.</li>
   </ol>
   <p>올라온 지 며칠 안 된 버전은 피합니다. 악성 코드가 섞인 버전은 보통 며칠 안에 발견되어 내려갑니다.</p>
+
+  <h3 id="run">작업 흐름: 만든 파이썬 앱을 켜 보기</h3>
+  <ol class="timeline">
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>작업이 끝나면 켜 보는 명령과 확인할 것을 알려 줍니다. 명령은 프로젝트마다 다르고 <code>uv run</code>으로 시작합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 열고, 프로젝트 폴더에서 그 명령을 붙여 넣습니다. 예:
+      <table>
+        <tr><th>프로젝트</th><th>명령의 모양</th></tr>
+        <tr><td>웹 Python (Streamlit)</td><td><code>uv run --env-file .env streamlit run src/<span class="ph">&lt;앱 이름&gt;</span>/streamlit_app.py</code></td></tr>
+        <tr><td>웹 Python (FastAPI)</td><td><code>uv run --env-file .env uvicorn <span class="ph">&lt;앱 이름&gt;</span>.main:create_app --factory --reload --port 8000</code></td></tr>
+      </table>
+      <div class="expect">웹은 <code>http://localhost:8501</code>이나 <code>http://127.0.0.1:8000</code> 같은 주소가 나옵니다. PC 앱은 앱 창이 뜹니다. 앱이 켜져 있는 동안 이 창에 입력이 안 되는 것은 정상입니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span><br>웹 앱이면 나온 주소를 엽니다. 내 PC에서만 열리는 주소입니다.</li>
+    <li><span class="who you">사람</span> 앱을 켠 창<br>다 봤으면 <code>Ctrl</code>+<code>C</code>로 끕니다. PC 앱은 앱 창을 닫습니다.</li>
+  </ol>
+  <p>Next.js + FastAPI 프로젝트는 창 두 개가 필요합니다. 한 창에서 위의 FastAPI 명령을, 다른 창에서 <a href="05-pnpm.html#run">매뉴얼 05</a>의 <code>pnpm dev</code>를 켜고, 브라우저로는 <code>pnpm dev</code>가 보여 준 주소를 엽니다.</p>
 
   <h3>작업 흐름: 커밋 전 검사</h3>
   <ol class="timeline">
@@ -599,7 +615,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 
   <details class="trouble" id="t-pe"><summary>Failed to update Windows PE resources … 액세스가 거부되었습니다<span class="os-chip">Windows</span></summary><div class="body"><dl>
     <dt>원인</dt><dd>uv가 방금 만든 실행 파일을 다른 프로그램이 붙잡고 있습니다. 백신 검사와 겹친 것으로 보입니다. 업무 PC 시험에서 가끔 나왔고, 다시 하면 됐습니다.</dd>
-    <dt>해결</dt><dd>① 프로젝트 폴더의 <code>.venv</code> 폴더를 파일 탐색기에서 지웁니다(다시 만들 수 있는 폴더입니다). 반만 만들어진 채로 두면 uv가 PC의 파이썬에 설치하려고 할 수 있습니다. ② <code>uv sync</code>를 다시 합니다. ③ 두세 번 해도 같으면 잠시 뒤에 하거나, 전산 담당에게 백신 기록을 확인해 달라고 합니다. 백신을 직접 끄지 않습니다.</dd>
+    <dt>해결</dt><dd>① 프로젝트 폴더의 <code>.venv</code> 폴더를 파일 탐색기에서 지웁니다(다시 만들 수 있는 폴더입니다). 반만 만들어진 채로 두면 uv가 PC의 파이썬에 설치하려고 할 수 있습니다. ② <code>uv sync</code>를 다시 합니다. 끝나면 <code>.venv</code> 폴더 안에 <code>pyvenv.cfg</code> 파일이 있는지 봅니다. 없으면 반만 만들어진 것이니 ①부터 다시 합니다. ③ 두세 번 해도 같으면 잠시 뒤에 하거나, 전산 담당에게 백신 기록을 확인해 달라고 합니다. 백신을 직접 끄지 않습니다.</dd>
   </dl></div></details>
 
   <details class="trouble"><summary>.venv를 지우려는데 "사용 중"이라고 나온다<span class="os-chip">Windows</span></summary><div class="body"><dl>
@@ -686,7 +702,11 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 
   <details class="trouble"><summary>인터넷이 막힌 PC에서 uv sync를 해야 한다</summary><div class="body"><dl>
     <dt>원인</dt><dd>받아 둔 패키지가 보관 폴더(<code>uv cache dir</code>)에 있으면 인터넷 없이도 됩니다.</dd>
-    <dt>해결</dt><dd><code>uv sync --offline</code>을 씁니다. 이 PC에서 한 번도 받은 적이 없는 패키지는 되지 않습니다. 그래서 보관 폴더를 함부로 비우지 않습니다.</dd>
+    <dt>해결</dt><dd>에이전트가 받은 패키지는 프로젝트 안의 보관 폴더에, 사람이 일반 창에서 받은 패키지는 내 사용자 폴더에 따로 있습니다. 프로젝트 폴더에서 에이전트 쪽부터 해 봅니다.
+    <div class="code"><pre>uv sync --offline --cache-dir .aigenenv/cache/uv</pre></div>
+    <code>wasn't found in the cache</code>가 나오면 내 쪽 보관 폴더로 합니다.
+    <div class="code"><pre>uv sync --offline</pre></div>
+    이 PC에서 한 번도 받은 적이 없는 패키지는 되지 않습니다. 그래서 보관 폴더를 함부로 비우지 않습니다.</dd>
   </dl></div></details>
 </section>
 
