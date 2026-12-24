@@ -170,6 +170,13 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 /* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 </style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
 </head>
 <body>
 <div class="layout">
@@ -220,12 +227,12 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
-  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
   <figure class="draw">
     <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
       <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
@@ -422,12 +429,43 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
     <div class="step-head"><h4>① 계정 만들기</h4><span class="where w-web">웹 화면</span></div>
     <ol>
       <li><a href="https://github.com/signup">github.com/signup</a>을 엽니다.</li>
-      <li>이메일, 비밀번호, 사용자 이름(Username)을 넣습니다. 사용자 이름은 저장소 주소(<code>github.com/<span class="ph">&lt;사용자 이름&gt;</span>/…</code>)에 <b>모두에게 보입니다.</b> 실명이나 소속이 드러나지 않는 영문 이름이 무난합니다.</li>
+      <li>이메일, 비밀번호, 사용자 이름(Username)을 넣고 국가(Country/Region)를 고릅니다. 비밀번호는 15자 이상이거나, 숫자와 영문 소문자를 섞어 8자 이상입니다. 사용자 이름은 저장소 주소(<code>github.com/<span class="ph">&lt;사용자 이름&gt;</span>/…</code>)에 <b>모두에게 보입니다.</b> 실명이나 소속이 드러나지 않는 영문 이름이 무난합니다. 다 채우면 <span class="menu"><span>Create account</span></span>를 누릅니다.</li>
       <li>이메일로 온 확인 코드를 넣어 주소를 인증합니다. 인증하지 않으면 저장소를 만들 수 없습니다.</li>
       <li>요금제를 물으면 무료(Free)를 고릅니다.</li>
     </ol>
     <div class="expect">로그인된 GitHub 첫 화면이 나오고, 오른쪽 위에 내 프로필 그림이 보입니다.</div>
-    <div class="shot"><b>스크린샷 자리</b>가입 화면 (시험 PC에서 찍어 넣음)</div>
+    <figure class="draw">
+<svg viewBox="0 0 620 400" role="img" aria-label="GitHub 가입 화면. 위에 Google, Apple로 계속하기 단추, 그 아래 Email, Password, Username, 국가 고르기, 초록색 Create account 단추"><style>.sw{fill:#fff;stroke:#8a94a6;stroke-width:1.5}.sh{fill:#e9edf3;stroke:#8a94a6;stroke-width:1}.sf{fill:#fff;stroke:#9aa4b5;stroke-width:1}.st{font:13px sans-serif;fill:#1d2330}.sb{font:bold 14px sans-serif;fill:#1d2330}.sm{font:11.5px sans-serif;fill:#5b6475}.sg{fill:#1f7a45}.sl{fill:#2457c5}.sx{font:bold 12.5px sans-serif;fill:#fff}.sr{fill:none;stroke:#c2410c;stroke-width:2.5}.sk{font:bold 12.5px sans-serif;fill:#c2410c}.sd{fill:none;stroke:#1d2330;stroke-width:1.3}</style>
+<rect class="sw" x="10" y="10" width="350" height="380" rx="6"/><rect class="sh" x="10" y="10" width="350" height="26" rx="6"/><text class="sm" x="22" y="28">github.com/signup</text><text class="sm" x="342" y="28">×</text>
+<text class="sb" x="30" y="62">Sign up for GitHub</text>
+<rect class="sh" x="30" y="74" width="150" height="26" rx="4"/><text class="st" x="105.0" y="91.5" text-anchor="middle">Continue with Google</text>
+<rect class="sh" x="190" y="74" width="150" height="26" rx="4"/><text class="st" x="265.0" y="91.5" text-anchor="middle">Continue with Apple</text>
+<text class="sm" x="185" y="118" text-anchor="middle">or</text>
+<text class="sb" x="30" y="136">Email *</text>
+<rect class="sf" x="30" y="143" width="310" height="26" rx="4"/>
+<text class="sb" x="30" y="190">Password *</text>
+<rect class="sf" x="30" y="197" width="310" height="26" rx="4"/>
+<text class="sb" x="30" y="244">Username *</text>
+<rect class="sf" x="30" y="251" width="310" height="26" rx="4"/>
+<text class="sb" x="30" y="298">Your Country/Region *</text>
+<rect class="sf" x="30" y="305" width="310" height="26" rx="4"/>
+<text class="sm" x="40" y="322">Select Country/Region  ▾</text>
+<rect class="sg" x="30" y="350" width="310" height="28" rx="4"/><text class="sx" x="185.0" y="368.5" text-anchor="middle">Create account</text>
+<path d="M345 87 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="91" style="fill:#7a8699">쓰지 않고 아래 칸을 채웁니다</text>
+<path d="M345 156 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="160" style="fill:#7a8699">확인 코드를 받을 내 메일</text>
+<path d="M345 210 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="214" style="fill:#7a8699">15자 이상 (위 설명 참고)</text>
+<path d="M345 264 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="268" style="fill:#7a8699">모두에게 보이는 이름</text>
+<path d="M345 318 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="322" style="fill:#7a8699">Korea, South 등 한국을 고름</text>
+<path d="M345 364 H376" stroke="#7a8699"/>
+<text class="st" x="382" y="368" style="fill:#7a8699">다 채운 뒤 누름</text>
+</svg>
+<figcaption>오른쪽 설명을 보며 위에서 아래로 채웁니다. 직접 그린 그림이라 색과 배치는 실제와 다를 수 있습니다.</figcaption>
+</figure>
     <label class="check"><input type="checkbox" data-check="acct"> 가입하고 이메일을 인증했다</label>
   </div>
 
@@ -472,14 +510,47 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
       <tr><td><code>How would you like to proceed?</code><br>(옛 버전은 <code>Authenticate Git with your GitHub credentials?</code>)</td><td>첫 번째 <b>Set up gh as your Git credential helper (recommended)</b>가 골라진 채로 <code>Enter</code>. 옛 버전은 <code>Y</code>와 <code>Enter</code>.</td></tr>
       <tr><td><code>One-time code (XXXX-XXXX) copied to clipboard</code></td><td>8자리 코드가 이미 복사됐습니다. "First copy your one-time code"라고 나오면 그 코드를 직접 복사합니다.</td></tr>
       <tr><td><code>Press Enter to open https://github.com/login/device …</code></td><td><code>Enter</code>. 브라우저가 열립니다.</td></tr>
-      <tr><td>브라우저: 계정 확인과 코드 입력 칸</td><td>내 계정인지 보고, 코드를 붙여 넣고 계속합니다. 이어서 GitHub CLI에 권한을 주는 화면에서 초록색 <b>Authorize</b> 단추를 누릅니다. 2단계 인증 숫자를 물으면 넣습니다.</td></tr>
+      <tr><td>브라우저: 계정 확인과 코드 입력 칸</td><td>내 계정인지 보고, 코드를 붙여 넣고 계속합니다. 이어서 GitHub CLI에 권한을 주는 화면이 나옵니다. 요청한 지역과 시각이 보이면 내가 방금 한 것이 맞는지 보고, 초록색 <b>Authorize</b> 단추를 누릅니다. 2단계 인증 숫자를 물으면 넣습니다.</td></tr>
     </table>
     <div class="expect"><pre>✓ Authentication complete.
 ✓ Configured git protocol
 ✓ Logged in as <span class="ph">&lt;사용자 이름&gt;</span></pre>브라우저를 닫고 명령 창으로 돌아오면 보입니다.</div>
     <div class="stop"><b>이 코드는 내가 방금 시작한 로그인에만 씁니다</b>
       다른 사람이 메신저나 메일로 보낸 코드를 <code>github.com/login/device</code>에 넣으면 그 사람에게 내 계정을 열어 주게 됩니다. 넣지 않습니다.</div>
-    <div class="shot"><b>스크린샷 자리</b>브라우저의 코드 입력 화면과 Authorize 화면 (시험 PC에서 찍어 넣음)</div>
+    <figure class="draw">
+<svg viewBox="0 0 640 330" role="img" aria-label="왼쪽은 8자리 코드를 넣는 GitHub 화면, 오른쪽은 GitHub CLI에 권한을 주는 화면. 초록색 Authorize github 단추를 누른다"><style>.sw{fill:#fff;stroke:#8a94a6;stroke-width:1.5}.sh{fill:#e9edf3;stroke:#8a94a6;stroke-width:1}.sf{fill:#fff;stroke:#9aa4b5;stroke-width:1}.st{font:13px sans-serif;fill:#1d2330}.sb{font:bold 14px sans-serif;fill:#1d2330}.sm{font:11.5px sans-serif;fill:#5b6475}.sg{fill:#1f7a45}.sl{fill:#2457c5}.sx{font:bold 12.5px sans-serif;fill:#fff}.sr{fill:none;stroke:#c2410c;stroke-width:2.5}.sk{font:bold 12.5px sans-serif;fill:#c2410c}.sd{fill:none;stroke:#1d2330;stroke-width:1.3}</style>
+<rect class="sw" x="10" y="10" width="290" height="310" rx="6"/><rect class="sh" x="10" y="10" width="290" height="26" rx="6"/><text class="sm" x="22" y="28">github.com/login/device</text><text class="sm" x="282" y="28">×</text>
+<text class="sb" x="155" y="72" text-anchor="middle">Device Activation</text>
+<text class="sm" x="155" y="98" text-anchor="middle">Enter the code displayed on your device</text>
+<rect class="sf" x="26" y="120" width="24" height="34" rx="4"/><text class="sb" x="38" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="55" y="120" width="24" height="34" rx="4"/><text class="sb" x="67" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="84" y="120" width="24" height="34" rx="4"/><text class="sb" x="96" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="113" y="120" width="24" height="34" rx="4"/><text class="sb" x="125" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="156" y="120" width="24" height="34" rx="4"/><text class="sb" x="168" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="185" y="120" width="24" height="34" rx="4"/><text class="sb" x="197" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="214" y="120" width="24" height="34" rx="4"/><text class="sb" x="226" y="143" text-anchor="middle">X</text>
+<rect class="sf" x="243" y="120" width="24" height="34" rx="4"/><text class="sb" x="255" y="143" text-anchor="middle">X</text>
+<text class="sb" x="149" y="142" text-anchor="middle">-</text>
+<rect class="sg" x="80" y="180" width="150" height="30" rx="4"/><text class="sx" x="155.0" y="199.5" text-anchor="middle">Continue</text>
+<text class="st" x="155" y="236" text-anchor="middle">명령 창에 나온 8자리 코드를</text>
+<text class="st" x="155" y="255" text-anchor="middle">붙여 넣고 Continue</text>
+<path d="M304 165 H332" stroke="#2457c5" stroke-width="3"/><path d="M324 158 L334 165 L324 172" fill="none" stroke="#2457c5" stroke-width="3"/>
+<rect class="sw" x="340" y="10" width="290" height="310" rx="6"/><rect class="sh" x="340" y="10" width="290" height="26" rx="6"/><text class="sm" x="352" y="28">github.com/login/device</text><text class="sm" x="612" y="28">×</text>
+<text class="sb" x="485" y="60" text-anchor="middle">Authorize GitHub CLI</text>
+<rect x="354" y="72" width="262" height="50" rx="5" fill="#fff6d6" stroke="#d4b34a"/>
+<text class="sm" x="364" y="92">requested from &lt;지역&gt; on &lt;날짜·시각&gt;</text>
+<text class="sm" x="364" y="110">내가 방금 한 것이 맞는지 여기서 봅니다</text>
+<rect class="sf" x="354" y="132" width="262" height="96" rx="4"/>
+<text class="sb" x="366" y="154">GitHub CLI by GitHub</text>
+<text class="sm" x="366" y="172">wants to access your &lt;내 계정&gt; account</text>
+<text class="sm" x="366" y="196">· Repositories</text>
+<text class="sm" x="366" y="212">· Workflow, Gists 등</text>
+<rect class="sh" x="354" y="244" width="120" height="30" rx="4"/><text class="st" x="414.0" y="263.5" text-anchor="middle">Cancel</text>
+<rect class="sg" x="484" y="244" width="132" height="30" rx="4"/><text class="sx" x="550.0" y="263.5" text-anchor="middle">Authorize github</text>
+<rect class="sr" x="479" y="239" width="142" height="40" rx="6"/>
+</svg>
+<figcaption>왼쪽에서 코드를 넣고 계속하면 오른쪽 화면이 나옵니다. 직접 그린 그림이라 문구와 배치는 실제와 다를 수 있습니다.</figcaption>
+</figure>
   </div>
 
   <div class="step">
@@ -791,7 +862,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
   <div class="step">
     <div class="step-head"><h4>저장소·계정</h4><span class="where w-web">웹 화면</span></div>
     <ul>
-      <li>PC를 잃어버렸거나 로그아웃을 못 하고 PC를 넘겼다면: <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Applications</span><i>→</i><span>Authorized OAuth Apps</span></span>에서 <b>GitHub CLI</b>의 권한을 취소(Revoke)합니다.</li>
+      <li>PC를 잃어버렸거나 로그아웃을 못 하고 PC를 넘겼다면: <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Applications</span><i>→</i><span>Authorized OAuth Apps</span></span>에서 <b>GitHub CLI</b>의 권한을 취소(Revoke)합니다. OpenCode나 Copilot CLI를 GitHub 계정으로 썼다면 그 이름도 같은 목록에 있습니다. 더 쓰지 않는 것만 하나씩 취소하고, <b>Revoke all은 누르지 않습니다</b>(다른 프로그램의 연결까지 모두 끊깁니다).</li>
       <li>저장소 삭제: 저장소 <span class="menu"><span>Settings</span><i>→</i><span>General</span><i>→</i><span>Danger Zone</span><i>→</i><span>Delete this repository</span></span>. 먼저 내 PC에 최신 사본이 있는지 봅니다.</li>
       <li>계정 삭제: <span class="menu"><span>프로필 그림</span><i>→</i><span>Settings</span><i>→</i><span>Account</span><i>→</i><span>Delete your account</span></span>. 저장소·릴리스가 모두 사라지고 <b>되돌릴 수 없습니다.</b></li>
     </ul>

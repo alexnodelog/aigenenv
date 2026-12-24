@@ -170,6 +170,13 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
 /* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 </style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
 </head>
 <body>
 <div class="layout">
@@ -219,12 +226,12 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
     <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
     <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. 이 매뉴얼에서는 쓰지 않습니다. 관리자 승인이 필요한 명령도 일반 창에서 실행하면 승인 창이 뜹니다.</td></tr>
     <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
-    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
     <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
     <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
-  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
   <figure class="draw">
     <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
       <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
@@ -324,12 +331,32 @@ footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px
                 <tr><th>화면</th><th>고를 것</th><th>이유</th></tr>
                 <tr><td>Choosing the default editor</td><td>Use Notepad (또는 VS Code가 있으면 Use Visual Studio Code)</td><td>기본값 Vim은 빠져나오는 법을 모르면 갇힙니다.</td></tr>
                 <tr><td>Adjusting the name of the initial branch</td><td>Override… 를 고르고 <code>main</code></td><td>AIGenEnv의 기본 갈래 이름.</td></tr>
-                <tr><td>Choosing HTTPS transport backend</td><td>기관 PC: Use the native Windows Secure Channel library<br>그 밖: 기본값</td><td>기관 보안 장비의 인증서를 Windows가 이미 믿고 있어서, 이쪽을 고르면 인증서 오류가 나지 않습니다.</td></tr>
+                <tr><td>Choosing HTTPS transport backend</td><td>Use the native Windows Secure Channel library. 새 버전은 이미 골라져 있으니 그대로 둡니다.</td><td>기관 보안 장비의 인증서를 Windows가 이미 믿고 있어서, 이쪽을 고르면 인증서 오류가 나지 않습니다.</td></tr>
               </table>
             </li>
           </ol>
         </div>
-        <div class="shot"><b>스크린샷 자리</b>설치 파일의 "Choosing HTTPS transport backend" 화면 (시험 PC에서 찍어 넣음)</div>
+        <figure class="draw">
+<svg viewBox="0 0 620 330" role="img" aria-label="Git 설치 프로그램의 Choosing HTTPS transport backend 화면. 두 번째 Use the native Windows Secure Channel library를 고른다"><style>.sw{fill:#fff;stroke:#8a94a6;stroke-width:1.5}.sh{fill:#e9edf3;stroke:#8a94a6;stroke-width:1}.sf{fill:#fff;stroke:#9aa4b5;stroke-width:1}.st{font:13px sans-serif;fill:#1d2330}.sb{font:bold 14px sans-serif;fill:#1d2330}.sm{font:11.5px sans-serif;fill:#5b6475}.sg{fill:#1f7a45}.sl{fill:#2457c5}.sx{font:bold 12.5px sans-serif;fill:#fff}.sr{fill:none;stroke:#c2410c;stroke-width:2.5}.sk{font:bold 12.5px sans-serif;fill:#c2410c}.sd{fill:none;stroke:#1d2330;stroke-width:1.3}</style>
+<rect class="sw" x="10" y="10" width="600" height="310" rx="6"/><rect class="sh" x="10" y="10" width="600" height="26" rx="6"/><text class="sm" x="22" y="28">Git 2.xx.x Setup</text><text class="sm" x="592" y="28">×</text>
+<text class="sb" x="28" y="60">Choosing HTTPS transport backend</text>
+<text class="sm" x="40" y="80">Which SSL/TLS library would you like Git to use for HTTPS connections?</text>
+<path d="M10 94 H610" stroke="#c5ccd8"/>
+<circle class="sd" cx="46" cy="122" r="6"/>
+<text class="sb" x="62" y="127">Use the OpenSSL library</text>
+<text class="sm" x="62" y="146">Server certificates will be validated using the ca-bundle.crt file.</text>
+<circle class="sd" cx="46" cy="180" r="6"/><circle class="sl" cx="46" cy="180" r="3.2"/>
+<text class="sb" x="62" y="185">Use the native Windows Secure Channel library</text>
+<text class="sm" x="62" y="204">Server certificates will be validated using Windows Certificate Stores.</text>
+<text class="sm" x="62" y="220">This option also allows you to use your company&#x27;s internal Root CA certificates</text>
+<text class="sm" x="62" y="236">distributed e.g. via Active Directory Domain Services.</text>
+<rect class="sr" x="30" y="163" width="560" height="84" rx="6"/>
+<rect class="sh" x="350" y="280" width="76" height="26" rx="4"/><text class="st" x="388.0" y="297.5" text-anchor="middle">Back</text>
+<rect class="sh" x="434" y="280" width="76" height="26" rx="4"/><text class="st" x="472.0" y="297.5" text-anchor="middle">Next</text>
+<rect class="sh" x="518" y="280" width="76" height="26" rx="4"/><text class="st" x="556.0" y="297.5" text-anchor="middle">Cancel</text>
+</svg>
+<figcaption>주황색 테두리를 고릅니다. 직접 그린 그림이라 색과 배치는 실제와 다를 수 있습니다.</figcaption>
+</figure>
         <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다.</p>
       </div>
 
@@ -556,7 +583,7 @@ d4e5f6a merge: task 3 로그인 화면
   </figure>
 
   <ol class="timeline">
-    <li><span class="who">에이전트 (project-setup)</span><br>프로젝트 폴더를 Git 저장소로 만들고 첫 커밋을 합니다.</li>
+    <li><span class="who">에이전트 (project-setup)</span><br>프로젝트 폴더를 Git 저장소로 만들고 첫 커밋을 합니다. Windows의 프로젝트는 <code>C:\projects</code>처럼 내 사용자 폴더(<code>C:\Users\…</code>) <b>밖</b>에 둡니다. 그 안에 두면 격리 안에서 시험과 앱이 실행되지 않습니다.</li>
     <li><span class="who">에이전트 (orchestrate)</span><br>작업마다 <code>task/&lt;번호&gt;</code> 갈래와 작업 폴더를 만듭니다. 작업 폴더는 프로젝트 옆 <code>&lt;프로젝트&gt;.worktrees</code> 폴더에 생깁니다. 궁금하면 <code>git worktree list</code>로 봅니다.</li>
     <li><span class="who">에이전트 (builder → reviewer)</span><br>builder가 자기 작업 폴더에서 커밋하고, reviewer가 검토합니다.</li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>승인되면 채팅에 병합 명령이 나옵니다. 그 명령을 복사합니다. 붙여 넣기 전에 <a href="#gitignore">올라가면 안 되는 파일이 섞였는지</a> 한 번 봅니다.</li>
@@ -710,7 +737,36 @@ d4e5f6a merge: task 3 로그인 화면
         <div class="expect">관리자 승인 창이 뜨고, 설치 제거 성공 문구(영문 Windows는 <code>Successfully uninstalled</code>)가 나옵니다.</div>
         <p>winget이 없으면 화면에서 합니다. <span class="where w-gui">Windows 화면</span>
           <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span><i>→</i><span>"Git" 검색</span><i>→</i><span>⋯</span><i>→</i><span>제거</span></span></p>
-        <div class="shot"><b>스크린샷 자리</b>설정 → 앱 → 설치된 앱에서 Git을 찾은 화면 (시험 PC에서 찍어 넣음)</div>
+        <figure class="draw">
+<svg viewBox="0 0 620 270" role="img" aria-label="Windows 설정의 설치된 앱 화면. 검색 칸에 Git을 넣고, Git 줄 오른쪽의 점 세 개 단추를 눌러 제거를 고른다"><style>.sw{fill:#fff;stroke:#8a94a6;stroke-width:1.5}.sh{fill:#e9edf3;stroke:#8a94a6;stroke-width:1}.sf{fill:#fff;stroke:#9aa4b5;stroke-width:1}.st{font:13px sans-serif;fill:#1d2330}.sb{font:bold 14px sans-serif;fill:#1d2330}.sm{font:11.5px sans-serif;fill:#5b6475}.sg{fill:#1f7a45}.sl{fill:#2457c5}.sx{font:bold 12.5px sans-serif;fill:#fff}.sr{fill:none;stroke:#c2410c;stroke-width:2.5}.sk{font:bold 12.5px sans-serif;fill:#c2410c}.sd{fill:none;stroke:#1d2330;stroke-width:1.3}</style>
+<rect class="sw" x="10" y="10" width="600" height="250" rx="6"/><rect class="sh" x="10" y="10" width="600" height="26" rx="6"/><text class="sm" x="22" y="28">설정</text><text class="sm" x="592" y="28">×</text>
+<rect class="sh" x="10" y="36" width="130" height="224" rx="0"/>
+<text class="st" x="26" y="62">시스템</text>
+<text class="st" x="26" y="90">네트워크 및 인터넷</text>
+<text class="st" x="26" y="118">개인 설정</text>
+<text class="sb" x="26" y="146">앱</text>
+<text class="st" x="26" y="174">계정</text>
+<text class="sb" x="160" y="66">앱  ›  설치된 앱</text>
+<rect class="sf" x="160" y="82" width="260" height="28" rx="4"/>
+<text class="st" x="172" y="101">Git</text>
+<circle class="sl" cx="438" cy="96" r="10"/>
+<text class="sx" x="438" y="101" text-anchor="middle">1</text>
+<rect class="sf" x="160" y="126" width="430" height="46" rx="4"/>
+<text class="sb" x="174" y="146">Git</text>
+<text class="sm" x="174" y="163">2.xx.x  |  The Git Development Community</text>
+<text class="sb" x="562" y="153" text-anchor="middle">⋯</text>
+<rect class="sr" x="545" y="134" width="34" height="30" rx="5"/>
+<circle class="sl" cx="526" cy="149" r="10"/>
+<text class="sx" x="526" y="154" text-anchor="middle">2</text>
+<rect class="sf" x="480" y="178" width="110" height="58" rx="4"/>
+<text class="st" x="494" y="198">수정</text>
+<text class="sb" x="494" y="225">제거</text>
+<rect class="sr" x="484" y="208" width="102" height="25" rx="4"/>
+<circle class="sl" cx="462" cy="220" r="10"/>
+<text class="sx" x="462" y="225" text-anchor="middle">3</text>
+</svg>
+<figcaption>번호 순서대로 누릅니다. 직접 그린 그림이라 색과 배치는 실제와 다를 수 있습니다.</figcaption>
+</figure>
       </div>
       <div class="step">
         <div class="step-head"><h4>② 남는 것 지우기 (선택)</h4><span class="where w-gui">Windows 화면</span></div>
