@@ -116,9 +116,9 @@ Applies to every archetype.
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | Python runtime | Python 3.12+ | — | Python 3.11 and below |
-| Python packaging | **uv** (`uv.lock`, `.python-version`) | — | Poetry, pipenv, bare pip in projects |
+| Python packaging | **uv** (`uv.lock`, `.python-version`), with `exclude-newer = "7 days"` in `[tool.uv]` | — | Poetry, pipenv, bare pip in projects |
 | Node runtime | Node.js LTS, installed by pnpm, pinned in `package.json` `devEngines.runtime` | — | `.nvmrc` and separate version managers (nvm, fnm, Volta) as the version record |
-| Node packaging | **pnpm**, standalone install, exact version in `package.json` `packageManager` (`pnpm-lock.yaml`) | — | npm, yarn; Corepack |
+| Node packaging | **pnpm**, standalone install, exact version in `package.json` `packageManager` (`pnpm-lock.yaml`), with `minimumReleaseAge: 10080` (7 days) in `pnpm-workspace.yaml` | — | npm, yarn; Corepack |
 | Frontend language | TypeScript, `strict: true` | — | Plain JavaScript in new code |
 | Python lint + format | Ruff, with the `S` rules (flake8-bandit) added by `extend-select` | — | Black + isort + flake8 (superseded); bandit run as a second linter |
 | Python typing | mypy, strict on domain code | pyright | — |
@@ -145,6 +145,19 @@ standalone executable and installs the Node.js version the project declares in
 `devEngines.runtime`, the way uv installs Python. The older route — Corepack, bundled with
 Node, fetching pnpm — ends with Node 25, which no longer ships Corepack. One tool installed
 first, one file recording both versions.
+
+**Why a seven-day wait for new releases.** A hijacked or invented package is usually found
+and removed within days of being published. With the wait, neither tool picks a version
+younger than seven days, for direct and indirect dependencies alike. An agent adds packages
+without the hesitation a person has, so the guard is a setting.
+- uv has no wait unless it is set. It takes a length of time from 0.9.17 on and writes that
+  length, not a date, into `uv.lock`, so the lockfile does not change from day to day
+  (checked with 0.11.32 and 0.14.0).
+- pnpm waits one day by default, but that default gives way: when no older version fits, it
+  installs the new one. A value written in `pnpm-workspace.yaml` is enforced instead.
+- A security fix younger than seven days is let through for that one package only
+  (`exclude-newer-package`, `minimumReleaseAgeExclude`), with the human's approval, and the
+  exception is removed once the version is old enough.
 
 **Why these security checks.** The rules forbid; the checks make the forbidding stick,
 because a rule nothing checks is eventually ignored. Ruff's `S` rules and Biome's
@@ -214,30 +227,110 @@ the rules survive these tools being replaced.
 
 ### 4.3 Agent isolation
 
-Every command an agent runs is confined by the operating system, not by instruction.
-The requirement is the same for every coding agent; only the mechanism differs.
+Every shell command an agent runs is confined by the operating system, not by instruction.
+The requirement is the same for every coding agent and OS; only the mechanism differs.
+**Scope.** This section governs the environments AIGenEnv sets up and supports. Using the
+rule files alone, without AIGenEnv's setup, is outside that scope; `README.md` describes it
+as unsupported use and its risks.
 
-Any mechanism MUST provide all of:
+The coding agent's own process stays outside the fence, where its login is; its shell
+commands run inside. Its file tools do not pass through the fence, so permission settings
+limit them to the same folders.
+
+In isolated mode the mechanism MUST provide all of:
 - Writes only to the repository, its task worktrees, and a temporary directory
-- No reads of personal credential files
+- No reads of the user's home folder or of the coding agent's own login and settings
 - Network only to an allowlist of hosts the work needs
-- Fail closed: if the isolation cannot start, the agent does not start
+- No writes to what holds the fence up: the coding agent's settings, the fence's own files,
+  `.git/hooks` and `.git/config`
+- Fail closed: if the fence cannot start, the command does not run
 
-| Choice | Default | Alternative | Prohibited |
-|---|---|---|---|
-| Mechanism | The agent's own OS sandbox, configured to the requirement above. Claude Code: `sandbox` settings with `failIfUnavailable: true`, the sandbox's own read denial on credential paths and its network allowlist, running outside the sandbox turned off, plus permission rules that deny the file tools outside the repository and on credential paths | `srt` (sandbox-runtime, Apache-2.0) wrapping the whole agent process, for an agent with no sandbox of its own — beta, Windows alpha. A Podman container with only the repository mounted | Running an agent with its sandbox off or unavailable. Skipping permissions outside a container. Relying on a permission mode that approves by model judgment (Claude Code's auto mode) for any of the four requirements. Docker Desktop — paid for government entities and larger organizations |
-| Windows | WSL2; agents run inside it | Codex's native Windows sandbox, when Codex is the agent | Claude Code on native Windows — it runs commands unsandboxed |
+**Non-isolated mode** is the one exception, for a PC where the fence cannot be installed or
+started. `project-setup` warns and sets it up; it is never what an agent falls back to by
+itself. The human approves every shell command, and automatic approval of every kind is off.
+Rules, skills and agent roles all work as in isolated mode.
 
-**What Claude Code's sandbox does not cover.** Checked on Claude Code 2.1.332 in WSL2: the
-sandbox confines Bash only, and with `enabled` and `failIfUnavailable` alone it blocked a
-write outside the repository but not a read of a file in the home directory. The Read,
-Edit and Write tools follow permission settings, not the sandbox. Under auto mode — the
-default permission mode in that version — a network request and a Write outside the
-repository were approved by the model, and after the sandbox blocked a command the agent
-retried it outside the sandbox on its own. Each requirement above is therefore met by a
-setting that gives the same answer every time, never by the model's judgment. The exact
-setting names are taken from the current documentation when the project is set up, and the
-four checks are run again on that machine.
+| Coding agent | Linux, macOS | Windows |
+|---|---|---|
+| Claude Code | Own sandbox (bubblewrap; Seatbelt on macOS) | Own shell wrapper in place of Git Bash, running each command in `srt` (sandbox-runtime, Apache-2.0). PowerShell tool off |
+| OpenCode | Own plugin that runs each shell command in `srt` | The same shell wrapper |
+| Codex | Own sandbox, only the permission profile `aigenenv` allowed by the managed requirements file | Own MXC sandbox (Microsoft Execution Containers), same profile rule |
+| Copilot | Own sandbox, forced on by the managed settings file | Own MXC sandbox, same managed settings |
+| Antigravity | Own sandbox, turned on by settings, plus a project hook that refuses to leave it | The same |
+
+| Alternative | When |
+|---|---|
+| Non-isolated mode | The fence cannot be installed or started on this PC |
+| A Podman container with only the repository mounted | Linux only, for a coding agent outside the table |
+
+| Prohibited | Why |
+|---|---|
+| Running with the fence off or unavailable, other than in non-isolated mode; skipping approvals | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
+| A mode in which a model decides what is allowed (Claude Code and Antigravity auto mode, Codex `auto_review`), relied on for any requirement above | The answer can differ each time |
+| Codex's own modes (`:workspace`, `:read-only`, full access) | They let shell commands read the user's folder, and the VS Code panel starts in one of them |
+| Copilot's `Local` mode in VS Code | The managed settings do not force the sandbox there |
+| WSL2 on Windows | A second OS, disk and toolchain to look after, and Windows apps could be run only as Linux builds |
+| `srt` around the whole agent process | On Windows it gives the program no console, so there is no chat; everywhere the agent's login ends up inside the fence with the commands |
+| MXC process container around Git Bash | Git Bash cannot start in it (`0xC0000142`); no setting changes that |
+| MXC session container | It has no file path rules, so other folders on `C:` stay writable, and each command takes about 2.6 seconds longer |
+| Claude Code's PowerShell tool on Windows | It cannot be sandboxed and has no setting for the program it runs, so there is nowhere to put the wrapper |
+| Docker Desktop | Paid for government entities and larger organizations |
+
+#### Supported coding agents
+
+A coding agent is supported only after it passes the blocking tests, and only in the ways of
+opening it that passed. The tests are run again when its major version changes. The install
+script installs the versions below and turns off the automatic updates of Codex and Copilot.
+The version of `srt` that passed is 0.0.84.
+
+| Coding agent | Version passed | Windows (work PC, real model) | Linux (Ubuntu 24.04) | VS Code panel on Windows |
+|---|---|---|---|---|
+| Claude Code | 2.1.354 | Passed | Fence passed | Passed |
+| OpenCode | 2.6.6 | Passed | Fence passed | Not supported; terminal only |
+| Codex | 0.179.0 | Passed | Fence passed | Passed, only with the managed requirements file |
+| Copilot | 1.0.129 | Passed | Fence passed | Passed, only when the panel runs as `Copilot` |
+| Antigravity | 1.6.3 | Passed, with the hook | Hook and deny rules only; the fence is not tested | Passed, with the hook |
+
+- Tested 2026-12-22 to 24, on Windows 11 Pro 26H2.
+- **Linux: "fence tested, real model not yet tested".** The Linux run used a stand-in model
+  that returned fixed tool calls. The exception is Claude Code 2.1.332, which passed seven
+  blocking tests with its real model on Ubuntu under WSL2. `README.md` states the Linux
+  status in these words.
+- **Task worktrees on Linux, open.** Claude Code cannot commit in a worktree outside the
+  repository, and Copilot cannot create one; how they are made is decided before the
+  install scripts are written.
+- **macOS: not tested**; feedback is requested.
+- **Antigravity before the first release** must still pass: the fence when `agy` is opened
+  without the start command, rule delivery to the main session, adding a dependency inside
+  the fence, and the blocking tests on Linux.
+- Not yet tested for any of them: a standard (non-administrator) Windows account, a project on
+  a drive other than `C:`, Windows Home, and the desktop apps.
+
+#### What the tests showed
+
+- **Settings, not judgment.** Under auto mode Claude Code let a model approve a network
+  request and a write outside the repository, and retried a blocked command outside the
+  sandbox on its own. Antigravity's auto mode read a file in the user's folder unasked, and
+  no setting removes that mode on a personal account; the hook is what makes it harmless.
+  Each requirement above is met by a setting or program that gives the same answer every time.
+- **A sandbox covers shell commands only.** Claude Code's sandbox with `enabled` and
+  `failIfUnavailable` alone still let a command read the home folder, and its Read, Edit and
+  Write tools follow permission settings.
+- **Where a setting is put matters.** Claude Code applies the project settings' `env` only
+  after the folder is trusted, and falls back to the real Git Bash when the wrapper's path is
+  wrong. The wrapper's path therefore goes in the start environment and the user settings,
+  and the blocking tests are run again on each machine.
+- **`srt` on Windows** runs commands as a separate account, which cannot open the user's
+  folder. Tools MUST be installed for the whole PC, and a project MUST NOT sit under
+  `C:\Users`: Node.js and pytest fail there. The default place is `C:\projects`.
+- **`localhost` inside `srt` on Windows** is opened when `srt` is installed, because the web
+  archetypes' tests need it. The cost: a fenced command also reaches any `localhost` service
+  outside the fence, and a local proxy among them would bypass the host allowlist.
+- **MXC** needs no administrator rights but a recent Windows 11: 24H2 with KB5120998 for
+  Codex, 25H2 with KB5124010 for Copilot (their documentation). `srt` needs administrator
+  rights once, to install.
+
+Setting names, file locations and the wrapper's design are in `AGENT_DESIGN.md` §10 and §11.
 
 **Why by environment.** An instruction cannot stop a test that wipes a database or reads
 `~/.ssh`; only a boundary the agent cannot cross does. The requirement is fixed here so a
@@ -780,6 +873,16 @@ ties the database to the Vercel account, so leaving Vercel would mean moving the
 processing of sensitive personal data. It is listed only for personal learning projects
 with public data. A work tool, including any public-sector tool, MUST NOT be hosted there.
 
+**Real work data on an outside cloud.** When the PRD records work use at production security
+level (`GLOBAL_RULES.md` §11) and the host is an outside cloud, `project-setup` warns that the
+institution's security officer has to confirm it first. Every work Default for a web
+archetype above is an outside cloud. A public body may use a private cloud only within its
+security certification and verification rules, and those are changing: the CSAP certificate
+gives way to a single verification by the National Intelligence Service, announced for the
+second half of 2027, with the items still to be published and existing certificates honoured
+until they expire. None of the hosts above has been checked against either. The warning
+applies to a trial run with real data too, whether or not the institution will adopt the app.
+
 **Idle policies.** Free tiers sleep, pause, or reclaim idle resources by design. A project
 MUST NOT generate artificial traffic or CPU load to defeat that policy. It breaks silently
 when the pinger stops, and it risks the account. If always-on behaviour is a requirement,
@@ -1105,19 +1208,38 @@ final deployed state is listed, including items only needed at release time.
 
 | Requirement | Scope | Note |
 |---|---|---|
-| Git | System | — |
+| Git | System | On Windows, Git for Windows: Claude Code and OpenCode run their commands in its Git Bash |
 | GitHub account | Account | Free. Public repo required for GitHub Pages |
 | GitHub CLI (`gh`) | System | Releases, PRs, workflow runs from the terminal |
 | VS Code | System | — |
-| CLI coding agent | System | — |
-| WSL2 | System — Windows only | Agents run inside it. Claude Code does not sandbox commands on native Windows (§4.3) |
-| bubblewrap, socat | System — Linux and WSL2 | Claude Code's sandbox (§4.3) |
-| uv | System | Required even for TypeScript-only projects |
+| Coding agent, one or more | System | One of the supported agents, at the version that passed (§4.3). Each carries its own account |
+| Node.js LTS | System — Windows; Linux and macOS when a chosen agent needs it | Runs `srt`, the agents installed from npm, and Antigravity's hook. It is not a project's Node.js, which pnpm installs (§3) |
+| `srt` | System — Claude Code on Windows, OpenCode on every OS | The fence (§4.3). On Windows its installation needs administrator rights once and creates a separate account and firewall filters |
+| Shell wrapper | System — Windows, Claude Code and OpenCode | Compiled on the PC by the install script |
+| PowerShell 7 | System — Windows, Copilot | From the release archive, SHA-256 checked. winget's package is MSIX, which a PC-wide install refused |
+| bubblewrap | System — Linux | The fence of Claude Code, OpenCode, Codex and Copilot |
+| socat | System — Linux, Claude Code and OpenCode | Carries the fence's network traffic |
+| ripgrep | System — Linux, OpenCode | `srt` uses it |
+| slirp4netns | System — Linux, Copilot | `/dev/net/tun` must also be open to a standard user, or Copilot does not start |
+| uv | System | Required even for TypeScript-only projects. Its Python goes in a PC-wide folder and its cache inside the project, or a fenced command cannot open them |
 | pre-commit | Tool (`uv tool install`) | — |
 
 **Why uv is in the base list.** pre-commit is a Python application. Even a project with no
 Python code needs a Python tool runner to install the hooks, and uv provides that without
 a separate Python installation.
+
+**Windows: installed for the whole PC.** The fence cannot open the user's folder, so a tool a
+fenced command runs MUST be installed for all users, not per user. VS Code and Antigravity
+run outside the fence, so a per-user install of those works. Projects sit outside
+`C:\Users` (§4.3).
+
+**Windows: launching.** npm's `.ps1` launchers are blocked by the default execution policy.
+Shortcuts and instructions call the `.cmd` or the executable.
+
+**A network that inspects HTTPS.** Each tool is made to trust the operating system's
+certificate store; verification is never turned off. uv does so by default on Windows and
+macOS from 0.14, and so does pnpm 12; uv on Linux needs `UV_SYSTEM_CERTS=true`, and Node.js
+programs need `--use-system-ca`.
 
 ### 9.2 PC App — Python
 
@@ -1171,7 +1293,7 @@ Actions matrix with real runners per OS instead of Wine or equivalents.
 | OIDC client registration | Account — Track A with login | Google, Microsoft or another provider; client ID and secret kept out of Git |
 | PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version at or above the server's, or `pg_dump` refuses to run |
 
-No Node.js. If a project in this archetype reaches for npm, it has outgrown the archetype
+No Node.js in the project. If a project in this archetype reaches for npm, it has outgrown the archetype
 and should move to `web-ts` or `web-api`.
 
 ### 9.6 Web — TypeScript
@@ -1275,6 +1397,7 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 | Item | Cost | Triggered by |
 |---|---|---|
 | Everything in §9.1 through §9.11 not listed below | Free, commercial use permitted | — |
+| The coding agent's model | Claude Code: paid subscription. OpenCode, Codex, Copilot, Antigravity: a free tier with small limits | Developing with that agent (§4.3) |
 | Google Play developer account | One-time fee | Publishing an Android app to the store |
 | Apple Developer membership | Yearly | Publishing an iOS app — deferred |
 | Windows / macOS code signing certificate | Yearly, optional | Distributing desktop builds without OS warnings |

@@ -224,7 +224,7 @@ For every archetype:
   — a breaking change raises major (minor before 1.0.0), `feat` raises minor, anything
   else patch — together with the commit SHA and release notes grouped the same way. The
   human approves that version and that commit. The tag is created locally first, and
-  `git rev-parse v<version>^{commit}` equals the approved SHA before it is pushed.
+  `git rev-parse 'v<version>^{commit}'` equals the approved SHA before it is pushed.
 - When `state.md` has an `## Acceptance` section, a version MUST NOT be proposed unless its
   `Status` is `passed` and the proposed commit is its `Try-it` commit or one after it on the
   target branch (`git merge-base --is-ancestor <Try-it SHA> <proposed SHA>` succeeds). Any

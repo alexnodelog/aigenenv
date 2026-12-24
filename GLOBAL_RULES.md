@@ -442,8 +442,9 @@ a defect. Long but clear code stays; splitting it to satisfy a number is PROHIBI
 - Public functions MUST have type annotations on parameters and return value.
 - `any` in TypeScript and untyped `dict` passing in Python are PROHIBITED as a substitute
   for defining a type.
-- Commented-out code MUST NOT be committed. Dead code MUST be deleted, not kept "just in
-  case". Git remembers.
+- Commented-out code MUST NOT be committed. Code that a change leaves unused MUST be
+  deleted in that same change, not kept "just in case"; Git remembers. Dead code that was
+  already there is reported, not deleted (§5.1), unless deleting it is the task.
 - Magic numbers and strings MUST be named constants.
 - Comments explain **why**, never **what**.
 - Structured text — HTML, XML, JSON, YAML, TOML, CSV, URLs, file paths — MUST be read and
@@ -474,6 +475,9 @@ problem big enough to justify it?
   API calls. Three implementations behind one interface is a last resort and needs an ADR
   naming why no library covers it.
 - An unmaintained dependency MUST NOT be adopted. Check the last release date.
+- A version published less than seven days ago MUST NOT be installed. The setting that
+  enforces this (`exclude-newer` for uv, `minimumReleaseAge` for pnpm) MUST NOT be removed,
+  shortened or bypassed. An exception covers one package only and needs the human's approval.
 - A dependency's licence, and a service's terms, MUST permit how the project is used and
   distributed, commercial use included. Check them at the source, not from memory.
 - A dependency with an unpatched known vulnerability MUST NOT ship.
