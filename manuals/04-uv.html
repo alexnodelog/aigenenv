@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 uv·pre-commit — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 04</p>
+  <h1>uv와 pre-commit</h1>
+  <ul class="meta">
+    <li><b>필요한 프로젝트</b> 모두 (파이썬을 쓰지 않는 프로젝트도)</li>
+    <li><b>설치</b> 설치 스크립트가 자동으로 (실패하면 이 매뉴얼로 직접)</li>
+    <li><b>비용</b> 무료</li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="03-vscode.html"><small>← 이전</small>03 VS Code</a>
+  <a class="next" href="05-pnpm.html"><small>다음 →</small>05 pnpm·Node.js</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  uv, 파이썬, pre-commit은 매뉴얼 00의 설치 스크립트가 이미 설치했을 가능성이 높습니다. 이 매뉴얼은 <b>무엇이 설치됐는지 이해하고, 실패했을 때 찾아보는 참고서</b>입니다.
+  처음이라면 <a href="#install">3. OS별 설치</a>의 "확인"만 하세요. 모두 맞으면 <a href="#hook">4절의 "프로젝트에 검사 등록"</a>으로 갑니다. 평소에 uv 명령은 에이전트가 실행하므로 외울 필요가 없습니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 비격리 모드에서는 명령마다 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <table>
+    <tr><th>이름</th><th>무엇인가</th><th>비유하면</th></tr>
+    <tr><td><b>파이썬</b> (Python)</td><td>프로그램을 쓰는 언어이자 그것을 실행하는 프로그램. 프로젝트마다 필요한 버전이 다를 수 있습니다.</td><td>엔진</td></tr>
+    <tr><td><b>패키지</b> (package)</td><td>남이 만들어 공개한 파이썬 부품. 엑셀 읽기, 화면 그리기 등. <a href="https://pypi.org">pypi.org</a>라는 창고에서 받습니다.</td><td>부품</td></tr>
+    <tr><td><b>uv</b> (유브이)</td><td>프로젝트에 맞는 파이썬과 패키지를 받아서 정확한 버전으로 맞춰 주는 프로그램</td><td>부품 목록대로 채워 주는 창고지기</td></tr>
+    <tr><td><b>pre-commit</b> (프리커밋)</td><td>Git이 커밋을 만들기 직전에 검사를 자동으로 돌리는 프로그램</td><td>출고 전 검사대</td></tr>
+  </table>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="pyproject.toml과 uv.lock의 목록대로 uv가 파이썬과 패키지를 받아 .venv 폴더를 만들고, 커밋할 때 pre-commit이 검사해서 통과하면 커밋되고 실패하면 멈추는 그림">
+      <style>.ub{fill:none;stroke:#7a8699;stroke-width:2}.ui{fill:none;stroke:#2457c5;stroke-width:2}.ua{stroke:#2457c5;stroke-width:3;fill:none}.uh{font:bold 14px sans-serif;fill:#2457c5}.ut{font:13px sans-serif;fill:#7a8699}</style>
+      <rect class="ub" x="10" y="14" width="170" height="64" rx="8"/><text class="uh" x="24" y="40">부품 목록</text><text class="ut" x="24" y="62">pyproject.toml, uv.lock</text>
+      <path class="ua" d="M182 46 H236"/><path class="ua" d="M227 39 L238 46 L227 53"/>
+      <rect class="ui" x="242" y="14" width="150" height="64" rx="8"/><text class="uh" x="256" y="40">uv</text><text class="ut" x="256" y="62">목록대로 받아서 맞춤</text>
+      <path class="ua" d="M394 46 H448"/><path class="ua" d="M439 39 L450 46 L439 53"/>
+      <rect class="ub" x="454" y="14" width="176" height="64" rx="8"/><text class="uh" x="468" y="40">.venv 폴더</text><text class="ut" x="468" y="62">이 프로젝트만의 파이썬</text>
+      <rect class="ub" x="10" y="114" width="170" height="64" rx="8"/><text class="uh" x="24" y="140">git commit</text><text class="ut" x="24" y="162">커밋하려고 함</text>
+      <path class="ua" d="M182 146 H236"/><path class="ua" d="M227 139 L238 146 L227 153"/>
+      <rect class="ui" x="242" y="114" width="150" height="64" rx="8"/><text class="uh" x="256" y="140">pre-commit</text><text class="ut" x="256" y="162">자동 검사</text>
+      <path class="ua" d="M394 146 H448"/><path class="ua" d="M439 139 L450 146 L439 153"/>
+      <rect class="ub" x="454" y="114" width="176" height="64" rx="8"/><text class="uh" x="468" y="140">통과 → 커밋됨</text><text class="ut" x="468" y="162">실패 → 커밋 안 됨</text>
+    </svg>
+    <figcaption>위는 uv가 하는 일, 아래는 pre-commit이 하는 일입니다.</figcaption>
+  </figure>
+  <h3>프로젝트 안에서 보게 될 파일</h3>
+  <table>
+    <tr><th>파일·폴더</th><th>뜻</th><th>GitHub에 올리나</th></tr>
+    <tr><td><code>pyproject.toml</code></td><td>프로젝트 이름과 필요한 패키지 목록</td><td>올림</td></tr>
+    <tr><td><code>uv.lock</code></td><td>실제로 받을 패키지의 정확한 버전과 지문(해시). 손으로 고치지 않습니다.</td><td>올림</td></tr>
+    <tr><td><code>.python-version</code></td><td>이 프로젝트가 쓸 파이썬 버전 한 줄</td><td>올림</td></tr>
+    <tr><td><code>.venv</code></td><td>받아 온 패키지가 들어 있는 폴더(가상환경). 지워도 다시 만들 수 있습니다.</td><td><b>올리지 않음</b></td></tr>
+    <tr><td><code>.pre-commit-config.yaml</code></td><td>커밋 전에 무엇을 검사할지 적은 목록</td><td>올림</td></tr>
+  </table>
+  <p>공식 문서(영문): <a href="https://docs.astral.sh/uv/">docs.astral.sh/uv</a> · <a href="https://pre-commit.com">pre-commit.com</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <ol>
+    <li><b>어느 PC에서나 똑같이.</b> <code>uv.lock</code>에 정확한 버전이 적혀 있어, 다른 PC나 자동 검사(GitHub Actions)에서도 같은 부품으로 실행됩니다.</li>
+    <li><b>프로젝트끼리 섞이지 않게.</b> 패키지가 PC 전체가 아니라 프로젝트의 <code>.venv</code> 폴더에 들어갑니다. 한 프로젝트를 고쳐도 다른 프로젝트가 고장 나지 않습니다.</li>
+    <li><b>파이썬을 따로 설치하지 않게.</b> 버전마다 설치 파일을 받을 필요 없이 uv가 맞는 버전을 준비합니다.</li>
+    <li><b>실수가 기록에 남기 전에 잡게.</b> pre-commit은 에이전트가 커밋할 때도 똑같이 돕니다. 검사를 잊거나 건너뛰었다고 말하는 일이 줄어듭니다.</li>
+  </ol>
+  <p><b>파이썬을 쓰지 않는 프로젝트에도 필요한 이유</b>: pre-commit이 파이썬 프로그램이고, AIGenEnv의 점검 스크립트도 <code>uv run</code>으로 실행합니다.</p>
+  <p>예전 안내에 나오는 <code>pip install</code>, <code>conda</code>, <code>poetry</code>는 AIGenEnv 프로젝트에서 쓰지 않습니다. 두 도구가 같은 프로젝트를 고치면 버전 기록이 어긋납니다.</p>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치</h2>
+  <p>순서는 <b>확인 → 설치 스크립트 → 직접 설치(스크립트가 실패했을 때만)</b>입니다. 파이썬은 python.org에서 따로 받지 않습니다.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>한 줄씩 실행합니다.</p>
+        <div class="code"><pre>uv --version</pre></div>
+        <div class="expect"><pre>uv 0.xx.x (…)</pre>숫자는 달라도 됩니다.</div>
+        <div class="code"><pre>where.exe uv</pre></div>
+        <div class="expect"><code>C:\Program Files\</code>로 시작하는 경로가 <b>첫 줄</b>에 나옵니다. <code>C:\Users\…</code>가 나오면 → <a href="#t-user-uv">트러블슈팅</a>.</div>
+        <div class="code"><pre>uv python dir</pre></div>
+        <div class="expect"><code>C:\Program Files\</code>로 시작하는 경로가 나옵니다. <code>C:\Users\…</code>가 나오면 ③의 3번부터 합니다.</div>
+        <div class="code"><pre>pre-commit --version</pre></div>
+        <div class="expect"><pre>pre-commit 4.x.x</pre></div>
+        <p>"인식되지 않습니다"가 하나라도 나오면 ②로 갑니다.</p>
+        <label class="check"><input type="checkbox" data-check="win-verify"> 네 결과가 모두 맞다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>매뉴얼 00의 설치 스크립트를 실행하면 uv, 파이썬, pre-commit이 함께 설치됩니다. 설치 전 안내 표에서 세 줄을 확인하고 승인합니다.</p>
+        <p>설치가 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다. VS Code 터미널이라면 VS Code 전체를 닫고 다시 엽니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-admin">PowerShell 관리자 창</span></div>
+        <p>여섯 단계입니다. 관리자 창이 필요한 이유는, 격리 안의 명령이 <b>내 사용자 폴더를 열지 못하기</b> 때문입니다. 그래서 uv도, uv가 받는 파이썬과 pre-commit도 모든 사용자가 읽을 수 있는 <code>C:\Program Files</code>에 둡니다.</p>
+        <ol>
+          <li><b>uv 설치</b>
+            <div class="code"><pre>winget install --id astral-sh.uv --exact --source winget --scope machine</pre></div>
+            <div class="expect">설치 성공 문구(영문 Windows는 <code>Successfully installed</code>)가 나옵니다. 마이크로소프트의 실행 부품(VC++ 재배포 패키지)이 함께 설치될 수 있습니다.</div></li>
+          <li><b>관리자 창을 닫고 새로 연 뒤 확인</b>
+            <div class="code"><pre>uv --version</pre></div>
+            <div class="expect"><pre>uv 0.xx.x (…)</pre></div></li>
+          <li><b>저장할 위치 정하기</b> 세 줄을 한 줄씩 실행합니다.
+            <div class="code"><pre>[Environment]::SetEnvironmentVariable("UV_PYTHON_INSTALL_DIR", "C:\Program Files\uv-data\python", "Machine")</pre></div>
+            <div class="code"><pre>[Environment]::SetEnvironmentVariable("UV_TOOL_DIR", "C:\Program Files\uv-data\tools", "Machine")</pre></div>
+            <div class="code"><pre>[Environment]::SetEnvironmentVariable("UV_TOOL_BIN_DIR", "C:\Program Files\uv-data\bin", "Machine")</pre></div>
+            <div class="expect">아무것도 출력되지 않으면 성공입니다.</div></li>
+          <li><b>실행 파일 폴더 등록</b> <span class="where w-gui">Windows 화면</span> <span class="menu"><span>시작</span><i>→</i><span>"시스템 환경 변수" 입력</span><i>→</i><span>시스템 환경 변수 편집</span><i>→</i><span>환경 변수</span></span>를 엽니다. <b>아래쪽</b> "시스템 변수" 목록에서 <span class="menu"><span>Path</span><i>→</i><span>편집</span><i>→</i><span>새로 만들기</span></span>를 누르고 아래 경로를 붙여 넣은 뒤, 열린 창 세 개에서 모두 "확인"을 누릅니다. 이미 있는 줄은 지우지 않습니다.
+            <div class="code"><pre>C:\Program Files\uv-data\bin</pre></div></li>
+          <li><b>관리자 창을 다시 닫고 새로 연 뒤 파이썬 설치</b>
+            <div class="code"><pre>uv python install --no-bin 3.13</pre></div>
+            <div class="expect"><pre>Installed Python 3.13.x in …s
+ + cpython-3.13.x-windows-x86_64-none</pre></div></li>
+          <li><b>pre-commit 설치</b>
+            <div class="code"><pre>uv tool install --python 3.13 --link-mode copy pre-commit</pre></div>
+            <div class="expect">마지막 줄에 <code>Installed 1 executable: pre-commit</code>이 나옵니다.</div></li>
+        </ol>
+        <p>관리자 창을 닫고 <span class="where w-ps">PowerShell 일반 창</span>을 새로 열어 ①을 다시 합니다.</p>
+        <div class="warn"><b>winget이 막힌 PC</b>
+          1번 대신 압축 파일로 설치합니다.
+          <ol>
+            <li><span class="where w-web">웹 화면</span> <a href="https://github.com/astral-sh/uv/releases/latest">github.com/astral-sh/uv/releases/latest</a>의 <span class="menu"><span>Assets</span></span> 목록에서 <code>uv-x86_64-pc-windows-msvc.zip</code>을 받습니다. (ARM PC는 <code>uv-aarch64-pc-windows-msvc.zip</code>)</li>
+            <li><span class="where w-admin">PowerShell 관리자 창</span> 폴더를 만들고 압축을 풉니다. 한 줄씩 실행합니다.
+              <div class="code"><pre>mkdir "C:\Program Files\uv"</pre></div>
+              <div class="code"><pre>tar.exe -xf "C:\Users\<span class="ph">&lt;내 사용자 폴더 이름&gt;</span>\Downloads\uv-x86_64-pc-windows-msvc.zip" -C "C:\Program Files\uv"</pre></div></li>
+            <li>위 4번과 같은 방법으로 시스템 변수 <code>Path</code>에 <code>C:\Program Files\uv</code>를 더하고, 2번부터 이어서 합니다.</li>
+          </ol>
+        </div>
+        <div class="note"><b>공식 설치 한 줄을 쓰지 않는 이유</b>
+          uv 홈페이지의 <code>irm https://astral.sh/uv/install.ps1 | iex</code>는 <code>C:\Users\…</code> 아래에 설치합니다. 격리 안의 명령이 열 수 없고, 기관 PC에서는 실행 정책 때문에 멈추기도 합니다.</div>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>한 줄씩 실행합니다.</p>
+        <div class="code"><pre>uv --version</pre></div>
+        <div class="expect"><pre>uv 0.xx.x (…)</pre></div>
+        <div class="code"><pre>pre-commit --version</pre></div>
+        <div class="expect"><pre>pre-commit 4.x.x</pre><code>command not found</code>가 나오면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> 두 버전이 모두 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다. 터미널을 새로 열고 ①을 다시 합니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>uv 제작사의 설치 명령입니다. 내 홈 폴더(<code>~/.local/bin</code>)에 설치되고 <code>sudo</code>가 필요 없습니다.</p>
+        <div class="code"><pre>curl -LsSf https://astral.sh/uv/install.sh | sh</pre></div>
+        <div class="expect"><code>everything's installed!</code>가 나옵니다. <code>curl</code>이 없다고 나오면 <code>sudo apt install curl</code>을 먼저 합니다.</div>
+        <p><b>터미널을 닫고 새로 연 뒤</b> 파이썬과 pre-commit을 설치합니다.</p>
+        <div class="code"><pre>uv python install 3.13</pre></div>
+        <div class="code"><pre>uv tool install --python 3.13 pre-commit</pre></div>
+        <div class="expect">마지막 줄에 <code>Installed 1 executable: pre-commit</code>이 나옵니다. ①을 다시 합니다.</div>
+        <p><code>apt install pre-commit</code>은 쓰지 않습니다. Ubuntu가 묶은 옛 버전이 설치됩니다.</p>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        AIGenEnv는 macOS에서 시험하지 않았습니다. 따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>uv --version</pre></div>
+        <div class="code"><pre>pre-commit --version</pre></div>
+        <div class="expect">두 버전이 나옵니다. <code>command not found</code>가 나오면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> 두 버전이 모두 나온다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>매뉴얼 00대로 설치 스크립트를 실행하면 함께 설치됩니다.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>한 줄씩 실행합니다. 첫 줄이 끝나면 터미널을 새로 엽니다.</p>
+        <div class="code"><pre>curl -LsSf https://astral.sh/uv/install.sh | sh</pre></div>
+        <div class="code"><pre>uv python install 3.13</pre></div>
+        <div class="code"><pre>uv tool install --python 3.13 pre-commit</pre></div>
+        <div class="expect">마지막 줄에 <code>Installed 1 executable: pre-commit</code>이 나옵니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정</h2>
+  <p>PC에서 한 번 할 일은 3절로 끝났습니다. 아래는 <b>프로젝트마다 한 번</b>입니다. 명령은 모두 <b>프로젝트 폴더 안에서</b> 실행합니다. PowerShell 창은 엉뚱한 폴더에서 열릴 수 있으니 먼저 이동합니다.</p>
+  <div class="code"><pre>cd C:\projects\<span class="ph">&lt;프로젝트 폴더&gt;</span></pre></div>
+  <p>Linux·macOS는 <code>cd ~/projects/<span class="ph">&lt;프로젝트 폴더&gt;</span></code>입니다. Windows에서는 프로젝트를 <code>C:\Users</code> 아래에 두지 않습니다. 격리 안의 명령이 실행되지 않습니다.</p>
+
+  <div class="step" id="hook">
+    <div class="step-head"><h4>① 프로젝트에 검사 등록</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>검사 목록 파일은 에이전트가 만들지만, 그것을 <b>Git에 연결하는 일</b>은 프로젝트마다 한 번 따로 해야 합니다. 연결 파일은 프로젝트의 <code>.git</code> 안에 있어 GitHub로 올라가지 않으므로, <b>다른 PC에서 새로 받은 프로젝트에서도 다시</b> 합니다. 격리 안의 에이전트는 이 파일을 쓰지 못하게 막혀 있어 사람이 합니다.</p>
+    <div class="code"><pre>pre-commit install</pre></div>
+    <div class="expect"><pre>pre-commit installed at .git/hooks/pre-commit</pre>이미 돼 있어도 같은 문구가 나오고 문제없습니다. 이 명령은 <code>.pre-commit-config.yaml</code>이 없어도 성공하지만, 그 상태로 커밋하면 막힙니다(<a href="#t-noconfig">트러블슈팅</a>). 파일이 없으면 에이전트에게 먼저 만들게 합니다.</div>
+    <label class="check"><input type="checkbox" data-check="hook"> 등록 문구를 봤다</label>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>② 검사가 도는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <div class="code"><pre>pre-commit run --all-files</pre></div>
+    <div class="expect">검사 이름마다 <code>Passed</code>(통과), <code>Failed</code>(실패), <code>Skipped</code>(해당 파일 없음)가 나옵니다. 처음 한 번은 검사 도구를 받느라 오래 걸릴 수 있습니다. <code>Failed</code>가 있으면 내용을 <span class="where w-chat">에이전트 채팅</span>에 붙여 넣습니다.</div>
+    <label class="check"><input type="checkbox" data-check="hook-run"> Failed 없이 끝났다</label>
+  </div>
+
+  <h3>.gitignore에 넣을 것</h3>
+  <p>uv와 파이썬이 만드는 것 중 아래는 다시 만들 수 있으므로 올리지 않습니다. 에이전트가 넣고, 사람은 한 번 확인합니다.</p>
+  <table>
+    <tr><th>무시할 것</th><th>무엇인가</th></tr>
+    <tr><td><code>.venv/</code></td><td>받아 온 패키지. 수백 MB가 될 수 있습니다.</td></tr>
+    <tr><td><code>__pycache__/</code>, <code>.pytest_cache/</code>, <code>.ruff_cache/</code>, <code>.mypy_cache/</code></td><td>실행·시험·검사할 때 생기는 임시 파일</td></tr>
+    <tr><td><code>.aigenenv/cache/</code></td><td>격리 안에서 쓰는 uv의 보관 폴더</td></tr>
+    <tr><td><code>dist/</code>, <code>build/</code></td><td>빌드 결과물</td></tr>
+  </table>
+  <p>확인 <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></p>
+  <div class="code"><pre>git check-ignore -v .venv</pre></div>
+  <div class="expect"><code>.venv</code>가 든 줄이 나옵니다. 아무것도 나오지 않으면 <span class="where w-chat">에이전트 채팅</span>에 "<code>.venv</code>가 .gitignore에 없어"라고 알립니다.</div>
+  <p><b>반대로 꼭 올려야 하는 것</b>: <code>pyproject.toml</code>, <code>uv.lock</code>, <code>.python-version</code>, <code>.pre-commit-config.yaml</code>. 특히 <code>uv.lock</code>이 빠지면 다른 PC에서 다른 버전이 설치됩니다. .gitignore 설명은 <a href="01-git.html#gitignore">매뉴얼 01</a>에 있습니다.</p>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+
+  <h3>명령어 사전</h3>
+  <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>이고, 프로젝트 폴더 안에서 실행합니다. 두 OS에서 똑같습니다.</p>
+  <table class="dict">
+    <tr><th colspan="2">보기 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td><code>uv tree</code></td><td>이 프로젝트가 쓰는 패키지와, 그 패키지가 끌어온 패키지를 나무 모양으로 보여 줍니다.</td></tr>
+    <tr><td><code>uv run python --version</code></td><td>이 프로젝트가 실제로 쓰는 파이썬 버전.</td></tr>
+    <tr><td><code>uv python list --only-installed</code></td><td>PC에 있는 파이썬 목록.</td></tr>
+    <tr><td><code>uv lock --check</code></td><td>목록(<code>pyproject.toml</code>)과 버전 기록(<code>uv.lock</code>)이 맞는지.</td></tr>
+    <tr><td><code>uv tool list</code></td><td>uv로 PC에 설치한 도구(pre-commit 등).</td></tr>
+    <tr><th colspan="2">실행하기 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td><code>uv sync</code></td><td><code>uv.lock</code>대로 <code>.venv</code>를 맞춥니다. 프로젝트를 새로 받았거나 병합한 뒤에 씁니다. 목록에 없는 패키지는 <code>.venv</code>에서 지워집니다.</td></tr>
+    <tr><td><code>uv run <span class="ph">&lt;명령&gt;</span></code></td><td>이 프로젝트의 파이썬으로 실행합니다. 필요하면 <code>uv sync</code>를 먼저 스스로 합니다. 예: <code>uv run pytest</code>(시험 실행).</td></tr>
+    <tr><td><code>pre-commit run --all-files</code></td><td>커밋하지 않고 검사만 돌립니다. 검사가 파일을 자동으로 고칠 수는 있습니다.</td></tr>
+    <tr><th colspan="2">바꾸기 <span class="tag tag-care">주의</span> 에이전트가 승인을 받고 합니다</th></tr>
+    <tr><td><code>uv add <span class="ph">&lt;패키지&gt;</span></code></td><td>패키지를 더합니다. 두 파일이 함께 바뀝니다.</td></tr>
+    <tr><td><code>uv remove <span class="ph">&lt;패키지&gt;</span></code></td><td>패키지를 뺍니다.</td></tr>
+    <tr><td><code>uv lock --upgrade-package <span class="ph">&lt;패키지&gt;</span></code></td><td>패키지 하나만 새 버전으로 올립니다.</td></tr>
+    <tr><th colspan="2">에이전트가 하려 하면 멈추고 확인 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td><code>git commit --no-verify</code></td><td>커밋 전 검사를 건너뜁니다. AIGenEnv 룰에서 금지입니다.</td></tr>
+    <tr><td><code>pip install …</code>, <code>uv pip install …</code></td><td><code>uv.lock</code>에 기록되지 않아 다른 PC에서 빠집니다. <code>uv add</code>를 쓰게 합니다.</td></tr>
+    <tr><td><code>uv lock --upgrade</code></td><td>모든 패키지를 한꺼번에 올립니다. 무엇 때문에 고장 났는지 찾기 어려워집니다.</td></tr>
+    <tr><td><code>uv python uninstall --all</code></td><td>uv가 설치한 파이썬을 모두 지웁니다. 모든 프로젝트의 <code>.venv</code>가 고장 납니다.</td></tr>
+    <tr><td><code>uv cache clean</code></td><td>받아 둔 패키지를 모두 지웁니다. 고장은 나지 않지만 다시 받아야 하므로, 인터넷이 막힌 PC에서는 하지 않습니다.</td></tr>
+  </table>
+
+  <h3 id="add">에이전트가 "패키지를 추가해도 될까요?"라고 물으면</h3>
+  <p>패키지는 남이 만든 프로그램을 내 PC와 결과물에 넣는 일이라, 추가할 때마다 사람이 승인합니다. 세 가지를 봅니다.</p>
+  <ol>
+    <li><b>왜 필요한가.</b> 설명이 이해되지 않으면 "이 패키지 없이 하면 무엇이 불편한지 쉬운 말로 알려 줘"라고 묻습니다.</li>
+    <li><b>이름이 맞는가.</b> 유명한 패키지와 한 글자만 다른 가짜가 있습니다. <span class="where w-web">웹 화면</span> <code>https://pypi.org/project/<span class="ph">&lt;패키지 이름&gt;</span>/</code>을 열어 설명과 최근 배포일을 봅니다.</li>
+    <li><b>라이선스가 맞는가.</b> 업무용이나 남에게 나눠 줄 프로그램이면 "라이선스가 무엇이고 이 용도에 써도 되는지"를 묻습니다.</li>
+  </ol>
+  <p>올라온 지 며칠 안 된 버전은 피합니다. 악성 코드가 섞인 버전은 보통 며칠 안에 발견되어 내려갑니다.</p>
+
+  <h3>작업 흐름: 커밋 전 검사</h3>
+  <ol class="timeline">
+    <li><span class="who">에이전트 (builder)</span><br>코드를 고치고 <code>git commit</code>을 실행합니다.</li>
+    <li><span class="who">pre-commit</span><br>바뀐 파일만 검사합니다. 모두 <code>Passed</code>면 커밋이 만들어집니다.</li>
+    <li><span class="who">pre-commit → 에이전트</span><br>실패하면 <b>커밋이 만들어지지 않습니다.</b> 에이전트가 고치고 다시 커밋합니다. <code>files were modified by this hook</code>은 검사가 파일을 자동으로 고쳤다는 뜻이고, 고친 파일을 다시 담아(<code>git add</code>) 커밋하면 됩니다.
+      <div class="expect"><pre>ruff.....................................................Failed
+- hook id: ruff
+- files were modified by this hook</pre>실패의 예입니다. 검사가 제 일을 한 것이지 고장이 아닙니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>에이전트가 "검사를 건너뛰고 커밋하겠다"고 하면 거절하고 "검사를 고쳐서 통과시켜 줘"라고 합니다.</li>
+  </ol>
+
+  <h3>작업 흐름: 다른 PC에서 프로젝트 받기</h3>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>프로젝트를 받고(<a href="02-github.html">매뉴얼 02</a>) 그 폴더로 이동합니다.</li>
+    <li><span class="who you">사람</span> 같은 창<br>
+      <div class="code"><pre>uv sync --locked</pre></div>
+      <div class="expect"><code>.venv</code>가 만들어지고, 마지막에 설치된 패키지 이름이 <code>+</code>로 나옵니다. 파이썬을 쓰지 않는 프로젝트(<code>pyproject.toml</code>이 없음)는 건너뜁니다.</div></li>
+    <li><span class="who you">사람</span> 같은 창<br>
+      <div class="code"><pre>pre-commit install</pre></div></li>
+  </ol>
+
+  <h3 id="update">업데이트</h3>
+  <p>uv는 자주 새 버전이 나오지만 따라갈 필요는 없습니다. 에이전트가 새 버전이 필요하다고 하거나 보안 공지가 있을 때 합니다.</p>
+  <table>
+    <tr><th>무엇을</th><th>Windows <span class="where w-admin">PowerShell 관리자 창</span></th><th>Linux·macOS <span class="where w-term">터미널 (Linux·macOS)</span></th></tr>
+    <tr><td>uv</td><td><code>winget upgrade --id astral-sh.uv --exact</code></td><td><code>uv self update</code></td></tr>
+    <tr><td>pre-commit</td><td><code>uv tool upgrade --link-mode copy pre-commit</code></td><td><code>uv tool upgrade pre-commit</code></td></tr>
+  </table>
+  <p>압축 파일로 설치한 uv는 새 압축 파일을 받아 같은 폴더에 다시 풉니다. 파이썬 버전은 프로젝트마다 다르므로 직접 올리지 않고 <span class="where w-chat">에이전트 채팅</span>에 부탁합니다.</p>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>명령</th><th>실행 위치</th></tr>
+    <tr><td>버전</td><td><code>uv --version</code>, <code>pre-commit --version</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>어느 uv가 실행되는지</td><td>Windows <code>where.exe uv</code> / Linux·macOS <code>which -a uv</code></td><td>같음</td></tr>
+    <tr><td>파이썬·도구·보관 폴더</td><td><code>uv python dir</code>, <code>uv tool dir</code>, <code>uv cache dir</code></td><td>같음</td></tr>
+    <tr><td>uv 관련 환경변수</td><td>Windows <code>Get-ChildItem Env:UV_*</code> / Linux·macOS <code>env | grep UV_</code></td><td>같음</td></tr>
+  </table>
+  <p>오류가 길게 나오면 맨 처음의 <code>error:</code> 줄과 <code>cause:</code>, <code>hint:</code> 줄이 중요합니다. 그 부분을 복사해 <span class="where w-chat">에이전트 채팅</span>에 붙이면 됩니다.</p>
+
+  <h3>설치·실행</h3>
+
+  <details class="trouble"><summary>'uv' 또는 'pre-commit' 용어가 … 인식되지 않습니다 / command not found</summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치 전에 열어 둔 창이라 새 경로를 모릅니다. 또는 실행 파일 폴더가 <code>Path</code>에 없습니다.</dd>
+    <dt>해결</dt><dd>① 창 전체(VS Code라면 VS Code 전체)를 닫고 새로 엽니다. ② <code>uv</code>는 되는데 <code>pre-commit</code>만 안 되면 <code>uv tool dir --bin</code>에 나온 폴더가 <code>Path</code>에 있는지 봅니다. Windows는 <a href="#install">3절</a> ③의 4번, Linux·macOS는 <code>uv tool update-shell</code>을 실행하고 터미널을 새로 엽니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-user-uv"><summary>where.exe uv 결과가 C:\Users\… 로 시작한다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>공식 설치 한 줄이나 pip로 사용자용 uv를 설치했습니다. 격리 안의 명령은 사용자 폴더를 열지 못합니다.</dd>
+    <dt>해결</dt><dd>① 나온 경로가 <code>C:\Users\<span class="ph">&lt;이름&gt;</span>\.local\bin\uv.exe</code>이면 그 폴더에서 <code>uv.exe</code>, <code>uvx.exe</code>, <code>uvw.exe</code> 세 파일을 지웁니다. 다른 프로그램도 들어 있는 폴더이니 폴더째 지우지 않습니다. ② <a href="#install">3절</a> ③으로 PC 전체용을 설치합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>winget에서 관리자 권한이 필요하다고 나온다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>uv는 PC 전체용으로 설치할 때 관리자 창에서만 설치됩니다. gh나 VS Code처럼 승인 창이 뜨지 않습니다.</dd>
+    <dt>해결</dt><dd><span class="where w-admin">PowerShell 관리자 창</span>에서 같은 명령을 다시 실행합니다. 관리자 창을 열 수 없는 PC면 전산 담당에게 설치를 요청합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>python을 쳤더니 Microsoft Store가 열리거나 "Python was not found"가 나온다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>Windows에 들어 있는 빈 바로가기입니다. uv가 설치한 파이썬은 <code>python</code>이라는 이름으로 등록하지 않습니다.</dd>
+    <dt>해결</dt><dd>스토어에서 설치하지 않습니다. 프로젝트 폴더에서 <code>uv run python …</code>처럼 앞에 <code>uv run</code>을 붙입니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>.venv\Scripts\activate 를 실행하니 "이 시스템에서 스크립트를 실행할 수 없습니다"<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>PowerShell 실행 정책이 스크립트 파일(<code>.ps1</code>)을 막습니다.</dd>
+    <dt>해결</dt><dd>실행 정책을 바꾸지 않아도 됩니다. 가상환경을 켜는 단계(activate)가 필요 없습니다. 대신 명령 앞에 <code>uv run</code>을 붙입니다.</dd>
+  </dl></div></details>
+
+  <h3>패키지 맞추기 (uv sync)</h3>
+
+  <details class="trouble" id="t-pe"><summary>Failed to update Windows PE resources … 액세스가 거부되었습니다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>uv가 방금 만든 실행 파일을 다른 프로그램이 붙잡고 있습니다. 백신 검사와 겹친 것으로 보입니다. 업무 PC 시험에서 가끔 나왔고, 다시 하면 됐습니다.</dd>
+    <dt>해결</dt><dd>① 프로젝트 폴더의 <code>.venv</code> 폴더를 파일 탐색기에서 지웁니다(다시 만들 수 있는 폴더입니다). 반만 만들어진 채로 두면 uv가 PC의 파이썬에 설치하려고 할 수 있습니다. ② <code>uv sync</code>를 다시 합니다. ③ 두세 번 해도 같으면 잠시 뒤에 하거나, 전산 담당에게 백신 기록을 확인해 달라고 합니다. 백신을 직접 끄지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>.venv를 지우려는데 "사용 중"이라고 나온다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>앱, 시험, VS Code의 파이썬 확장이 그 안의 파일을 쓰고 있습니다.</dd>
+    <dt>해결</dt><dd>실행 중인 앱을 끄고(<code>Ctrl</code>+<code>C</code>) VS Code와 에이전트를 닫은 뒤 지웁니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>No pyproject.toml found in current directory or any parent directory</summary><div class="body"><dl>
+    <dt>원인</dt><dd>프로젝트 폴더가 아닌 곳에서 실행했습니다. 새 PowerShell 창은 <code>C:\Windows\system32</code>에서 열리기도 합니다.</dd>
+    <dt>해결</dt><dd><code>cd C:\projects\<span class="ph">&lt;프로젝트 폴더&gt;</span></code>로 이동하고 다시 합니다. 파이썬을 쓰지 않는 프로젝트라면 이 파일이 없는 것이 정상입니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>The lockfile at uv.lock needs to be updated, but --locked was provided</summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>pyproject.toml</code>은 바뀌었는데 <code>uv.lock</code>이 함께 바뀌지 않았습니다. 한 파일만 커밋했을 때 납니다.</dd>
+    <dt>해결</dt><dd><code>--locked</code>를 빼고 다시 하지 말고 <span class="where w-chat">에이전트 채팅</span>에 알립니다. 에이전트가 <code>uv lock</code>으로 맞추고 두 파일을 함께 커밋합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>No solution found when resolving dependencies</summary><div class="body"><dl>
+    <dt>원인</dt><dd>요구하는 버전끼리 맞지 않거나, 패키지 이름이 틀렸거나, 너무 최근에 나온 버전이라 걸러졌습니다. <code>filtered by exclude-newer</code>라는 말이 있으면 마지막 경우입니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 <code>cause:</code>와 <code>hint:</code> 줄까지 붙입니다. 최근 버전이라 걸러진 것이면 며칠 기다리거나 한 단계 낮은 버전을 쓰게 합니다. 거르는 설정을 끄자고 하면 이유를 묻습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>No interpreter found for Python 3.xx / 파이썬을 설치하다 액세스가 거부된다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>프로젝트가 요구하는 파이썬이 PC에 없습니다. Windows에서는 파이썬 폴더가 <code>C:\Program Files</code>에 있어 일반 창과 에이전트는 새로 설치하지 못합니다. uv가 옛 버전이면 새 파이썬을 모를 수도 있습니다.</dd>
+    <dt>해결</dt><dd><code>.python-version</code>에 적힌 버전을 설치합니다. Windows는 <span class="where w-admin">PowerShell 관리자 창</span>, Linux·macOS는 <span class="where w-term">터미널 (Linux·macOS)</span>.
+    <div class="code"><pre>uv python install --no-bin <span class="ph">&lt;버전, 예: 3.13&gt;</span></pre></div>
+    그래도 없다고 나오면 <a href="#update">uv를 업데이트</a>하고 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>에이전트가 .venv 안의 파일을 열 수 없다고 한다 (액세스 거부)<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>사람이 일반 창에서 만든 <code>.venv</code>를 격리 안의 에이전트가 못 읽는 경우입니다. uv는 용량을 아끼려고 내 사용자 폴더에 보관한 파일을 <code>.venv</code>에 연결해 쓰는데, 그 파일의 권한이 따라온 것으로 짐작합니다(시험하지 않음).</dd>
+    <dt>해결</dt><dd>에이전트를 닫고 <code>.venv</code>를 지운 뒤, 에이전트를 다시 열어 <span class="where w-chat">에이전트 채팅</span>에 "<code>uv sync</code>를 해 줘"라고 합니다. 사람이 만들어야 한다면 <code>uv sync --link-mode copy</code>를 씁니다.</dd>
+  </dl></div></details>
+
+  <h3>커밋 전 검사 (pre-commit)</h3>
+
+  <details class="trouble"><summary>`pre-commit` not found. Did you forget to activate your virtualenv?</summary><div class="body"><dl>
+    <dt>원인</dt><dd>프로젝트에 검사를 등록한 뒤 pre-commit을 지웠거나 다른 위치에 다시 설치했습니다. 가상환경 이야기는 무시해도 됩니다. 커밋은 만들어지지 않았습니다.</dd>
+    <dt>해결</dt><dd>① <code>pre-commit --version</code>이 되는지 보고, 안 되면 <a href="#install">3절</a>대로 설치합니다. ② 프로젝트 폴더에서 <code>pre-commit install</code>을 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-noconfig"><summary>No .pre-commit-config.yaml file was found</summary><div class="body"><dl>
+    <dt>원인</dt><dd>검사 등록은 됐는데 검사 목록 파일이 없습니다. 이 파일이 생기기 전의 옛 갈래(branch)에 있을 때도 납니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 알려 파일을 만들게 합니다. 오류 문구가 알려 주는 <code>PRE_COMMIT_ALLOW_NO_CONFIG</code>로 넘어가지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>Cowardly refusing to install hooks with `core.hooksPath` set</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Git 설정에 다른 검사 폴더가 지정돼 있습니다. 회사 공통 설정이나 예전에 쓴 도구가 남긴 것입니다.</dd>
+    <dt>해결</dt><dd>어디서 온 값인지 먼저 봅니다.
+    <div class="code"><pre>git config --show-origin --get core.hooksPath</pre></div>
+    <div class="expect">설정 파일의 위치와 폴더가 나옵니다. 기관이 넣은 설정이면 지우지 말고 전산 담당에게 묻습니다. 내가 예전에 쓴 도구의 것이면 <span class="where w-chat">에이전트 채팅</span>에 결과를 붙이고 지워도 되는지 묻습니다.</div></dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>내 커밋에서는 검사가 돌지 않는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>이 프로젝트(이 PC)에서 등록을 하지 않았습니다.</dd>
+    <dt>해결</dt><dd>프로젝트 폴더에서 <code>pre-commit install</code>을 합니다. 이미 만든 커밋은 <code>pre-commit run --all-files</code>로 한 번에 검사합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>격리 안의 에이전트가 커밋할 때만 pre-commit이 실패한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>검사 도구를 인터넷에서 받아야 하거나, 보관 폴더(사용자 폴더의 <code>.cache\pre-commit</code>)를 격리가 막았을 수 있습니다.</dd>
+    <dt>해결</dt><dd>일반 창에서 <code>pre-commit run --all-files</code>가 되는지 먼저 봅니다. 여기서는 되는데 에이전트에서만 실패하면 오류 전체를 AIGenEnv GitHub Issues에 알려 주세요. 검사를 건너뛰게 하지 않습니다.</dd>
+  </dl></div></details>
+
+  <h3>기관 PC</h3>
+
+  <details class="trouble"><summary>invalid peer certificate: UnknownIssuer / 인증서 오류</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관 보안 장비가 HTTPS를 검사하면서 자기 인증서로 바꿔 서명합니다. uv 0.14부터는 Windows·macOS에서 OS의 인증서 목록을 기본으로 쓰지만, 그 전 버전과 Linux는 uv에 들어 있는 목록만 씁니다.</dd>
+    <dt>해결</dt><dd>① Windows는 <a href="#update">uv를 업데이트</a>합니다. ② 업데이트할 수 없거나 Linux이면, OS의 인증서 목록을 쓰게 합니다. 아래는 그 창에서만 적용됩니다.
+    <div class="code"><pre>$env:UV_SYSTEM_CERTS = "true"</pre></div>
+    <div class="expect">아무것도 출력되지 않습니다. 같은 창에서 실패한 명령을 다시 합니다. (Linux·macOS는 <code>export UV_SYSTEM_CERTS=true</code>)</div>
+    ③ 그래도 같으면 기관 인증서가 OS 목록에 없는 것이므로 전산 담당에게 넣어 달라고 합니다. <code>--allow-insecure-host</code>로 검사를 끄지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>error sending request … / 접속 시간 초과</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관망에서 접속이 막혀 있거나 프록시를 거쳐야 합니다.</dd>
+    <dt>해결</dt><dd>① <span class="where w-web">웹 화면</span> 브라우저에서 <code>https://pypi.org</code>가 열리는지 봅니다. ② 안 열리면 전산 담당에게 아래 주소를 요청합니다.
+    <table>
+      <tr><th>주소</th><th>무엇에 쓰나</th></tr>
+      <tr><td><code>pypi.org</code>, <code>files.pythonhosted.org</code></td><td>패키지</td></tr>
+      <tr><td><code>releases.astral.sh</code>, <code>github.com</code>, <code>release-assets.githubusercontent.com</code></td><td>파이썬, uv</td></tr>
+    </table>
+    ③ 브라우저만 되면 프록시 주소를 물어 <code>$env:HTTPS_PROXY = "http://<span class="ph">&lt;주소&gt;</span>:<span class="ph">&lt;포트&gt;</span>"</code>를 실행하고 같은 창에서 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>인터넷이 막힌 PC에서 uv sync를 해야 한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>받아 둔 패키지가 보관 폴더(<code>uv cache dir</code>)에 있으면 인터넷 없이도 됩니다.</dd>
+    <dt>해결</dt><dd><code>uv sync --offline</code>을 씁니다. 이 PC에서 한 번도 받은 적이 없는 패키지는 되지 않습니다. 그래서 보관 폴더를 함부로 비우지 않습니다.</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <div class="stop"><b>먼저 읽으세요</b>
+    uv를 지우면 <b>AIGenEnv의 점검 스크립트와 커밋 전 검사가 모두 멈춥니다.</b> 프로젝트 하나만 정리하려면 여기까지 하지 말고 그 프로젝트 폴더만 정리합니다. AIGenEnv 전체를 정리할 때는 매뉴얼 13의 순서를 따릅니다. 순서가 중요합니다. ①을 빼먹으면 남은 프로젝트에서 <b>커밋이 되지 않습니다.</b></div>
+
+  <div class="step">
+    <div class="step-head"><h4>① 남길 프로젝트마다 검사 등록 풀기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>계속 쓸 프로젝트의 폴더로 이동해서 하나씩 합니다.</p>
+    <div class="code"><pre>pre-commit uninstall</pre></div>
+    <div class="expect"><pre>pre-commit uninstalled</pre></div>
+    <p>모두 풀었으면 검사 도구 보관 폴더를 비웁니다.</p>
+    <div class="code"><pre>pre-commit clean</pre></div>
+  </div>
+
+  <h3>② 프로그램 제거</h3>
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>보관 폴더 비우기</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>uv cache clean</pre></div>
+        <div class="expect">지운 파일 수와 용량이 나옵니다. 보관한 것이 없으면 없다고 나옵니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>pre-commit, 파이썬, uv 제거</h4><span class="where w-admin">PowerShell 관리자 창</span></div>
+        <p>한 줄씩 실행합니다. 에이전트와 VS Code는 먼저 닫습니다.</p>
+        <div class="code"><pre>uv tool uninstall pre-commit</pre></div>
+        <div class="code"><pre>uv python uninstall --all</pre></div>
+        <div class="code"><pre>winget uninstall --id astral-sh.uv --exact</pre></div>
+        <div class="expect">차례로 <code>Uninstalled 1 executable: pre-commit</code>, 지운 파이썬 목록, 제거 성공 문구가 나옵니다. 압축 파일로 설치했다면 마지막 줄 대신 <code>C:\Program Files\uv</code> 폴더를 지웁니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>남는 것 지우기</h4><span class="where w-gui">Windows 화면</span></div>
+        <ul>
+          <li><code>C:\Program Files\uv-data</code> 폴더를 지웁니다. 설치 스크립트가 다른 위치를 썼다면 제거 전에 <code>uv python dir</code>로 본 위치입니다.</li>
+          <li><span class="menu"><span>시작</span><i>→</i><span>"시스템 환경 변수" 입력</span><i>→</i><span>시스템 환경 변수 편집</span><i>→</i><span>환경 변수</span></span>의 "시스템 변수"에서 <code>UV_PYTHON_INSTALL_DIR</code>, <code>UV_TOOL_DIR</code>, <code>UV_TOOL_BIN_DIR</code>를 지웁니다. <code>Path</code>에서는 <code>uv-data\bin</code>과 <code>C:\Program Files\uv</code> <b>줄만</b> 지웁니다. <code>Path</code> 전체를 지우면 다른 프로그램이 실행되지 않습니다.</li>
+          <li>파일 탐색기 주소창에 <code>%LOCALAPPDATA%</code>를 넣고 <code>uv</code> 폴더, <code>%APPDATA%</code>를 넣고 <code>uv</code> 폴더가 있으면 지웁니다.</li>
+        </ul>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>창을 새로 열고 실행합니다.</p>
+        <div class="code"><pre>uv --version</pre></div>
+        <div class="expect">"인식되지 않습니다"가 나오면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>pre-commit, 파이썬, 보관 폴더 제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>한 줄씩 실행합니다.</p>
+        <div class="code"><pre>uv tool uninstall pre-commit</pre></div>
+        <div class="code"><pre>uv python uninstall --all</pre></div>
+        <div class="code"><pre>uv cache clean</pre></div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>uv 제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>rm ~/.local/bin/uv ~/.local/bin/uvx</pre></div>
+        <div class="code"><pre>rm -r ~/.local/share/uv</pre></div>
+        <div class="expect">아무것도 출력되지 않습니다. 터미널을 새로 열고 <code>uv --version</code>이 <code>command not found</code>이면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>차례로 제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>uv tool uninstall pre-commit</pre></div>
+        <div class="code"><pre>uv python uninstall --all</pre></div>
+        <div class="code"><pre>uv cache clean</pre></div>
+        <div class="code"><pre>rm ~/.local/bin/uv ~/.local/bin/uvx</pre></div>
+        <div class="code"><pre>rm -r ~/.local/share/uv</pre></div>
+        <div class="expect">터미널을 새로 열고 <code>uv --version</code>이 <code>command not found</code>이면 제거된 것입니다.</div>
+      </div>
+    </div>
+  </div>
+  <p>프로젝트 폴더 안의 <code>.venv</code>는 남아 있습니다. 용량이 아까우면 폴더째 지워도 되고, 코드는 그대로입니다.</p>
+</section>
+
+<div class="pager">
+  <a class="prev" href="03-vscode.html"><small>← 이전</small>03 VS Code</a>
+  <a class="next" href="05-pnpm.html"><small>다음 →</small>05 pnpm·Node.js</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>
