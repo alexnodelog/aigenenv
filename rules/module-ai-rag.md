@@ -51,7 +51,7 @@ Procedure: skill `local-model-setup`.
 
 | Item | Scope |
 |---|---|
-| C compiler | Already required by `pc-app-python`. llama-cpp-python is compiled from source once per machine, CI included; uv's cache reuses that build until the lock or the build options change |
+| C compiler | System; `pc-app-python` alone does not need it. Windows: VS Build Tools (C++). macOS: Xcode CLT. Linux: build-essential. llama-cpp-python is compiled from source once per machine, CI included; uv's cache reuses that build until the lock or the build options change |
 | GGUF model files — one chat model, one embedding model | Needed only to run `tests/model/`. Outside the repository; the human provides them and sets their paths in environment variables |
 | GPU toolkit | Only with the GPU Alternative; the version is recorded in its ADR |
 | `llama-server` binary | Only with that Alternative; an official llama.cpp release for each declared OS, its version and SHA-256 recorded in the ADR, bundled in the installer, never updated by the app |

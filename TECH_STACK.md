@@ -356,23 +356,52 @@ new agent is adopted by checking its mechanism against it, not by rewriting the 
 | Settings format | TOML | JSON — when the app writes settings back | INI, pickle |
 | Long-running work | `QThread` + worker objects | `concurrent.futures` | Blocking the GUI thread |
 | Tests | pytest + pytest-qt | — | — |
-| Build | `pyside6-deploy` (Nuitka-based) | PyInstaller | — |
+| Build | PyInstaller, one-folder | Nuitka `standalone` — code that must be hard to read, or a dependency that cannot be made to work in PyInstaller | One-file builds, UPX compression |
 | Windows installer | Inno Setup | — | — |
-| macOS / Linux | `.app` bundle / AppImage via `appimagetool` | Linux: `.tar.gz` of the standalone dir | — |
+| macOS / Linux | `.app` bundle / AppImage via `appimagetool` | Linux: `.tar.gz` of the build directory | — |
 
 **Why PySide6 over PyQt6.** Both wrap Qt 6 with near-identical APIs. PySide6 is the
 official Qt binding and is LGPL, so a closed-source application can ship against it when
 linked dynamically. PyQt6 is GPL or a paid commercial licence, forcing either source
 disclosure or a purchase.
 
-**Build tradeoff.** `pyside6-deploy` wraps Nuitka and compiles to native code: smaller
-binaries, faster startup, builds in minutes. PyInstaller bundles bytecode: builds in
-seconds, larger output, trivially decompilable. Iterate with PyInstaller if build time
-hurts; ship with `pyside6-deploy`.
+**Why PyInstaller over Nuitka.** `pyside6-deploy` wraps Nuitka, which translates the app to C
+and compiles it. That was the default until it was measured (Linux, a small PySide6 +
+SQLAlchemy app):
 
-**Build toolchain is locked.** Left alone, `pyside6-deploy` pip-installs Nuitka and its
-helpers on first run. Under uv that either fails or installs versions `uv.lock` does not
-record. The rule declares them in a locked `build` dependency group instead.
+| | PyInstaller | Nuitka |
+|---|---|---|
+| Size | 187 MB | 180 MB |
+| Start | 0.32 s | 0.33 s |
+| Build | 14 s | 567 s, part of it alongside other work |
+
+Text chunking, rank fusion and plain loops ran no faster under Nuitka. What it costs:
+
+- A C compiler on every build machine. On Windows that is Visual Studio Build Tools. As we
+  read Microsoft's terms, building one's own app needs a Visual Studio licence; the free
+  Community edition excludes organisations with more than 250 PCs or more than USD 1 million
+  a year. Compiling open-source dependencies is exempt.
+- On Windows x64 it asks to download Dependency Walker during the build and stops without it.
+
+What PyInstaller costs instead:
+
+- The code is easy to extract. No secret ships in the app, which holds for either tool. An app
+  whose code must stay hidden takes the Alternative.
+- It cannot see dynamic imports or data files. The build succeeds and the app fails when it
+  runs, so the self-check uses every such dependency once in the built app. llama-cpp-python,
+  sqlite-vec, kiwipiepy and rapidocr each needed an option; with them, all four ran in one build
+  together with Qt, SQLAlchemy, keyring and the document parsers (Linux only).
+- Antivirus false positives. Nuitka's documentation reports the same for its own builds.
+  One-file builds and UPX look more suspicious and are Prohibited; one-file also unpacks itself
+  at every start.
+
+One-folder output keeps Qt as separate, replaceable library files, which suits the LGPL.
+Windows and macOS builds have not been tried yet.
+
+**Linux system libraries.** On a machine with only `libxcb-cursor0`, `libxkbcommon-x11-0`,
+`libegl1` and `libgl1`, Qt does not open a window; `libxcb-icccm4` and `libxcb-keysyms1` are needed
+too (tested on Ubuntu 24.04). An app built where all six are installed opens on a PC without
+the `xcb` ones.
 
 **Settings writer.** stdlib `tomllib` reads TOML but cannot write it. An app that saves its
 own settings needs a writer, and JSON is the stdlib one.
@@ -380,7 +409,7 @@ own settings needs a writer, and JSON is the stdlib one.
 **SQLite backup.** In WAL mode recent writes can sit in the `-wal` file, so copying the
 `.db` file alone is not a consistent snapshot. `sqlite3.Connection.backup` is.
 
-**AppImage.** `appimagetool` turns the standalone directory into an AppImage. Pin a tagged
+**AppImage.** `appimagetool` turns the build directory into an AppImage. Pin a tagged
 release: the `continuous` release changes under the same URL. `appimagetool` otherwise
 downloads the AppImage runtime from the `continuous` release at every build, so the
 runtime is pinned the same way: a dated release of `AppImage/type2-runtime`, passed with
@@ -949,7 +978,8 @@ arriving only when the binding updates its bundled llama.cpp.
 
 **Why built from source.** PyPI ships only a source distribution; prebuilt wheels come
 from a separate index. Building from PyPI keeps one package index and one trust anchor.
-The C compiler it needs is already a `pc-app-python` prerequisite (§9.11).
+It needs a C compiler on every machine that installs it, CI included (§9.11). `pc-app-python`
+alone needs none.
 
 **Why not Ollama.** It runs as a resident service with no authentication, keeps its own
 updater and model registry, and in 2026 had an unauthenticated memory-disclosure flaw
@@ -1252,14 +1282,16 @@ programs need `--use-system-ca`.
 |---|---|---|
 | Python 3.12+ | Managed by uv | No separate installer needed |
 | PySide6 | Project dependency | Bundles the Qt runtime **and** the Qt tools (`pyside6-designer`, `pyside6-uic`, `pyside6-rcc`). No separate Qt installation |
-| C toolchain | **System — required** | Nuitka compiles to C. Windows: MSVC Build Tools. macOS: Xcode Command Line Tools. Linux: gcc or clang, plus ccache |
-| nuitka, ordered-set, zstandard, patchelf | Project `build` group, locked | Installed by `uv sync --group build`; patchelf on Linux only. Never left to `pyside6-deploy` to install |
+| PyInstaller | Project `build` group, locked | Installed by `uv sync --group build`. Ships its launcher prebuilt, so no C compiler |
+| binutils | System — Linux only | PyInstaller stops without `objdump` and `objcopy` |
+| C toolchain | System — only with a dependency built from source (llama-cpp-python, §9.10) or the Nuitka Alternative | Windows: MSVC Build Tools. macOS: Xcode Command Line Tools. Linux: build-essential |
 | Inno Setup | System — Windows only | Installer packaging |
-| Qt runtime libraries | System — Linux only | `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1`, `libgl1`; absent on minimal distros and server images. Qt 6.5+ will not start without `libxcb-cursor0` |
+| Qt runtime libraries | System — Linux only | `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`, `libxkbcommon-x11-0`, `libegl1`, `libgl1`; absent on minimal distros and server images. Qt does not open a window without them. PyInstaller copies the `xcb` and `xkb` ones from the build machine into the app, so they must be there **before** the build; `libegl1` and `libgl1` stay with the user's system |
 | `appimagetool` and the AppImage runtime | System — Linux only | Tagged release of `appimagetool`, plus the runtime from a dated release passed with `--runtime-file`; versions and SHA-256 of both recorded in `DECISIONS.md`. Not needed if the project ships `.tar.gz` |
 
-The C toolchain is the single most common cause of a first build failing on a fresh
-machine. Nothing in `uv sync` reveals that it is missing.
+Nothing in `uv sync` reveals that a system item is missing. A missing Qt library only shows
+as a `Library not found` warning in the build log, and then as an app that does not open on
+another PC.
 
 ### 9.3 PC App — Electron
 
@@ -1389,10 +1421,11 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 
 | OS | Install | Needed for |
 |---|---|---|
-| Windows | Visual Studio Build Tools (C++ workload) | `pc-app-python` (Nuitka); `pc-app-electron` only without a prebuilt native binary |
+| Windows | Visual Studio Build Tools (C++ workload) | llama-cpp-python (AI modules that run a model inside the app); `pc-app-electron` only without a prebuilt native binary |
 | Windows | Inno Setup | `pc-app-python` installers |
-| macOS | Xcode Command Line Tools | `pc-app-python`; `pc-app-electron` only without a prebuilt native binary |
-| Linux | build-essential (gcc), ccache | `pc-app-python`; `pc-app-electron` only without a prebuilt native binary |
+| macOS | Xcode Command Line Tools | Same as Visual Studio Build Tools |
+| Linux | binutils | `pc-app-python` builds |
+| Linux | build-essential (gcc) | Same as Visual Studio Build Tools |
 | Linux | Qt runtime libraries | `pc-app-python` |
 | Any | JDK 17 | `mobile` — Gradle builds and Maestro |
 | Any | Android Studio + Android SDK | `mobile` — local builds and emulator |

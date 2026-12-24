@@ -1,6 +1,6 @@
 ---
 name: local-model-setup
-description: Add llama-cpp-python and sqlite-vec to a pc-app-python project, pin their build dependencies, load sqlite-vec on each connection, run the model and parsers in watched child processes, install the runtime network guard, write agent-tool files safely, include the native files in the pyside6-deploy build, extend --self-check, the test setup and CI. Use when adding the AI/RAG module to a project, upgrading llama-cpp-python or sqlite-vec, switching to a GPU build, or editing pyproject.toml's build constraints, pysidedeploy.spec's extra_args, tests/model/conftest.py, the self-check, or the code that starts the model or parser child process, the network guard, or an agent tool that writes files; or when the packaged app fails with "vec0" "cannot open shared object file".
+description: Add llama-cpp-python and sqlite-vec to a pc-app-python project, pin their build dependencies, load sqlite-vec on each connection, run the model and parsers in watched child processes, install the runtime network guard, write agent-tool files safely, include the native files in the PyInstaller build, extend --self-check, the test setup and CI. Use when adding the AI/RAG module to a project, upgrading llama-cpp-python or sqlite-vec, switching to a GPU build, or editing pyproject.toml's build constraints, the llama_cpp and sqlite_vec lines of installer/<app>.spec, tests/model/conftest.py, the self-check, or the code that starts the model or parser child process, the network guard, or an agent tool that writes files; or when the packaged app fails with "vec0" "cannot open shared object file" or cannot find llama_cpp's shared library.
 ---
 
 # local-model-setup
@@ -13,8 +13,10 @@ version below exactly in the project; this file names none.
 
 ## 1. Add the dependencies (rule §5.1)
 
-1. Confirm the C compiler the archetype already requires: `gcc --version`,
-   `clang --version`, or on Windows the VS Build Tools C++ workload.
+1. Confirm the C compiler (rule §2), which the archetype alone does not need:
+   `gcc --version`, `clang --version`, or on Windows the VS Build Tools C++ workload:
+   `& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`
+   in PowerShell prints a path. A missing compiler is the human's to install; stop and say so.
 2. Add the packages, exact versions only:
 
    ```
@@ -148,9 +150,9 @@ from <app>.adapters.netguard import install_network_guard
 install_network_guard()
 ```
 
-A `spawn` child runs the entry script again as `__mp_main__` before it imports the
-target's module, so the guard is in place in every child before any of its code runs.
-This holds in the `pyside6-deploy` build too. The model and parser entry functions call
+A `spawn` child runs the entry script again before it imports the target's module: as
+`__mp_main__` under `uv run`, and up to `freeze_support()` in the PyInstaller build. So the
+guard is in place in every child before any of its code runs. The model and parser entry functions call
 `install_network_guard()` again as their first statement, for a child started some other
 way.
 
@@ -500,7 +502,8 @@ How the pieces behave:
   their own modules (`adapters/model_child.py`, the parser modules), because `spawn`
   imports them in the child.
 - **Entry point.** The app's entry point calls `multiprocessing.freeze_support()` after the
-  guard and before anything else. `spawn` children then work in the `pyside6-deploy` build.
+  guard and `prepare_process()` (`pyside-release` §3.3), before any other import. `spawn`
+  children then work in the PyInstaller build.
 
 The model child's entry point:
 
@@ -606,21 +609,25 @@ def overwrite(confirmed: Target, data: bytes) -> None:
         raise
 ```
 
-## 7. The pyside6-deploy build (rule §5.2)
+## 7. The PyInstaller build (rule §5.2)
 
-- Nuitka includes llama-cpp-python's shared libraries (`llama_cpp/lib/`) by itself.
-- It does not include sqlite-vec's loadable extension: the packaged app then fails with
-  `.../sqlite_vec/vec0.so: cannot open shared object file`. Add one option per OS file type
-  to `[nuitka] extra_args` in `pysidedeploy.spec`, after the options already there:
+PyInstaller includes neither llama-cpp-python's shared libraries nor sqlite-vec's loadable
+extension by itself. The build succeeds; the packaged app then fails when it imports
+`llama_cpp`, or with `.../sqlite_vec/vec0.so: cannot open shared object file`. Add to
+`installer/<app>.spec`, after `binaries = []`:
 
-  ```
-  extra_args = <existing options> --include-package-data=sqlite_vec:*.so --include-package-data=sqlite_vec:*.dylib --include-package-data=sqlite_vec:*.dll
-  ```
+```python
+from PyInstaller.utils.hooks import collect_dynamic_libs
 
-  - A pattern like `vec0.*` does not work: only a pattern naming the library's extension
-    includes it. A pattern that matches nothing on the current OS is ignored.
-  - The build log shows `Included data file 'sqlite_vec/vec0.<ext>'`.
-- The self-check (§8) on the built app is what proves both libraries are there.
+binaries += collect_dynamic_libs("llama_cpp")
+binaries += collect_dynamic_libs("sqlite_vec", search_patterns=["vec0.*"])
+```
+
+- Without `search_patterns`, the default on Linux takes only names like `lib*.so` and misses
+  `vec0.so`.
+- After the build, `dist/<title>/_internal/` has `llama_cpp/lib/` with the libraries and
+  `sqlite_vec/vec0.<ext>`.
+- The self-check (§8) on the built app is what proves both load.
 
 ## 8. Self-check additions (rule §5.3)
 

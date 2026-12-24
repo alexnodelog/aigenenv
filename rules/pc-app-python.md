@@ -28,10 +28,10 @@ Wrong archetype if the UI is HTML (`pc-app-electron`), if two people share the d
 | Lint / format | Ruff, with `extend-select = ["S"]` | — | Black + isort + flake8 |
 | Type check | mypy strict on `domain/`, `application/` | pyright | — |
 | Tests | pytest + pytest-qt + pytest-cov | — | unittest-only |
-| Build | `pyside6-deploy`, `mode = standalone` | PyInstaller for local iteration | `onefile` for distribution; cx_Freeze, py2exe, Briefcase; distributing a dev-machine build |
+| Build | PyInstaller, one-folder, from a committed spec file | Nuitka `standalone`, when the code must be hard to read or a dependency cannot be made to work in PyInstaller; the ADR names the C compiler and its licence | One-file builds; UPX; cx_Freeze, py2exe, Briefcase; distributing a dev-machine build |
 | Windows package | Inno Setup | — | — |
-| macOS package | `.app` from `pyside6-deploy` | — | — |
-| Linux package | AppImage via `appimagetool` | `.tar.gz` of the standalone dir | — |
+| macOS package | `.app` from the same spec file | — | — |
+| Linux package | AppImage via `appimagetool` | `.tar.gz` of the build directory | — |
 
 Ruff's `S` rules ignore `S101` under `tests/` only, and `S603` and `S607` everywhere. `S603`
 flags every `subprocess` call without a shell, which `GLOBAL_RULES.md` §11 already requires;
@@ -48,11 +48,11 @@ reason on the same line.
 
 | Item | Scope |
 |---|---|
-| C compiler | System. Windows: VS Build Tools (C++). macOS: Xcode CLT. Linux: gcc or clang |
-| Nuitka and its helpers | Project `build` dependency group, locked (§5.1) |
+| PyInstaller | Project `build` dependency group, locked (§5.1). It needs no C compiler |
+| binutils | System, Linux only |
 | Inno Setup (`iscc`) | System, Windows only |
 | `appimagetool` and the AppImage runtime | System, Linux only, unless the ADR chose `.tar.gz`. A tagged release of `appimagetool`, never `continuous`, plus the runtime from a dated release passed with `--runtime-file`; versions and SHA-256 of both recorded in `DECISIONS.md` |
-| Qt system libraries: `libxcb-cursor0`, `libxkbcommon-x11-0`, `libegl1`, `libgl1` | System, Linux only |
+| Qt system libraries: `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`, `libxkbcommon-x11-0`, `libegl1`, `libgl1` | System, Linux only. Installed before the build: PyInstaller copies the `xcb` and `xkb` ones into the app |
 
 ---
 
@@ -64,8 +64,7 @@ reason on the same line.
 ├── uv.lock
 ├── .python-version
 ├── src/<app>/
-│   ├── main.py             entry point + composition root; the pyside6-deploy target
-│   ├── pysidedeploy.spec   committed
+│   ├── main.py             entry point + composition root; the PyInstaller entry script
 │   ├── domain/             pure Python
 │   ├── application/        use cases + ports.py (typing.Protocol)
 │   ├── adapters/           SQLite, settings, credentials, filesystem, clock
@@ -73,15 +72,16 @@ reason on the same line.
 │   ├── ui/                 windows, dialogs, widgets, item models
 │   │   └── workers/
 │   └── resources/          icons, licence texts
-├── installer/windows.iss
-├── scripts/package.py
+├── installer/
+│   ├── <app>.spec          PyInstaller build, committed
+│   └── windows.iss
+├── scripts/package.py      self-check of the build, then packaging
 ├── tests/                  conftest.py, test_boundaries.py, domain/, application/, adapters/, ui/
+├── build/                  gitignored
 └── dist/                   gitignored
 ```
 
 - `main.py` is the only place that creates `QApplication` and constructs adapters.
-- `.venv/` and `dist/` MUST stay outside `src/<app>/`: `pyside6-deploy` packages everything
-  under the entry file's directory.
 - An app with no business rules MAY omit `domain/` and `application/`, and MUST NOT add them
   to match this layout. A new top-level dir needs an ADR only if it changes the boundaries
   below.
@@ -171,7 +171,8 @@ reason on the same line.
   fails, the app runs on in-memory defaults and tells the user settings cannot be saved. The
   app MUST start either way.
 - A desktop app has no deployment secrets and ships no `.env.example`. Every secret it holds
-  is an end-user credential and goes to `keyring`.
+  is an end-user credential and goes to `keyring`. Anyone can extract the code and every
+  constant from a build, so nothing in it is secret.
 - Released builds have no console: log to a rotating file in `user_log_dir`.
 - `main.py` installs `sys.excepthook` before the window opens. It logs the traceback and
   shows the user what failed and what to do, with a control that opens the log directory.
@@ -187,13 +188,26 @@ Procedure: skill `pyside-release`.
 
 ### 5.1 Lock the toolchain
 
-- Nuitka and its helpers are declared in a locked `build` dependency group.
-  `pyside6-deploy` MUST NOT install packages at build time. The Nuitka version in
-  `pysidedeploy.spec` MUST match `uv.lock`.
+- PyInstaller is declared, exact version, in the locked `build` dependency group. A build
+  MUST NOT install packages.
 - `[tool.uv] required-environments` MUST list every declared target OS.
 
 ### 5.2 Build
 
+- The build is described only by `installer/<app>.spec`. Build options given on the command
+  line are PROHIBITED: CI and the next build would miss them.
+- PyInstaller does not see an import made by name at run time, or a data file or native library
+  a package loads itself. Each one is listed in the spec file. The task that adds a
+  dependency carrying any of these also builds the app and passes `--self-check` on the build.
+- `main.py` prepares the process before any other import: it replaces `sys.stdout` and
+  `sys.stderr` when they are `None`, as they are in a Windows build without a console; on Linux
+  it restores the library path the launcher changed, so programs the app starts do not load
+  the app's libraries; then it calls `multiprocessing.freeze_support()`. Without that call, an
+  app that starts a child process starts itself again and again. A network guard, when a
+  module requires one, goes before all of these.
+- Child processes come from the standard `multiprocessing` with `spawn`, or from the app's own
+  executable started with a fixed argument. joblib, loky and similar are PROHIBITED:
+  PyInstaller does not support them.
 - PySide6 is imported by submodule (`from PySide6.QtWidgets import ...`). A bare
   `import PySide6` is PROHIBITED: the build ships the wrong Qt libraries.
 - **Declared target OSes** are the ones `README.md` lists under its install section. That
@@ -205,19 +219,25 @@ Procedure: skill `pyside-release`.
 
 ### 5.3 Self-check
 
-`main.py --self-check` starts the app, applies all migrations, runs the event loop until the
-window reports ready, closes it, exits 0 — or non-zero with the reason.
+`main.py --self-check <report file>` starts the app, applies all migrations, runs the event
+loop until the window reports ready, closes it, exits 0 — or non-zero. The result, or the
+reason, is written to the report file: a Windows build has no console to print to.
 
 - It MUST NOT touch the user's environment: it builds the `Paths` of §4.2 from
   subdirectories of one temp dir and disables credential-store access. A test asserts that
   a `--self-check` run creates nothing under the real directories.
 - Timeouts: ready within 30 s, shutdown within 10 s, whole run within 60 s. A timeout
   exits non-zero.
-- It prints the app version.
+- It reports the app version.
+- It uses once every dependency that carries a native library or data files, and opens one
+  file from `resources/`. A missing file is found here, not by a user.
+- The built app is checked through `scripts/package.py`, never by typing its path: a shell on
+  Windows does not wait for a windowed program or see its exit code.
 
 ### 5.4 Package
 
-- Packaging is done only by `scripts/package.py`, run after the build on each OS. CI's
+- Packaging is done only by `scripts/package.py`, run after the build on each OS. It runs the
+  self-check on the build first and stops if that fails. CI's
   package step calls that script; inline packaging commands are PROHIBITED.
 - `version` in `pyproject.toml` is the single source; installer, About dialog and artifact
   names read it.
@@ -267,8 +287,13 @@ around a prohibition when something does not work.
 
 1. PyQt idioms in PySide6: `pyqtSignal`, `pyqtSlot`, `exec_()`, short-form enums. PySide6
    uses `Signal`, `Slot`, `exec()`, `Qt.AlignmentFlag.AlignLeft`.
-2. Switching to PyInstaller to escape a Nuitka error. A build error is not grounds for the
-   Alternative's ADR.
+2. Switching to Nuitka or `pyside6-deploy` because the built app misses a file. The fix is a
+   line in the spec file; that error is not grounds for the Alternative's ADR.
+3. Recreating the spec file with `pyi-makespec` or `pyinstaller main.py`, which drops every
+   line added to it.
+4. A `.gitignore` template that ignores `*.spec`. The spec file is source.
+5. `sys._MEIPASS` to find a bundled file. `importlib.resources` works in both the source tree and
+   the build.
 
 ---
 
@@ -298,5 +323,5 @@ Backup, export, or import change:
 
 Packaging, dependencies, resources, or `main.py` change:
 
-- [ ] `--self-check` passes on the developer's OS during the task; anything handed to
+- [ ] `--self-check` passes on the build, on the developer's OS, during the task; anything handed to
       another person goes through §5.5
