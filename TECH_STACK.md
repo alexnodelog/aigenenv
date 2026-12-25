@@ -990,7 +990,8 @@ sqlcipher3 also ran from one PyInstaller build. Windows has not been tried.
 35-page ministry plan and an exam paper among them.
 
 - syhwp gave clean text and tables with merged cells. Its documentation says it reads
-  distribution-protected files; none of the samples was one, so that is untested. It
+  distribution-protected files; none of the samples was one, so that is untested. No
+  sample held a footnote either, so S1 checks those and text boxes. It
   returns only a marker where a picture is, not the picture, and misses some pictures inside
   tables; it takes a path, not bytes; it gives no page numbers; it does not read HWP 3.
 - rhwp-python gave the richest result: nested tables, every picture's bytes, character
@@ -1025,6 +1026,17 @@ both Apache-2.0, so no third-party conversion is needed. Neither has been measur
 official documents. These models ship inside the installer or image, like the named-entity
 model of §7.4: they are small, the app works on a PC with no network, and no other app's
 folder has to be found.
+
+**Small models and PCs without a graphics card.** Reading the prompt, not writing the answer, is
+the long wait there. One published measurement (llama.cpp, processor only, Ryzen 9 7940HS with
+DDR5, 26B and 35B mixture-of-experts models, dev.to/ikkun1222, read 25 December 2026) read about
+100 tokens a second: 4,000 tokens take 40 seconds, 16,000 almost three minutes. No figure was
+found for an ordinary office PC. So the token budget for passages follows the measured reading
+speed as well as the context size. A comparison of fixed pipelines with agentic search
+(arXiv 2601.07711) found neither better throughout, about 3.3 times the input tokens for the
+agentic one, and the fixed pipeline ahead from 4B models upwards on one of its data sets. So
+agentic search is on only for answer models that passed the app's own evaluation. The 60 seconds
+and 2,000 tokens the rule starts with are chosen, not measured.
 
 **Late chunking is an Alternative.** It needs one vector per token, which `llama-server` gives
 only on `/embeddings` with pooling off. The agreement between apps (§7.3) promises

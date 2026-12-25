@@ -170,10 +170,12 @@ Every rule below that a program can check has a test in §6, listed under the sa
   leaves out is refused by name, never read as plain text. HWP 3 files are reported as "save
   again as HWPX" unless an adopted parser reads them.
 - A parser returns blocks in reading order — heading, paragraph, list item, table, picture,
-  header, footer — each with its position: page, sheet, slide, paragraph number, table cell
-  and character range, whichever the format has. A position a format cannot give is absent,
-  never guessed.
+  footnote, text box, equation, header, footer — each with its position: page, sheet, slide,
+  paragraph number, table cell and character range, whichever the format has. A position a
+  format cannot give is absent, never guessed.
 - A table keeps its rows, columns and merged cells.
+- Nothing is dropped in silence. A part a parser meets but cannot read is counted, and the index status
+  names the document and the kind of part.
 - **Embedded pictures** go to OCR. Korean official documents hold approval boxes, seals and whole
   scanned pages as pictures; a text parser alone loses them without a sign. When a picture's
   place in the text is unknown, its text is indexed with the position "picture n of the document".
@@ -305,6 +307,12 @@ Every rule below that a program can check has a test in §6, listed under the sa
   departments and document kinds in the question become filters. Expansion uses the dictionary,
   several wordings, or a hypothetical answer (HyDE); the text of a hypothetical answer is only
   searched with, never shown or cited.
+- **Few and small model steps.** On a PC without a graphics card every model call is a wait the user
+  feels, and a small model errs more often the more it is asked to decide. Code decides what code can:
+  a document number, an article, a date, a document the user picked, a first question with nothing to
+  resolve. Where the model does rewrite, route, split or grade, it returns a small typed answer
+  (`module-ai-api.md` §4.6). Each such step has a fallback without a model — the question as typed,
+  the hybrid route, no split, the passages as ranked — so its failure never ends the question.
 - A route that finds nothing falls back to hybrid search once, and then to "not found".
 
 ### 4.8 Search, fusion, context — S5, S6, S9
@@ -322,6 +330,10 @@ Every rule below that a program can check has a test in §6, listed under the sa
   an older one only when asked for or when the two disagree, marked as such; no single document
   taking all the room while others qualify; within the token budget. When something was left out
   for lack of room, the user is told.
+- **The token budget** is the smaller of two values: the recorded share of the model's context, and what the
+  connected server reads within the recorded wait. The reading speed is measured from the answers that
+  server gives, kept per server and model; until there is one, the recorded first budget is used. A long
+  context that fits in memory can still take minutes to read on a PC without a graphics card.
 
 ### 4.9 Answers and evidence — S0 basic, S9 complete
 
@@ -349,7 +361,9 @@ results uses the same text. Change both or neither.
   fill a gap.
 - **Search by the model** (agentic search): the model may call search and open-passage tools in
   rounds. The tools only read, take the asking person's rights, and follow `module-ai-api.md`
-  §4.8; the number of rounds is limited; anything beyond reading needs the person's approval.
+  §4.8; the number of rounds is limited; anything beyond reading needs the person's approval. It is on
+  only with an answer model it passed the evaluation with; `DECISIONS.md` lists them. With any other
+  model the fixed routes of §4.7 answer, and the screen says so.
 - Two versions that disagree are both shown with their dates; the model does not choose.
 - The output guard (`module-ai-api.md` §4.5) runs on the final text, whatever route made it.
 
@@ -447,7 +461,9 @@ Starting values. No code path uses a value that is not recorded.
 | Candidates, keyword and vector | 50 each | S5 |
 | Fusion constant | 60 | S5 |
 | Passages after reranking | 8 | S6 |
-| Token budget for passages | Half of the model's context | S9 |
+| Share of the model's context for passages | Half | S9 |
+| Longest wait for the model to read them; first budget before a speed is known | 60 seconds; 2,000 tokens | S9, S11 |
+| Answer models allowed to use agentic search | None | S10 |
 | Shared content words in the claim check | 0.3 | S9 |
 | Rounds, correction loop and agentic search | 3 | S9, S10 |
 | Characters under which a PDF page is scanned | 30 | S10 |
@@ -501,6 +517,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.1 transaction | A failure injected at each step leaves the old entries answering and the document marked failed |
 | §4.1 archives | Too many files, too large once unpacked, too deep, a name with `..`: each refused, nothing written outside |
 | §4.2 formats | Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
+| §4.2 nothing dropped | A footnote and a text box in an HWP and a DOCX file are found, or the status names them as not read |
 | §4.2 pictures | A word that exists only in a picture inside an HWP file is found; a two-column scan keeps its reading order |
 | §4.2 isolation | A child that hangs, crashes, returns too much, or uses too much memory: ended, marked failed, the next document parsed; with the network blocked, OCR still starts |
 | §4.3 duplicates | Same file under two names is one entry with two locations; a new version represents its group; a shared paragraph makes no group; undoing a group holds |
@@ -513,11 +530,12 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.6 recipe | Changing each recorded item refuses the stale index; during a rebuild the old one answers; a rebuild stopped halfway changes nothing |
 | §4.6 loading | With the extension failing to load, the app opens, keyword search works, and the cause is shown |
 | §4.7 routes | One question per row reaches its route; an unsure router uses hybrid search |
+| §4.7 model steps | A document number reaches its route without a model call; a rewriting, routing, splitting or grading step that returns nonsense, or nothing, still ends in an answer or "not found" |
 | §4.7 tables and graph | A column that does not exist, SQL text in a value, a write: refused. The sum is calculated by code |
 | §4.8 fallbacks | Without reranker or embedding server the answer arrives and says what was reduced; without the answer model the passages appear as search results |
-| §4.8 context | Duplicate passage once; one document does not take all the room; what is dropped is reported |
+| §4.8 context | Duplicate passage once; one document does not take all the room; what is dropped is reported; with a slow stand-in the budget shrinks to the recorded wait |
 | §4.9 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each removed or marked; with none left, "not found" |
-| §4.9 loops | The correction loop and agentic search stop at the limit |
+| §4.9 loops | The correction loop and agentic search stop at the limit; with a model not on the list agentic search does not start |
 | §4.10 records | Delete-my-records leaves nothing of that person; expiry deletes; the cache does not serve another permission group |
 | §4.11 runner | Against the stand-in: a wrong result is reported as wrong, a crash as an error, not as a score; a changed corpus changes its hash |
 | §5 models | One byte changed in a shipped model: the build fails and the app disables OCR with a message |
