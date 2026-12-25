@@ -42,7 +42,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 | Vector search; 8-bit and 1-bit vectors | §4.6 | S4 | Light |
 | Learned sparse search (SPLADE family) | §4.6 | S10 | Heavy while indexing |
 | Multi-vector search (ColBERT family) | §4.6 | S10 | Heavy; several times the index size |
-| Page-image search (ColPali family) | §4.6 | S10 | Heavy |
+| Page-image search (ColPali family) | §4.6 | S10 | Heavy, and needs PyTorch (§3) |
 | Rank fusion; weighted fusion; metadata profiles | §4.8 | S5 | Light |
 | Reranking by cross-encoder | §4.8 | S6 | Light |
 | Reranking by a chat model or a multi-vector model | §4.8 | S6 | Heavy |
@@ -69,17 +69,33 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 - **More than one representation** (S10): learned sparse, multi-vector (one vector per word, late interaction)
   and page-image search are additional indexes beside the keyword and vector index. Each joins through fusion, takes the same
   permission condition, and is removed with the document.
+- **Learned sparse and multi-vector** can come from one ONNX model (BAAI/bge-m3 and its conversions: sparse weights and one vector per word in one
+  run). Sparse weights are rows `(token, chunk, weight, permission)`; the score is the sum of the products. Vectors per word are kept as 8-bit
+  numbers and compared only for the candidates of the other searches.
+- **Page images** need PyTorch today, which makes the app gigabytes larger: an ADR, or a server app. They need no OCR and find tables and
+  drawings by sight; about 4 seconds a page on a processor with a 1.7B model.
 - One at a time, each measured against the hybrid search already there. Record the index size and the
   indexing time beside the search numbers.
 - **Tests**: For every index in use: permission, scope and removal tests pass; with 1-bit vectors the final order equals the full vectors' order for the candidates.
 
-## 4. Knowledge graph
+## 4. Knowledge graph, contexts, summaries
 
 - **Graph.** Entities and relations are extracted from chunks with a fixed schema. Every node and
   relation points to the chunks it came from, and every chunk to its nodes. One without a source
   chunk is not stored. Groups of closely related entities get a summary (community summary) for questions about
   themes and links across the whole collection; it follows the rules of the summary tree.
+- The schema of the answer lists the kinds of things and the kinds of relations as `enum`; names are accepted only when they
+  stand in the chunk or its headings.
+- **Try ten chunks first and show the human the relations.** A 4B model gave wrong or empty relations for most chunks, at 40 to
+  50 seconds each on a processor. When more than two in ten are wrong, build the graph only from what code can read (letter fields,
+  table rows, references between articles) or with a larger model, and say so. A wrong graph is worse than none.
 - Graph questions run as the typed steps of rule §4.7, never as a query a model wrote.
+- **Contexts** (contextual retrieval): give the model the heading path of the chunk with the document; without it a small model placed a passage in
+  the wrong section. About 7 seconds a chunk with a 4B model on a processor. A run that continues skips chunks already done.
+
+- **Pictures and charts**: ask a small vision model for free lines, `name: number`, one per line, then one sentence on what the picture shows. In a
+  fixed JSON form a 2B model gave wrong names and lost numbers that it read correctly as lines. Compare the numbers with the OCR text of the
+  same picture; one that OCR does not have is left out.
 
 ## 5. Agentic search
 
@@ -137,7 +153,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 ## 8. Docling
 
 A library (MIT) that turns PDF, office files, HTML and pictures into blocks and tables. It reads the user's documents
-each time one is added, so an app that relies on it ships it. Ask the human which use is meant:
+each time one is added, so an app that relies on it ships it. Two uses; the first comes first (§11):
 
 - **In development only**: a dependency group that is not built into the app. Read the evaluation documents with it and with the
   app's parsers, and compare words found, tables and reading order. Good for finding what a parser misses.
@@ -182,3 +198,19 @@ The next paragraph is the same in `rules/module-ai-local.md`. Change both or nei
 - Restore, then ask with the same slot number; the document comes first in the prompt and unchanged. Without the folder, or after a
   failed restore, ask as usual.
 - Keep the file's name with the document's row, in the same transaction, so that removal finds it.
+
+## 11. Parts the agent proposes when their moment comes
+
+The human is not asked about these at the start. The agent watches for the sign, then asks one question in plain words: what
+went wrong, what this part would change, what it costs, and its own recommendation. Without the sign it stays silent.
+
+| Part | The sign | What the agent proposes |
+|---|---|---|
+| Docling in development | The parsers missed text or tables in a PDF or office file, and no fix of our own is in sight | To compare on those files. Nothing changes in the app |
+| Docling in the app | That comparison was clearly better on the human's kind of documents | "Tables in your PDFs are read right with it. The app grows by about <measured size>." |
+| RAGAS | `Evaluation: yes`, the fixed numbers are good, and answers still feel wrong; a strong judge model is there | A second opinion during development |
+| Saved document state | The person asks about the same picked document again after restarts, and reading it takes longer than the recorded wait | "This document need not be read again tomorrow. Its contents then stay on this PC's disk." |
+| Replicas, partitions, sharding | A server app, and search is measured too slow on one server | The smallest step of §9 |
+
+Which document is read whole is never guessed: the person picks it on the screen ("answer from this document only"). If it does not
+fit the token budget, the app says so and searches inside that document instead.

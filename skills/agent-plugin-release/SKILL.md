@@ -245,9 +245,9 @@ REPO_OID = x509.ObjectIdentifier("1.3.6.1.4.1.57264.1.12")    # Source Repositor
 COMMIT_OID = x509.ObjectIdentifier("1.3.6.1.4.1.57264.1.13")  # Source Repository Digest
 
 def get(url: str, accept: str = "application/json") -> dict | None:
-    req = urllib.request.Request(url, headers={"Accept": accept})
+    req = urllib.request.Request(url, headers={"Accept": accept})  # noqa: S310 — fixed https addresses
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:

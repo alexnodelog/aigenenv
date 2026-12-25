@@ -340,7 +340,7 @@ off instead is PROHIBITED.
     stop and report. Do not drop the version check.
   - Publish job on Linux, needing every matrix job:
     1. Download the artifacts and write `SHA256SUMS` with `sha256sum`.
-    2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`.
+    2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
     3. `gh release upload "$TAG" <files> SHA256SUMS`.
     4. `gh release edit "$TAG" --draft=false`.
     5. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.

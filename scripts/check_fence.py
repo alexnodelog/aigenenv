@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Run by the coding agent: says whether its commands really are inside the fence.
 
     uv run .aigenenv/scripts/check_fence.py

@@ -8,7 +8,8 @@ description: Run Standard work from Plan through the acceptance review in the ma
 The orchestrator is the main session. It is the only role that spawns, the only writer of
 `state.md` and `known-issues.md` while it runs, and it edits nothing else: no code, tests,
 `PRD.md` or `PLAN.md`, and it never merges. It reads `PRD.md`, `PLAN.md`, `state.md`,
-`.claude/model-tiers.local.md` and the subagents' return messages; it does not read code.
+`.aigenenv/model-tiers.local.md` and the subagents' return messages; it does not read code.
+The one exception: answers a module rule wants before the plan (`rag-setup` §11, `docgen-setup` §1) go into `DECISIONS.md`, committed alone.
 `state.md` is written with skill `handoff`, at every transition, and committed before the
 step it records is taken.
 
@@ -33,7 +34,8 @@ spawned in this session and its return message has not arrived.
    before anything else.
 2. If `## Plan` records a `Target`, the checkout is on it (`git rev-parse --abbrev-ref HEAD`).
    Otherwise stop and ask.
-3. Read the check commands from `CLAUDE.md`. If it lists none, stop and ask. Confirm
+3. Read the check commands from `CLAUDE.md`. If it lists none and no task is `done`, go on: the first task sets up the tools
+   of the archetype rule's §1 and writes the commands down. If it lists none later, stop and ask. Confirm
    `.claude/agents/planner.md`, `builder.md` and `reviewer.md` exist, each with a Return
    section; if not, stop: nothing can be spawned. Confirm `CLAUDE.md` imports an
    archetype rule (`@rules/<archetype>.md`) or the project's own `rules/<project>.md`; if
@@ -101,7 +103,7 @@ that already has a branch keeps it: once `planned` again it continues there thro
 No new task starts while any task is `merged` with its check not yet passed, `unverified`
 after its merge, or `integration failed` — except the fix tasks recorded for that
 integration failure (§8). Otherwise take the next `planned` task whose `blocked by` tasks are all
-`done`. If every `PLAN.md` task is `done`, go to §9. If it and another such task name each
+`done` and whose live checks the human has reported as passed (recorded under the task they check). If every `PLAN.md` task is `done`, go to §9. If it and another such task name each
 other under `parallel with`, confirm from
 `PLAN.md` that neither blocks the other, directly or through other tasks, and that their file
 scopes share no path (a directory covers every path under it). If so, start both — each
@@ -160,7 +162,7 @@ in this session, for the return check. If the session ends before the return, §
    `PLAN.md`, or from a `Human` entry `effort: <tier>` recorded in answer to `STRUCK_OUT`.
    Reviewer: `deep` in `adversarial` mode, `standard` in `check` mode, which includes merge
    checks and the acceptance review.
-2. Read `.claude/model-tiers.local.md` if it exists, and take its line `<tier>: <value>`.
+2. Read `.aigenenv/model-tiers.local.md` if it exists, and take its line `<tier>: <value>`.
    Pass the value as the spawn's model only when it is one lowercase word
    (`^[a-z]+$`) — an alias. A full model id, or anything else, is not passed; tell the
    human that line is malformed. No file, or no line for the tier → pass no model: the

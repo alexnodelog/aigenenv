@@ -218,7 +218,8 @@ In the publish job, after the artifacts are downloaded into `out/`:
     cd out
     sha256sum -- * > ../SHA256SUMS
     mv ../SHA256SUMS .
-    gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file ../notes.md
+    PRE=""; case "$TAG" in v0.0.*) PRE="--prerelease" ;; esac  # the walking skeleton
+    gh release create "$TAG" --draft --verify-tag $PRE --title "$TAG" --notes-file ../notes.md
     gh release upload "$TAG" -- *
     gh release edit "$TAG" --draft=false
     mkdir ../check && cd ../check
@@ -284,7 +285,8 @@ git log "$range" --format='%H %s'
 git log "$range" --format='%B' | grep -E '^BREAKING CHANGE:' || true
 ```
 
-- No previous tag: `v0.1.0`.
+- No previous tag: `v0.0.1` for the walking skeleton (rule §5.4), with the same number in the project's version field; `v0.1.0` when
+  the archetype releases no skeleton. After a `v0.0.z` the first real release is `v0.1.0`.
 - A subject with `!` before the colon (`feat!:`, `refactor(x)!:`) or a `BREAKING CHANGE:`
   footer raises major. Before 1.0.0 it raises minor instead.
 - Otherwise any `feat` raises minor, and anything else raises patch.

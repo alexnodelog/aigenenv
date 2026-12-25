@@ -53,6 +53,8 @@ full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: t
 a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
 reason on the same line.
 
+Ruff's `extend-exclude` lists the folders `project-setup` copies, `.aigenenv` and the coding agent's own such as `.claude`: their files are not the project's code.
+
 A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
 <reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
 the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` §11).

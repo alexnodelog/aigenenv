@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Says whether everything changed since a commit is inside the task's file scope.
 
     uv run .aigenenv/scripts/check_scope.py --base <BASE> --scope src/app/report.py tests/ --delete src/app/old.py
@@ -9,6 +12,7 @@ A change of more than 400 lines, lockfiles aside, is reported but does not fail.
 import argparse
 import subprocess
 import sys
+from pathlib import Path
 
 LARGE = 400
 LOCKFILES = ("uv.lock", "pnpm-lock.yaml")
@@ -36,12 +40,16 @@ def covers(scope: list[str], path: str) -> bool:
     return any(path == entry or path.startswith(f"{entry}/") for entry in scope)
 
 
+def new_files() -> list[str]:
+    """Files git does not follow yet and does not ignore."""
+    return [path for path in git("ls-files", "--others", "--exclude-standard", "-z").split("\0") if path]
+
+
 def changes(base: str) -> dict[str, str]:
     """Path → A, M, D or T. A rename is a deletion and a new file."""
     fields = git("diff", "--no-renames", "--name-status", "-z", base).split("\0")
     found = dict(zip(fields[1::2], fields[0::2], strict=False))
-    new = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")
-    return found | {path: "A" for path in new if path}
+    return found | dict.fromkeys(new_files(), "A")
 
 
 def links(base: str) -> list[str]:
@@ -57,6 +65,12 @@ def changed_lines(base: str) -> int:
             added, removed, path = row.split("\t", 2)
             if added != "-" and path.rsplit("/", 1)[-1] not in LOCKFILES:
                 total += int(added) + int(removed)
+    for path in new_files():
+        file = Path(path)
+        if file.name not in LOCKFILES and file.is_file() and not file.is_symlink():
+            data = file.read_bytes()
+            if b"\0" not in data:  # git counts no lines in a binary file either
+                total += len(data.splitlines())
     return total
 
 

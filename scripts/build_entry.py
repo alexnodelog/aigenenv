@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Writes the entry file the coding agent reads, from .aigenenv/entry.md and the rule files.
 
 Run after changing .aigenenv/entry.md or a rule:  uv run .aigenenv/scripts/build_entry.py

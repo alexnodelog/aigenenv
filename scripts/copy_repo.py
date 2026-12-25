@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Makes, brings back and removes the copies of the repository that builders and reviewers work in.
 
     uv run .aigenenv/scripts/copy_repo.py make <task id> --at <commit> --task

@@ -197,7 +197,7 @@ B. No, not now. The app is built with the default parts and values, and says tha
 
 ## 8. RAGAS beside the runner
 
-Only when the human chose it (skill `rag-setup` §11). It adds judged scores such as faithfulness, answer relevancy and context
+Only when the human agreed to it (skill `rag-techniques` §11). It adds judged scores such as faithfulness, answer relevancy and context
 recall. `rag_eval` stays: the fixed numbers, figures, dates, positions and permissions are counted by code, which RAGAS does not do.
 
 - Add it to a dependency group of its own (`uv add --group ragas ragas`), about 0.6 GB. The boundary check fails when a shipped module

@@ -83,6 +83,26 @@ def test_a_large_change_is_reported_but_passes(repo):
     assert "LARGE: 499 " in text
 
 
+def test_new_files_count_before_they_are_added(repo):
+    write(repo, "src/app/new.py", "a = 1\n" * 500)
+    write(repo, "pnpm-lock.yaml", "x\n" * 5000)
+    (repo / "src/app/icon.png").write_bytes(b"\0\n" * 900)
+    before = scope(repo, "--scope", "src/app", "pnpm-lock.yaml")
+    assert "LARGE: 500 " in before[1]
+    git(repo, "add", "-A")
+    assert scope(repo, "--scope", "src/app", "pnpm-lock.yaml") == before
+
+
+@pytest.mark.parametrize("name", [file.name for file in sorted(SCRIPTS.glob("*.py"))])
+def test_a_script_leaves_nothing_in_a_python_project(repo, name):
+    write(repo, "pyproject.toml", '[project]\nname = "app"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n')
+    commit(repo)
+    # What it answers does not matter here; uv would write uv.lock and .venv before the script starts.
+    subprocess.run(["uv", "run", f".aigenenv/scripts/{name}"], cwd=repo, capture_output=True, check=False)
+    left = [path for path in git(repo, "status", "--porcelain", "--ignored").splitlines() if "__pycache__" not in path]
+    assert left == []
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a right most Windows accounts do not have")
 def test_a_new_symbolic_link_fails(repo):
     (repo / "src/app/link").symlink_to("/etc")

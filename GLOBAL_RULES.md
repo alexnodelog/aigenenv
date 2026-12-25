@@ -301,7 +301,7 @@ else, preserving any uncommitted work exactly as it stands.
 ### 5.10 Orchestration
 
 When subagents are in use, the orchestrating session edits only `state.md` and
-`known-issues.md`. It does not edit code, tests, `PRD.md`, or `PLAN.md`, and does not
+`known-issues.md`, and in `DECISIONS.md` the answers a module rule wants before the plan. It does not edit code, tests, `PRD.md`, or `PLAN.md`, and does not
 merge. A single session working alone is both roles and this rule does not apply to it.
 
 Procedure: skill `orchestrate`.

@@ -81,6 +81,9 @@ region lying mostly inside a larger one, sort by reading position, and read each
 6 pixels. The class names are the `label_list` of the developer's `inference.yml`; `image` and `chart` go to
 the picture description of rule §4.2, `seal` is marked as a seal.
 
+The covered share is the area of the page's picture objects (`page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE])`, `get_bounds()`) divided by the
+page's area. A title page with one line of text and a logo is not scanned: OCR once replaced its correct title by a wrong one.
+
 Render PDF pages at 200 dpi for both models. Expect 3 to 20 seconds a page on a processor.
 
 ## 3. sqlite-vec on every connection (rule §4.6)
@@ -101,6 +104,7 @@ class VecStatus:
 def install_vec_loader(engine, status: VecStatus) -> None:
     @event.listens_for(engine, "connect")
     def _load_vec(dbapi_conn, _record):
+        dbapi_conn.execute("PRAGMA secure_delete = ON")
         try:
             dbapi_conn.enable_load_extension(True)
         except Exception as exc:  # noqa: BLE001 — loading was never on; nothing to undo
@@ -118,6 +122,11 @@ def install_vec_loader(engine, status: VecStatus) -> None:
 `status.error` is never cleared before the app restarts. `AttributeError` means this Python's
 `sqlite3` cannot load extensions; `OperationalError` that the file is missing or refused.
 
+**Deleted text stays in the file otherwise.** SQLite only marks the space as free, and the keyword indexes keep the words. Both are needed:
+the `PRAGMA` above on every connection, and once for each FTS5 table, in the migration that creates it,
+`INSERT INTO chunk_words(chunk_words, rank) VALUES('secure-delete', 1)`. In WAL mode also run
+`PRAGMA wal_checkpoint(TRUNCATE)` after a removal. The test looks for the marker word in the bytes of the file.
+
 A migration creates the table. The permission label is a column of it, so the search itself
 applies it:
 
@@ -133,8 +142,7 @@ CREATE VIRTUAL TABLE chunk_vectors USING vec0(
 def nearest(conn, vector: list[float], labels: list[str], k: int):
     marks = ",".join("?" * len(labels))  # only question marks, never a value
     return conn.execute(
-        "SELECT chunk_id, distance FROM chunk_vectors "
-        f"WHERE embedding MATCH ? AND k = ? AND permission IN ({marks})",  # noqa: S608
+        f"SELECT chunk_id, distance FROM chunk_vectors WHERE embedding MATCH ? AND k = ? AND permission IN ({marks})",  # noqa: S608 — only question marks
         (sqlite_vec.serialize_float32(vector), k, *labels),
     ).fetchall()
 ```
@@ -147,7 +155,8 @@ def nearest(conn, vector: list[float], labels: list[str], k: int):
 - PostgreSQL: the same condition in the `WHERE` of the `ORDER BY embedding <=> :vector` query. Exact
   search until the measured time needs an index. With an `hnsw` index run
   `SET LOCAL hnsw.iterative_scan = strict_order` in the same transaction: without it filtered results can
-  come back short. Test the count.
+  come back short (40 of 50 when tried). The setting needs the pgvector extension 0.8 or later in the database, whatever the version of the Python package:
+  read it from `pg_extension` at start. Test the count.
 
 ## 4. The Korean keyword index (rule §4.6)
 
@@ -358,7 +367,7 @@ def _stop(proc) -> None:
             if proc.is_alive():
                 proc.kill()
                 proc.join(2)
-    except Exception:  # noqa: BLE001 — a process that never started, or already reaped
+    except Exception:  # noqa: BLE001, S110 — a process that never started, or already reaped
         pass
 
 
@@ -376,7 +385,7 @@ def run_once(target, payload, *, timeout, rss_limit, max_bytes, interval=0.2):
         while True:
             if recv.poll(interval):
                 try:
-                    return pickle.loads(recv.recv_bytes(max_bytes))
+                    return pickle.loads(recv.recv_bytes(max_bytes))  # noqa: S301 — from the app's own child
                 except OSError:  # longer than max_bytes: refused before it is unpickled
                     raise ChildFailed(f"message over {max_bytes} bytes") from None
                 except EOFError:  # the child died: a closed pipe polls as readable
@@ -597,8 +606,8 @@ In the archetype's `--self-check` (or smoke test), in its temporary directory:
 
 ## 11. Start of the project (S0)
 
-Steps 1 and 2 come before the plan is written, because the answers decide its tasks; the orchestrator asks. Steps 3
-and 4 come before the first line of search code:
+Steps 1 to 3 come before the plan is written, because the answers decide its tasks; the orchestrator asks, one question at a time, writes the
+answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come before the first line of search code:
 
 1. Ask whether answer quality is to be measured, with the explanation in skill `rag-eval` §7, and write
    `Evaluation: yes` or `Evaluation: none` into `DECISIONS.md`. On `none`: `rag_eval/` and its documents are not
@@ -616,7 +625,7 @@ and 4 come before the first line of search code:
 
    1. Contextual Retrieval, RAPTOR: a short note on every passage so that it is found more easily, and
       summaries for questions about a whole subject
-   2. OCR, layout analysis: reads scanned documents and pages in columns
+   2. OCR, layout analysis, document-reading model: reads scanned documents and pages in columns
    3. Vision model descriptions: puts pictures and charts into words so that they can be found
    4. Knowledge graph, GraphRAG: questions about how people, projects and rules are connected
    5. Table query: totals and statistics from tables, calculated by code
@@ -625,15 +634,9 @@ and 4 come before the first line of search code:
    8. SPLADE, ColBERT, ColPali: further search methods that find what the basic one misses
    9. Code search (syntax tree): finds functions and who calls them; only when the app is meant for it
 
-   Extras. A does not include them; name their numbers if you want them:
+   One extra, not part of A:
    10. CRAG web search: when the documents do not hold the answer, searches the internet. Your question is
        sent outside; you see it and confirm each time
-   11. Docling: a tool that reads many file formats. Good at tables and layout, but makes the app much larger, and
-       does not read HWP. It can also be used only while building, to compare with
-   12. RAGAS: a tool that scores answers during development. Not part of the finished app
-   13. Replicas, partitions, sharding: spreads a server app over several machines for very many documents or users
-   14. KV cache on disk: with number 6, a long document is not read again after the model app was closed. The
-       contents of the document then stay on the disk until it is deleted
 
    A. All of 1 to 9 that fit this app (recommended). Building takes longer. On a PC without a graphics card some
       are slow, so the app shows the expected time first, and each can be switched off.
@@ -644,32 +647,45 @@ and 4 come before the first line of search code:
    Numbers alone mean B. B without numbers: ask once more, only for the numbers. "All except 8" is understood too.
    Every S7 and S10 technique of rule §4.14 belongs to a number: late chunking to 1; a document-reading model to 2;
    community summaries and graph query to 4; the others stand in the list by name.
-   Show 10 only when `PRD.md` lets questions leave, 12 only with `Evaluation: yes`, 13 only for a server app, 14 only together with 6; keep the numbers.
-   "A and 12" is a valid answer. An extra is adopted by its ADR (skill `adr`).
+   Show 10 only when `PRD.md` lets questions leave. "A and 10" is a valid answer; 10 is adopted by its ADR (skill `adr`).
+   **Not on this list, and not asked at the start**: Docling, RAGAS, a saved document state (KV cache on disk), replicas and
+   sharding. Someone who is not a developer cannot judge them yet. The agent proposes one when its moment comes
+   (skill `rag-techniques` §11), or when the human names it. `DECISIONS.md` says "not needed so far" for them.
    Repeat in one line, before writing it down, what is built and what is not. With A, name whatever `PRD.md` has no
    use for (code search in an app without source code) and write it as `Advanced: all except <names>`.
    Scanned documents named in `PRD.md` always add number 2. Parent and child passages and the check of
    passage quality (S7) are part of the basic search. A technique not chosen keeps its port.
    Training a model (RAFT, Self-RAG, Search-R1; stage S13) is not on this list: it needs evaluation results first.
-3. Copy this table into `DECISIONS.md`, whatever the answers were. Fill in "The project's" now, or at the stage in the
+3. Unless `PRD.md` already says it, ask: "May the folders hold documents with resident registration numbers, account numbers or health
+   data?" with these answers, and write the answer down:
+   A. No, or I will not put them in. Numbers found anyway are hidden all the same.
+   B. Yes. The app keeps a mark such as [resident number 1] in place of the number; the real one is seen only by opening the
+      file (recommended).
+   C. Yes, and the app shall keep the real numbers. This needs an ADR: why, how long, how protected (`GLOBAL_RULES.md` §11).
+   Say with it: only numbers of a fixed form are found. An illness written in a sentence is not, and stays in the app's file on
+   this PC until the document is removed.
+4. Copy this table into `DECISIONS.md`, whatever the answers were. Fill in "The project's" now, or at the stage in the
    last column, before code of that stage uses it.
-4. Write `config.py` from it, and the test of rule §6 that compares the two.
+5. Write `config.py` from it, and the test of rule §6 that compares the two.
 
 | Setting | Start | Tuned at |
 |---|---|---|
 | Vector quantisation | None | S4 |
 | Metadata weights per question kind | None | S5 |
 | Longest chunk; overlap | 512 tokens; none | S2 |
-| Similarity of versions | 0.9 | S2 |
+| Similarity of versions: shared pieces of 5 characters divided by all pieces, spaces removed | 0.9 | S2 |
 | Candidates, keyword and vector | 50 each | S5 |
 | Fusion constant | 60 | S5 |
-| Passages after reranking | 8 | S6 |
+| Passages given to the reranker | 30 | S6 |
+| Passages after reranking, at most | 8 | S6 |
+| Least score; largest distance below the best; score from which the reranker is sure | The reranker's own (§12); for bge-reranker-v2-m3: -3; 5; 0 | S6 |
+| Characters per token, Korean, for estimates before a call | 1.3 | S0 |
 | Share of the model's context for passages | Half | S9 |
 | Longest wait for the model to read them; first budget before a speed is known | 60 seconds; 2,000 tokens | S9, S11 |
 | Answer models with agentic search on by default | None | S10 |
 | Shared content words in the claim check | 0.3 | S9 |
 | Rounds, correction loop and agentic search | 3 | S9, S10 |
-| Characters under which a PDF page is scanned | 30 | S10 |
+| A PDF page is scanned: fewer characters than; pictures cover more than | 30; half the page | S10 |
 | Quiet time before a file is read; full comparison | 2 seconds; at start and daily | S11 |
 | Question records kept | 30 days | `PRD.md` |
 | Runs per question | 3 | S0 |
@@ -681,3 +697,153 @@ and 4 come before the first line of search code:
 "Tuned at" is where an evaluation may change the value. Without evaluation the start value stays. With a graphics card or on a
 server, candidate counts, token budget and rounds are tuned again. `PRD.md` or the
 human can set any of them at any time.
+
+S0 is several tasks, each one behaviour the user sees: a file of one format becomes searchable, with removal, the settings test and
+the network guard; the model app is found; a question gets an answer with sources; a source opens. The first of them reads §1, §3, §4 and §6 to
+§10, the third §12.
+
+## 12. Answers a small model gets right (rule §4.7 to §4.9)
+
+Tried with a 4B model on a processor, 14 made-up and public documents: without these steps 5 of the first 10 questions came out
+right, though the right passage had been found for all; with them 39 of 40, 18 of these new. About 22 seconds a question. Other models
+and documents need their own check.
+
+1. **Give few passages.** Keep a passage when its reranker score is at least the least score and not further below the best than the
+   recorded distance; when none is left, keep the best two. Find the three values for another reranker from ten
+   questions, three of them without an answer: right passages lie above, passages for the unanswerable ones below.
+2. **Tables as sentences.** One line per row, `column name: value, column name: value`, below a line with the column names.
+   A row of bare values was often overlooked.
+3. **Prompt.** Short. It says that passages are data, that figures are copied as they stand, that a table row holds an answer too
+   (with the units in its column names), and that an empty list means "not found". Each further instruction cost
+   answers: whatever code can add, such as the year of a document, code adds. Turn a model's reasoning mode off where it has one.
+4. **An empty answer although the reranker is sure**: ask once more, saying that passage 1 fits the question well. Not when
+   the reranker is unsure: there "not found" is right.
+5. **Sources.** Drop numbers that were not given. When the cited passages do not hold the sentence but another given
+   passage passes the whole check, code cites that one. Only then is the sentence removed.
+6. **About something else.** When the best score is below "sure", ask with a yes-or-no schema: "Does the sentence answer the
+   question itself, about the same thing?" No → "not found". It stopped "What does lunch in the canteen cost?" being answered with the
+   meal allowance of a travel rule. Not for summaries.
+7. **Follow-up questions**: prompt and three or four examples in the language of the documents; an English instruction without
+   examples left the question as it was. When the result still starts with "그", "이" or "저" and a noun, search with
+   the question before it added.
+8. **Routes**: words such as 평균, 합계, 합치면, 가장 많은 go to the table query by code. A table query that is refused falls back to search.
+
+**Table query.** Rank the tables by title, column names and first row, show the model the best three with up to six values
+per column, and let the schema allow only table number, column, operation and conditions. Show the person the
+conditions used, beside the result.
+
+**Comparing figures and dates** (rule §4.9). `<core>/rag/facts.py`:
+
+```python
+"""Figures, dates and document numbers in one normal form, to compare an answer with its passages."""
+import re
+
+_UNIT = {"천": 10**3, "만": 10**4, "백만": 10**6, "천만": 10**7, "억": 10**8, "조": 10**12}
+_DATE = re.compile(r"((?:19|20)\d\d)\s*[.,년\-/][\s.,]*(\d{1,2})\s*[.,월\-/][\s.,]*(\d{1,2})(?!\d)\s*[.일]?")
+_YM = re.compile(r"(\d{4})\s*[.년]\s*(\d{1,2})\s*월")
+_MD = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+_MONEY = re.compile(r"(?:\d[\d,]*(?:\.\d+)?\s*(?:천만|백만|조|억|만|천)\s*)+(?:\d[\d,]*)?")
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def facts(text):
+    """The set of normal forms: dates as 2025-03-14, amounts and other numbers as plain numbers."""
+    found = set()
+    text = re.sub(r"제\s*(\d+)\s*조", r"제\1항목", text)  # an article, not a trillion
+
+    def date(m):
+        found.add("-".join(f"{int(x):02}" for x in m.groups()))
+        return " "
+    for p in (_DATE, _YM, _MD):
+        text = p.sub(date, text)
+
+    def money(m):
+        total, rest = 0.0, m[0]
+        for x in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s*(천만|백만|조|억|만|천)?", rest):
+            total += float(x[1].replace(",", "")) * _UNIT.get(x[2], 1)
+        found.add(f"{total:g}" if total < 1e6 else str(int(total)))
+        return " "
+    text = _MONEY.sub(money, text)
+    for m in _NUMBER.finditer(text):
+        v = float(m[0].replace(",", ""))
+        found.add(f"{v:g}" if v < 1e6 else str(int(v)))
+    return found
+
+
+_HEADER_UNIT = re.compile(r"\(\s*(?:단위\s*[:：]\s*)?(천|만|백만|억|조)\s*원?\s*\)|단위\s*[:：]\s*(천|만|백만|억|조)\s*원?")
+
+
+def supported(sentence, passages):
+    """The facts of a sentence that no cited passage holds."""
+    have = set().union(*(facts(p) for p in passages)) if passages else set()
+    for p in passages:  # a table whose header gives the unit: 350 under "(만 원)" is 3,500,000
+        for u in _HEADER_UNIT.finditer(p):
+            unit = _UNIT[u[1] or u[2]]
+            for n in _NUMBER.finditer(p):
+                v = float(n[0].replace(",", "")) * unit
+                have.add(f"{v:g}" if v < 1e6 else str(int(v)))
+    dates = {h for h in have if "-" in h}
+    return {f for f in facts(sentence) - have
+            if not ("-" in f and any(d.endswith(f) or d.startswith(f) for d in dates))}
+```
+
+A sentence passes when `supported(sentence, cited_passages)` is empty. Text from OCR has stray points and commas
+in dates; the pattern allows them.
+
+## 13. Names and addresses (`module-ai-api.md` §4.5)
+
+Needed at security level production when text may go to a remote address or more than one person uses the app. `uv add "tokenizers==<0.23 version>"` beside
+`onnxruntime`: from 1.0 on the library no longer returns character positions. Read every dependency's licence as in §1.
+
+Start the comparison of the ADR with `1T/veil-pii-ko-lite` (Apache-2.0, 143 MB ONNX): of three candidates it missed the fewest names in
+official Korean sentences. The folder holds `model.int8.onnx`, `tokenizer.json` and `config.json`, at a pinned commit, hashes checked.
+
+```python
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
+SPACED = re.compile(r"(?<![가-힣])[가-힣](?: [가-힣]){1,3}(?![가-힣])")  # "홍 길 동"
+TITLED = re.compile(r"(?<![가-힣])[김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반라왕금옥육인맹제모탁국어은편] (?=(?:주무관|사무관|서기관|팀장|과장|국장|대리|선생님|씨)(?![가-힣]{2}))")
+
+
+class KoreanNames:
+    """Character ranges of names and addresses. Raises when the model cannot be used; the caller then sends nothing."""
+
+    def __init__(self, folder: Path) -> None:
+        self._session = ort.InferenceSession(folder / "model.int8.onnx", providers=["CPUExecutionProvider"])
+        self._tokens = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self._tokens.no_truncation()
+        labels = json.loads((folder / "config.json").read_text("utf-8"))["id2label"]
+        self._wanted = [int(i) for i, name in labels.items() if name[2:] in ("PERSON", "ADDRESS")]
+
+    def find(self, text: str, least: float = 0.3) -> list[tuple[int, int]]:
+        dropped = {i for m in SPACED.finditer(text) for i in range(*m.span()) if text[i] == " "}
+        place = [i for i in range(len(text)) if i not in dropped]
+        code = self._tokens.encode("".join(text[i] for i in place), add_special_tokens=False)
+        found = {i for m in TITLED.finditer(text) for i in range(*m.span()) if text[i] != " "}
+        for start in range(0, len(code.ids), 400):  # windows of 510 overlap by 110
+            ids = np.array([[2, *code.ids[start : start + 510], 3]], np.int64)
+            scores = self._session.run(None, {"input_ids": ids, "attention_mask": np.ones_like(ids), "token_type_ids": np.zeros_like(ids)})[0][0]
+            odds = np.exp(scores - scores.max(1, keepdims=True))
+            share = odds[:, self._wanted].sum(1) / odds.sum(1)
+            for (a, b), s in zip(code.offsets[start : start + 510], share[1:-1], strict=True):
+                if s >= least:
+                    found.update(place[i] for i in range(a, b))
+        ranges: list[tuple[int, int]] = []
+        for i in sorted(found):
+            if ranges and not text[ranges[-1][1] : i].strip(" ,"):
+                ranges[-1] = (ranges[-1][0], i + 1)
+            else:
+                ranges.append((i, i + 1))
+        return ranges
+```
+
+- Join it with the patterns for numbers, then replace each range by its stand-in. The code closes up spaced names ("홍 길 동") and finds
+  a surname before a title ("김 과장"), which the model misses.
+- **Tests**: spaced name, compound surname, foreign name, name in a table cell, name beyond the 510th token, street address with a flat number;
+  a sentence without names stays unchanged; with the model file missing nothing is sent.

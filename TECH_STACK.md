@@ -958,7 +958,7 @@ and an ADR.
 | Archetypes | `pc-app-python`; `web-python`, `web-api` for a shared server. One Python engine for both | — | A second engine in TypeScript; `web-static`, `mobile` |
 | Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; uploaded files | A document store, web pages, a database, each behind an adapter | — |
-| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse, multi-vector and page-image models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling accepts it |
+| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse and multi-vector models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling or page-image search accepts it |
 | HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
 | HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
@@ -982,6 +982,29 @@ and an ADR.
 | Orchestration | Project code | LangChain or LlamaIndex, core package only, by ADR | Their hosted integrations |
 | Evaluation | Project code inside the app's repository | RAGAS (Apache-2.0) beside it, in development only | A hosted evaluation service; a framework in the shipped app |
 | Training (stage S13) | — | sentence-transformers (Apache-2.0) for embedding and reranking models; TRL with PEFT (both Apache-2.0) for answer and search models; in a separate project | A training library in the shipped app; a hosted training service for work documents |
+
+**A small app was built from the rule and the skills, 2026-12-25, Linux, 4 cores, no graphics card.** Models: Qwen3-4B (Q4),
+Qwen3-Embedding-0.6B, bge-reranker-v2-m3. 14 documents (HWPX, DOCX, XLSX, PDF, PNG, ZIP, text), 156 chunks, indexed in 108
+seconds. 39 of 40 questions right, 22 seconds in the middle; 18 of the 40 were written after the settings. The one miss is a table
+in a PDF. Table query 5 of 5, correction loop, agentic search and whole document worked; relations for the graph from the 4B
+model were mostly wrong. Deleted text stayed in the SQLite file until `secure_delete` and FTS5's `secure-delete` were both on. A
+query instruction for the embedding model changed nothing here. A `llama-server` built without the processor's own instructions
+wrote about 1 token a second, the same version built for it about 7: use the developer's release, which picks at run time.
+
+**The parts the small app had left out, tried 2026-12-25 on the same PC.** Small samples; they show that a part works, not how good it is.
+
+| Part | Result |
+|---|---|
+| Learned sparse and multi-vector, `gpahal/bge-m3-onnx-int8` (MIT, 570 MB, a third party's ONNX of BAAI/bge-m3) | 156 chunks in 19 seconds, both at once. On 27 questions the right passage came first 20 and 21 times, plain vectors 20. Multi-vector takes 29 MB as 8-bit numbers against 0.6 MB for plain vectors |
+| Page images, `VAGOsolutions/SauerkrautLM-ColQwen3-1.7b-Turbo-v0.1` (Apache-2.0, 2.8 GB) | 4 seconds a page; the right one of 8 Korean pages came first for 7 of 8 questions. Needs PyTorch: its conversion to ONNX failed |
+| Names and addresses | Below, "Named-entity models" |
+| Picture descriptions, Qwen3-VL-2B (Q4) on `llama-server` | 8 to 27 seconds a picture. Numbers of a bar chart right as free lines, wrong or missing in a fixed JSON form |
+| PostgreSQL 16 with pgvector 0.6.2 | Permission filter and word search work. A filtered `hnsw` search returned 40 of 50 rows; the setting that mends it needs pgvector 0.8 |
+| Tuning `multilingual-e5-small` | 18 steps on 70 pairs in 14 seconds on the processor. Shows only that it runs |
+| Window (PySide6, no real screen) | Answer, sources and the marked place on the PDF page. Loading the word analyser from a thread stopped the window for about 1.7 seconds; loaded at start, 27 ms |
+| MCP, `mcp` 2.4.1 | One read-only search tool listed and called |
+
+Still not tried: a remote server, a graphics card, Search-R1-style training, a real Windows screen.
 
 **Docling and RAGAS, tried 2026-12-25 on Linux.** Docling 2.159.2: 6.1 GB installed with the graphics-card build of PyTorch, models
 0.5 GB; three Korean PDFs, 99 to 100% of the words, tables found, 1 to 12 seconds for up to three pages without a graphics card;
@@ -1076,7 +1099,7 @@ PEFT, Search-R1 Apache-2.0; onnxruntime-gpu 1.32.0, -openvino 1.24.1, -windowsml
 onnxruntime-directml is not named: its last release was in March 2026, and Microsoft's Windows ML page
 calls DirectML legacy. In sqlite-vec 0.1.9 a 1-bit first pass over 5,000 made-up vectors, then
 ordering 200 candidates by the full vectors, returned the same ten results as exact search. The
-graphics-card packages, multi-vector and page-image search and all training are untried here; the
+graphics-card packages are untried here; the other parts were tried on small samples only (§7.1); the
 "light" and "heavy" notes of the rule are judgement, not measurement, so the rule lets no app
 refuse a technique by them: the app measures a sample and the user decides. Reinforcement learning
 of a search policy is published for 3B and 7B models (Search-R1, arXiv 2503.09516).
@@ -1118,6 +1141,9 @@ its author reports 22% of real utterances with something missed) and
 text only). All figures are the authors' own. Names written with spaces ("홍 길 동"), common in
 official documents, cost the first one 61 points, so spacing is normalised first. None is a
 Default: the first project that needs one compares them on its evaluation documents.
+Tried on 25 December 2026 with 35 made-up names and addresses in official sentences and 15 sentences without any: the first
+found 33 whole with no false mark, the other two 29 each, the last with two false marks; 3 to 11 ms a sentence. What the first
+missed were "홍길동", the usual specimen name, and "김 과장". `tokenizers` 1.0 no longer returns character positions, so 0.23 is used.
 
 **PostgreSQL ranking.** `ts_rank_cd` is not BM25. pg_textsearch (PostgreSQL licence) adds BM25 but
 Neon does not offer it; Neon retired pg_search in September 2026 and offers its own
@@ -1388,20 +1414,25 @@ converted afterwards (arXiv 2603.03305: 1B, arithmetic, 15% to 39%); another fou
 correct content too (arXiv 2609.23742, 14 small tasks). Neither is about long Korean text. Here writing freely
 first took half as long again and left facts out.
 
-**Measured with small models** (25 December 2026; 4 processor cores, no graphics card, llama.cpp; Qwen3.5 4B and 9B and Gemma 4 E4B,
-4-bit, all Apache-2.0; two made-up Korean reports of 13 and 17 facts; one or two runs each, read by Claude, so a direction and
-not a statistic):
+**Measured with small models** (25 December 2026; 4 processor cores, no graphics card, llama.cpp; Qwen3.5 4B and 9B and
+Gemma 4 E4B, 4-bit, all Apache-2.0; made-up Korean reports of 13 to 19 facts; read by an AI, so a direction and not a
+statistic):
 
 | Way | What happened |
 |---|---|
-| Raw notes, whole document in one call (4B) | 7 to 12 figures that did not belong in each of four documents; missing budget and end date marked in none |
-| Fact list, whole document in one call | 4B: a figure beside the wrong year, facts left out, the same sentences in two parts. 9B and Gemma: figures right, 9B repeated itself |
-| Free writing, then a schema (4B) | 160 seconds against about 90; facts left out; "all 1,248 are over 15 years old" (62% are) |
-| Part by part, only that part's facts, compared by code, failed parts sent back | All facts right in all eight documents of the three models; 0 to 4 repeats |
-| Part by part with slots, digits forbidden | Figures right, sentences broken: units doubled, "243건년 고장 신고", 9B wrote nonsense for a whole part |
+| Raw notes, whole document in one call (4B, 4 documents) | 7 to 12 figures that did not belong in each; missing budget and end date marked in none |
+| Fact list, whole document in one call | 4B: none of 6 usable. Gemma: one of 12 left a fact out, and missing values stood under a wrong name or were not marked |
+| Free writing, then a schema (4B) | 160 seconds against about 90; facts left out |
+| Part by part with slots, digits forbidden | Figures right, sentences broken: "243건년 고장 신고"; 9B wrote nonsense for a whole part |
+| Part by part, compared by code, failed parts sent back | Every figure right and every gap marked in all 60 documents. Read closely, 4B put right figures into wrong sentences: a monthly average called a daily one, a rate called a share of the budget |
+| The same, with checks for such words and a second look at the meaning | The look found most of the rest: causes the facts do not hold, one count called another. On 18 chosen sentences Gemma found 7 of 8 wrong ones and doubted none of 10 right ones; 4B found 5 and doubted 2. 9B passed two invented effects of its own |
 
-Missing values: small models dropped the mark or wrote "[확인 필요: 이름]", so code writes that sentence. A document of a page and a half
-took one to three and a half minutes; 9B read 30 to 40 tokens a second and wrote 3.
+Reading notes: asked for all facts, small models ran on until the limit; asked for the kind's own names, passage by passage, Gemma got 56 of 61
+values from four made-up memos, and the rest were empty, incomplete or shown as two.
+
+Missing values: small models dropped the mark or wrote "[확인 필요: 이름]", so code writes that sentence. A page and a half took
+Gemma 1 to 2 minutes to write and 1.5 to 2.5 to look over; 4B 4 to 7 in all; 9B 5 to 10. Of the small ones Gemma wrote and judged
+best here. The rules name no model.
 
 **Style examples** help structured writing more than free prose, and more examples add little
 (arXiv 2509.14543). Hence three to start with.

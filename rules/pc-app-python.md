@@ -40,6 +40,8 @@ full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: t
 a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
 reason on the same line.
 
+Ruff's `extend-exclude` lists the folders `project-setup` copies, `.aigenenv` and the coding agent's own such as `.claude`: their files are not the project's code.
+
 ---
 
 ## 2. Prerequisites
@@ -52,7 +54,7 @@ reason on the same line.
 | binutils | System, Linux only |
 | Inno Setup (`iscc`) | System, Windows only |
 | `appimagetool` and the AppImage runtime | System, Linux only, unless the ADR chose `.tar.gz`. A tagged release of `appimagetool`, never `continuous`, plus the runtime from a dated release passed with `--runtime-file`; versions and SHA-256 of both recorded in `DECISIONS.md` |
-| Qt system libraries: `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`, `libxkbcommon-x11-0`, `libegl1`, `libgl1` | System, Linux only. Installed before the build: PyInstaller copies the `xcb` and `xkb` ones into the app |
+| Qt system libraries: `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`, `libxkbcommon-x11-0`, `libegl1`, `libgl1` | System, Linux only. Installed before the first test run, which does not start without them, and before the build: PyInstaller copies the `xcb` and `xkb` ones into the app |
 
 ---
 

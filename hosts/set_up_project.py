@@ -48,6 +48,7 @@ TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
 REFERENCE = ".aigenenv/cache/reference"
 IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
+           "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage",
            "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
 IGNORE_START, IGNORE_END = "# AIGenEnv: made on each PC", "# AIGenEnv: end"
 

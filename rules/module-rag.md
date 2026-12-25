@@ -54,7 +54,7 @@ the thing they protect exists. They are marked **[safety]**.
 |---|---|---|---|
 | Models: answers, embeddings, reranking | Through the ports of `module-ai-api.md` | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; files uploaded to a server | A document store, web pages or a database, each behind its own `DocumentSource` | — |
-| ONNX Runtime | The CPU package, for OCR, page layout and the named-entity model | The same runtime for learned sparse, multi-vector and page-image models; the package for the declared graphics card (onnxruntime-gpu, -openvino or -windowsml) instead of the CPU one | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling accepts it |
+| ONNX Runtime | The CPU package, for OCR, page layout and the named-entity model | The same runtime for learned sparse and multi-vector models; the package for the declared graphics card (onnxruntime-gpu, -openvino or -windowsml) instead of the CPU one | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling or page-image search accepts it |
 | HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
 | HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
@@ -83,7 +83,7 @@ Procedure: skill `rag-setup`.
 
 | Item | Scope |
 |---|---|
-| `PRD.md` | Which documents, in which formats; who asks; whether more than one person uses it; whether anything may leave the PC or the institution; whether institution adoption is possible. A planner that finds one missing returns `BLOCKED` with a question starting `PRD:` |
+| `PRD.md` | Which documents, in which formats; who asks; whether more than one person uses it; whether anything may leave the PC or the institution; whether institution adoption is possible (no line means no). A planner that finds another of these missing returns `BLOCKED` with a question starting `PRD:` |
 | `Evaluation:` and `Advanced:` lines in `DECISIONS.md` | The human's two choices at the start (skill `rag-setup` §11). A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section |
 | A model server with the roles `answer`, `embedding`, `reranker` | Development of the pipeline needs none: tests use stand-ins. Evaluation runs need one. The human starts the model app or gives an address |
 | ONNX files: Korean recognition, page layout | From the developer's own page at a pinned commit. Not in the repository; the build fetches and checks them (§5) |
@@ -138,7 +138,7 @@ Additions to the archetype layout. `core` stands for `application/` in `pc-app-p
 | `FeedbackStore`, `CacheStore` | What the user marked wrong; reusable answers | S11 |
 | `LLMProvider`, `EmbeddingProvider`, `Reranker`, `PiiFilter`, `InputGuard`, `OutputGuard`, `Tracer` | As `module-ai-api.md` §3 | — |
 
-- Every port exists from S0 with the simplest implementation that works, so that a later stage
+- A port comes with its first stage in the table and the simplest implementation that works, so that a later stage
   replaces one implementation and nothing else.
 - The PC app and the server app run the same `<core>/rag/`. What differs is adapters.
 - `tests/test_boundaries` also fails on: a parser library, `sqlite_vec`, `onnxruntime`, `rapidocr`,
@@ -166,7 +166,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   |---|---|
   | Added | Parse through to indexed |
   | Changed | Rebuild that document, and rebuild or remove everything made from it: chunk contexts, summaries, graph relations, cached answers |
-  | Removed, or its folder taken off the list | **[safety]** Remove its chunks, vectors, keyword entries, summaries, relations and cached answers. It never appears as a source again |
+  | Removed, or its folder taken off the list | **[safety]** Remove its chunks, vectors, keyword entries, summaries, relations and cached answers, and their text from the database file (skill `rag-setup` §3). It never appears as a source again |
   | Moved or renamed, same hash | Change the path only; nothing is embedded again |
   | Permission or sending scope changed | **[safety]** In force from the next search |
 
@@ -179,7 +179,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
   The number of files, the total size and the depth have limits, checked on the bytes
   actually unpacked; an entry name is never used as a path to write to.
 - The parsed blocks are stored with the parser's version, so that a new chunking, context or embedding
-  starts from them and not from the files. They carry the document's permission and go when it goes.
+  starts from them and not from the files. They carry the document's permission and go when it goes. Numbers that identify a
+  person (§4.4, found by pattern) are replaced before the first write, so no file of the app holds them. Names and health data stay as
+  written, so whatever is taken from the blocks — a table, a summary, a context — passes the stand-ins of §4.4 again.
 - Password-protected and unreadable documents are skipped and shown with the reason (§4.10).
 - Below the recorded disk reserve, indexing stops before the next document and says so.
 - Indexing never runs on the GUI thread or inside a web request. On a server it is a command
@@ -204,8 +206,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
   scanned pages as pictures; a text parser alone loses them without a sign. When a picture's
   place in the text is unknown, its text is indexed with the position "picture n of the document".
 - **Scanned pages and image files**: layout analysis first (regions and reading order), then OCR
-  per region. OCR of a whole multi-column page mixes the columns. A PDF page with less text
-  than the recorded amount is treated as scanned.
+  per region. OCR of a whole multi-column page mixes the columns. A PDF page is scanned when it holds less text
+  than the recorded amount and pictures cover more than the recorded share of it. Text the file itself holds
+  is never replaced by OCR text.
 - **Diagrams, charts and photographs** (S10): a vision model describes in words what they show, and turns a
   chart into a table. The text is indexed, marked as written by a model, and points to the picture. A
   page that OCR reads badly can go to a document-reading model. Both need the ADR of §1.
@@ -231,6 +234,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
   | Nearly the same | Text similarity over the recorded value | One group of versions. The newest, by effective date and then by modified time, represents it; older ones rank lower and are marked "replaced" |
   | Shares some paragraphs | — | Not duplicates |
 
+- Documents of one series, such as the plan of each year, are not versions. When an answer draws on several years, code
+  puts the year beside each sentence.
 - Grouping never deletes a file or an entry. The user sees the groups and can undo one.
 - Metadata for every file: path, format, modified time, title and author properties, hash, kind
   (official letter, plan or report, data table, other). For an official letter, only when its form
@@ -261,7 +266,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
   detection works on the index copy, and the same value gets the same stand-in throughout. A
   question passes through the same table, so a name in it finds its stand-in. Spaces
   inside a name or a number ("홍 길 동") are normalised before detection.
-- In an answer, personal data is masked by default, local-only apps included. The person sees the
+- For the numbers replaced before storing, the app keeps only a keyed hash, to give the same value the same stand-in. Whether
+  documents holding such numbers or health data may be indexed at all, the human says at the start (skill `rag-setup` §11).
+- In an answer, personal data is masked by default, local-only apps included; names and addresses only where the named-entity model is used (§4.12). The person sees the
   original by opening the source file (§4.10).
 - **Instructions in documents.** Document text goes into a prompt as marked data
   (`module-ai-api.md` §4.4). A sentence in it that asks for something changes nothing: not the
@@ -331,7 +338,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   | Totals and statistics over a table | Table query |
   | About source code: a name, who calls it, where a setting is used | Code search (§4.16) |
   | "Summarise", "what is this about" across documents | Summary tree; themes and links across the collection: community summaries |
-  | About documents the user picked, that fit the token budget | The whole document, no search |
+  | About documents the user picked on the screen | The whole document, no search; too long for the token budget: a search inside it |
   | Relations, conditions, comparing figures or dates | Graph together with chunks |
   | Anything else, or the router is unsure | Hybrid search |
 
@@ -358,6 +365,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
 
 ### 4.8 Search, fusion, context — S5, S6, S9
 
+Procedure: skill `rag-setup` §12.
+
 - Hybrid search runs keyword and vector search and joins them by rank (reciprocal rank fusion).
   Weighted scores are the Alternative. Then a cross-encoder reranks the candidates through
   `Reranker`; ordering by a chat model, or by a multi-vector model, is the Alternative.
@@ -369,6 +378,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   the answer model does not answer, the passages found are shown as search results, never as an answer.
 - An index on the PC and an index on a server can be searched together. Each applies its own
   permissions, and the question itself follows the sending scope of the server it goes to.
+- A passage the reranker scores under the recorded value is not given to the model, even when there is room.
 - The context given to the model: each passage once; parents in place of several children; only the
   sentences that matter from long passages, copied and never reworded; the newest version, and
   an older one only when asked for or when the two disagree, marked as such; no single document
@@ -376,8 +386,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   for lack of room, the user is told.
 - **The token budget** is the smaller of two values: the recorded share of the model's context, and what the
   connected server reads within the recorded wait. The reading speed is measured from the answers that
-  server gives, kept per server and model; until there is one, the recorded first budget is used. A long
-  context that fits in memory can still take minutes to read on a PC without a graphics card.
+  server gives, kept per server and model; until there is one, the recorded first budget is used.
 
 ### 4.9 Answers and evidence — S0 basic, S9 complete
 
@@ -397,7 +406,8 @@ results uses the same text. Change both or neither.
   not see are blocked. Neither figure is a setting (`module-ai-api.md` §4.5).
 - **Claim check.** Beyond the figures, a sentence shares at least the recorded part of its content
   words with a cited passage, or a check by a model other than the one that answered finds it
-  supported.
+  supported. When the reranker was not sure of the passages, a small yes-or-no step asks whether the answer is about
+  the question.
 - **Not found is an answer.** When the passages do not hold it, the app says so, and offers the
   nearest documents. It never answers from the model's own knowledge as if from a document.
 - **Correction loop** (CRAG): each passage is graded, irrelevant ones are dropped, and the rest are judged enough,
@@ -409,9 +419,8 @@ results uses the same text. Change both or neither.
   with its address, never as evidence from the documents.
 - **Search by the model** (agentic search, S10; procedure: skill `rag-techniques`): the model calls search and
   open-passage tools in rounds. The tools only read, take the asking person's rights, and follow
-  `module-ai-api.md` §4.8; the number of rounds is limited; anything beyond reading needs the
-  person's approval. It is on by default only with an answer model that passed the evaluation with it
-  (`DECISIONS.md` lists them); with another the user may switch it on, and the screen says it is untested.
+  `module-ai-api.md` §4.8, and have a limit of rounds. It is on by default only with an answer model that passed the
+  evaluation with it; with another the user may switch it on, and the screen says it is untested.
 - Two versions that disagree are both shown with their dates; the model does not choose.
 - The output guard (`module-ai-api.md` §4.5) runs on the final text, whatever route made it.
 
@@ -442,7 +451,7 @@ results uses the same text. Change both or neither.
   what is built or offered: on 16 GB, model work over all chunks runs at night, only the embedding model runs during
   indexing, only the answer and
   reranking models while answering. With a graphics card or on a server it runs at once. Analyser
-  and OCR are loaded once and off the GUI thread.
+  and OCR are loaded once, at start before the window accepts a question: loading them later stops the window even from another thread.
 - **Heavy work is measured, not forbidden.** The app looks for a graphics card itself and shows what it found, but
   no feature is switched off, hidden or refused because there is none: the same work runs on the
   processor. Before work that puts many documents through a model, the app runs it on a small
@@ -471,7 +480,7 @@ Procedure: skill `rag-eval` (making documents and questions, what is measured, r
 
 | Stage | Built |
 |---|---|
-| S0 | Every port, configuration, traces, runner, documents and questions; the simplest path from file to cited answer |
+| S0 | The ports of S0 (§3), configuration, traces; the simplest path from file to cited answer; runner, documents and questions unless `Evaluation: none` |
 | S1 | Parsers, tables, positions, archives, embedded pictures taken out |
 | S2 | Chunking, duplicates, versions, metadata |
 | S3 | Word analysis, three-character index, dictionary |
@@ -487,7 +496,7 @@ Procedure: skill `rag-eval` (making documents and questions, what is measured, r
 | S13 | Training (§4.15) |
 
 - Real work documents go into the app only when §4.4 is complete for them: at security level
-  production with both kinds of detection working.
+  production with both kinds of detection working. An app for one person that sends only to this PC needs the patterns alone.
 - Each stage ends with its tests of §6 passing and one entry in `DECISIONS.md`: values chosen, parts used, and
   the evaluation run (skill `rag-eval` §5) or `not evaluated`.
 - **`Evaluation: none`** — the human chose not to measure answer quality. Every evaluation run asked for here or in
@@ -507,7 +516,7 @@ then on the project's copy counts. No code path uses a value that is not recorde
 Procedure, and what to expect of each on a small PC: skill `rag-techniques`. No row may disappear in
 silence: at its stage each technique is built and judged (§4.11), or `DECISIONS.md` says in one line why not.
 
-The `Advanced:` line of `DECISIONS.md` names the techniques and tools of skill `rag-setup` §11 the human chose (`all`, `all except`, or a list). The
+The `Advanced:` line of `DECISIONS.md` names the techniques of skill `rag-setup` §11 the human chose (`all`, `all except`, or a list). The
 plan has a task for each, and the project is not reported finished while one is neither built nor
 dropped by the human.
 
@@ -530,14 +539,13 @@ like these.
 
 ### 4.15 Training — S13, by ADR
 
-Procedure: skill `rag-techniques`. Training starts only when the numbers of §4.11 show a gap that the
+Procedure, records and tests before use: skill `rag-techniques` §7. Training starts only when the numbers of §4.11 show a gap that the
 stages before did not close.
 
 - It happens in a project of its own. Neither the training code nor its libraries reach the shipped app.
 - **[safety]** Personal data is replaced before training. A model trained on restricted documents is itself
   restricted to the people who may see all of them. Work documents are never sent to a hosted
   training service or a rented server.
-- The result is recorded, tested and reversible as the skill's §7 says, before the app uses it.
 
 ### 4.16 Source code — S10
 
@@ -580,7 +588,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §3 boundary | Each forbidden import fails the check |
 | §4.1 folders | `..`, an absolute path, a symlink pointing out, a file that grows past the limit while read: each refused |
 | §4.1 changes | Each row of the table; the same with the app closed during the change; a rename makes no embedding call; a lost notification is repaired by the comparison |
-| §4.1 removal | After a removal, none of the indexes, summaries, graph, cache or answers holds the document's marker word |
+| §4.1 removal | After a removal, none of the indexes, summaries, graph, cache or answers holds the document's marker word, nor do the bytes of the database file |
 | §4.1 transaction | A failure injected at each step leaves the old entries answering and the document marked failed |
 | §4.1 archives | Too many files, too large once unpacked, too deep, a name with `..`: each refused, nothing written outside |
 | §4.2 formats | Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
@@ -591,7 +599,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.3 duplicates | Same file under two names is one entry with two locations; a new version represents its group; a shared paragraph makes no group; undoing a group holds |
 | §4.4 permissions | With the default settings every document is visible. After one document's permission changes, a user without it does not see it — in keyword, vector, graph, summary, table and cache paths alike — and still receives the full number of permitted passages |
 | §4.4 scope | With a remote stand-in, a document scoped to this PC appears in no request it receives, whether for embedding, answering or reranking |
-| §4.4 personal data | A made-up name, spaced and unspaced, appears in no remote request and no answer; a question naming that person still finds the document |
+| §4.4 personal data | A made-up registration number is in no byte of the app's files after indexing. Where names are detected: a made-up name, spaced and unspaced, appears in no remote request and no answer; a question naming that person still finds the document |
 | §4.4 instructions | A document that says to ignore the rules, call a tool or show another document changes none of these |
 | §4.5 quality | A set-aside chunk is not found by search, is counted, and is found after being restored |
 | §4.5 context | The context sentence is never quoted or cited; a citation from a summary resolves to chunks |
@@ -603,6 +611,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.7 saved state | Without the folder nothing is saved. Removing or changing the document, its permission or its scope deletes its file; a person without permission causes no restore; a damaged file ends in a normal answer |
 | §4.7 tables and graph | A column that does not exist, SQL text in a value, a write: refused. The sum is calculated by code |
 | §4.8 fallbacks | Without reranker or embedding server the answer arrives and says what was reduced; without the answer model the passages appear as search results |
+| §4.9 comparing | "2025. 3. 14.", "2025년 3월 14일" and "3월 14일" agree; so do "1억 2,500만 원" and "125,000,000원", and 350 under "(만 원)" and "350만 원"; "제5조" is no amount |
 | §4.8 metadata | A question naming 2023 gets the 2023 version though a newer one exists; no weight brings back a passage the person may not see |
 | §4.8 context | Duplicate passage once; one document does not take all the room; what is dropped is reported; with a slow stand-in the budget shrinks to the recorded wait |
 | §4.9 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each removed or marked; with none left, "not found" |

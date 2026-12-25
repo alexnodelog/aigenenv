@@ -95,6 +95,7 @@ the web archetypes.
 │       ├── manuscript.py    the manuscript types (§4.1)
 │       ├── kinds/           one file per kind of document: parts, limits, checks
 │       ├── facts.py         facts, calculations, gaps (§4.3)
+│       ├── material.py      notes and files to facts (§4.4)
 │       ├── forms.py         numbering, dates, money, particles (§4.6)
 │       ├── writing.py       outline, parts, revision (§4.4)
 │       └── checks.py        every check of §4.8
@@ -188,8 +189,10 @@ Every rule below that a program can check has a test in §6, listed under the sa
   the one line about each finished part, and never a list of the parts, which a small model may answer with
   instead. Which fact belongs to which part is set by the kind; the user may move one. A model proposes an
   outline only for a kind without fixed parts, or beyond the recorded length (G4).
-- **From notes or files, facts first.** The model never writes a part straight from raw material: it is read
-  passage by passage into the fact list (§4.3), the user strikes out what does not belong, then the parts are written.
+- **From notes or files, facts first.** The model never writes a part straight from raw material: a call per
+  passage looks for the names on the kind's list, never for "all facts"; a value that is not in the passage is
+  dropped; the user confirms the list, chooses where two values were found, and is told which passages could not
+  be read. Then the parts are written.
 - **The size of a call** is limited by the smaller of two values: the recorded share of the model's context, and
   what the connected server reads within the recorded wait; its reading speed is measured from its answers, and
   until there is one the recorded first budget is used. More facts than the recorded number for one call split
@@ -206,15 +209,16 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - **A look at the meaning** (G2, on by default, can be switched off). Every figure can be right in a sentence
   that is wrong: a cause, a relation or a praise the facts do not hold. After the checks by code, one more call
   per part compares each sentence with the facts and says "right" or "wrong", the comparison written before the
-  verdict. What it doubts is marked with its reason for the person; it changes nothing by itself. It misses
-  some, so the review screen still asks the person to read, and says when it did not run.
-- **When a part fails** the schema, a content check, or comes back empty, cut off or too late, the steps are, in
-  this order: (1) the same call with the failed sentences and the reasons, nothing else added, at most the
-  recorded number of times; (2) the part in halves, each with half the facts; (3) one sentence per fact; (4)
-  code writes the fact as a plain sentence or table row, and the part is marked "written without the model".
-  After a timeout, or the same answer twice, the same call is not repeated. What has passed is kept, the prompt
-  does not grow with each failure, and no document is lost because one part failed. A layout failure never goes
-  back to the model; code repairs it.
+  verdict. What it doubts is marked with its reason; nothing is changed by it, and the person keeps or changes
+  each such sentence. It misses some, so the review screen still asks the person to read, and says when it did
+  not run.
+- **When a part fails** the schema, a content check, or comes back empty, cut off, too late or not at all, the
+  steps are, in this order: (1) the same call with the failed sentences and the reasons, nothing else added, at
+  most the recorded number of times; (2) the part in halves, each with half the facts; (3) one sentence per
+  fact; (4) code writes the fact as a plain sentence or table row, and the part is marked "written without the
+  model". After a timeout, or the same answer twice, the same call is not repeated. What has passed is kept, the
+  prompt does not grow with each failure, and no document is lost because one part failed. A layout failure
+  never goes back to the model; code repairs it.
 - **Style.** The kind's writing rules go into the prompt as a few short sentences, the sentence ending among
   them. From G4 also examples: passages from documents the organization accepted, chosen by kind and part,
   marked as examples of style. A name or figure that occurs only in an example and appears in the result is an
@@ -297,7 +301,7 @@ ever evaluated. Each result is passed, or failed with the place.
 
 | Check | Looks at |
 |---|---|
-| File | The written bytes, opened again: package valid, text equal to the manuscript, no `{{…}}` or `{F…}` left, no leftover of the template (§4.2) |
+| File | The written bytes, opened again: package valid, every slot's value and the manuscript's text in it, no `{{…}}` or `{F…}` left, no leftover of the template (§4.2) |
 | Layout | Table width within the text area; row heights as in §4.6; page estimate within the limit; overfull cells; every referenced table and attachment exists |
 | Content | Required parts present and in order; titles and captions; lengths; no empty part; no two sentences nearly the same; long runs copied from the material |
 | Figures | Every figure, date, amount and document number has a fact; none beside the wrong name (§4.3); no required fact missing; the same fact has the same value everywhere; totals and weekdays right |
@@ -447,12 +451,13 @@ answers come from a stand-in.
 |---|---|
 | §3 boundary | Each forbidden import, and a font name in `<core>`, fails the check |
 | §4.1 manuscript | A bullet, number, tag or XML in a model's sentence is removed or refused; the same input gives the same content twice |
-| §4.2 template | A missing, doubled or unknown slot is named; a slot split across text runs is found; OLE, a script, an encrypted file: refused |
+| §4.2 template | A missing, doubled or unknown slot is named; a slot split across text runs is found, and so are two on one line; OLE, a script, an encrypted file: refused |
 | §4.2 leftovers | A marker word in the template's author, title, preview, memo, tracked change and an unused picture is nowhere in the result's bytes, unpacked |
 | §4.2 values | `{{title}}`, `<`, `&`, a control character and a line break as a value come back as text |
 | §4.3 facts | A figure without a fact, a changed figure, a fact not in its passage, two facts' values exchanged (last year's and this year's), a rate without its name, a monthly average called a daily one: each caught; particles after numbers, Hangul, Latin letters and brackets |
 | §4.3 gaps | A missing required fact is asked for, then marked; nothing invents it; the mark carries the fact's name even when the model leaves it out; two values are shown to the user |
-| §4.4 writing | With stand-ins that answer empty, cut off, late, or always wrong: each step is taken in order and a document comes out; no call holds another part's facts or passes the budget; a slow stand-in shrinks it; a failure in part 3 keeps parts 1 and 2; an edited part stays; repeats stop at the limit; a rewrite that breaks a check is dropped; a name from a style example is caught |
+| §4.4 writing | With stand-ins that answer empty, cut off, late, always wrong, or not at all: each step is taken in order and a document comes out; no call holds another part's facts or passes the budget; a slow stand-in shrinks it; a failure in part 3 keeps parts 1 and 2; an edited part stays; repeats stop at the limit; a rewrite that breaks a check is dropped; a name from a style example is caught |
+| §4.4 notes | A value that is not in its passage, or "협의 중" where a figure is due, is dropped; two values are both shown; a passage that could not be read is counted |
 | §4.4 meaning | A doubted sentence is marked with its reason and not changed; a look that fails or is switched off is said on the review screen |
 | §4.5 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each marked in place, and finalising is refused |
 | §4.5 scope | A document made from a source limited to this PC reaches no remote stand-in; made-up personal data in a cell, a header and the properties is listed |

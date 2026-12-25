@@ -1,24 +1,24 @@
 ---
 name: docgen-writing
-description: Have a small local model write a document part by part under module-docgen — facts per part, a small schema, numbers held against the facts, the steps after a bad answer (again with reasons, halves, code), and sentences for missing values. Use when stage G2 of a document-writing app starts; when editing docgen/facts.py, docgen/writing.py or a writing prompt; or when a local model returns empty, cut-off or late answers, invents or swaps figures, leaves facts out, repeats itself between parts, or drops the "[확인 필요: …]" mark.
+description: Have a small local model write a document part by part under module-docgen — facts per part, a small schema, numbers held against the facts, the steps after a bad answer (again with reasons, halves, code), sentences for missing values, and a second look at the meaning. Use when stage G2 of a document-writing app starts; when editing docgen/facts.py, docgen/writing.py or a writing prompt; or when a local model returns empty, cut-off or late answers, invents or swaps figures, leaves facts out, writes a right figure in a wrong sentence, repeats itself between parts, or drops the "[확인 필요: …]" mark.
 ---
 
 # docgen-writing
 
 Procedures for `rules/module-docgen.md` §4.3 and §4.4. The rules stay there. The code was run with three small models
-on a processor without a graphics card (4 cores), with made-up material; numbers in §4.
+on a processor without a graphics card (4 cores), with made-up material; numbers in §5.
 
 ## 1. Order of work
 
-1. The kind's definition says which facts belong to which part, which are required, and for facts that look alike the
-   words that tell them apart (`told_by`, `not_with`).
+1. The kind's definition (`Want`, §4) says which facts belong to which part, which are required, and for facts
+   that look alike the words that tell them apart (`told_by`, `not_with`).
 2. `docgen/facts.py` and its tests, without a model.
 3. `docgen/writing.py` with stand-ins that answer empty, cut off, late, with a wrong figure, with one fact only. A
    document must come out each time.
 4. The adapter behind `ask`: the request of `module-ai-api.md` with `schema(most)`, a longest output of about 60
-   tokens a sentence and 60 more, and the model's thinking switched off where it has that
-   (`chat_template_kwargs: {"enable_thinking": false}` on llama.cpp for Qwen; other servers and models differ,
-   so look at an answer).
+   tokens a sentence and 60 more, and the model's thinking switched off where it has that. On llama.cpp
+   `chat_template_kwargs: {"enable_thinking": false}` was enough for Qwen; Gemma thought anyway in some calls
+   and returned an empty text until the server ran with `--reasoning-budget 0`. Look at an answer.
 5. One real document, read together with the human.
 
 ## 2. Facts and checks
@@ -30,6 +30,11 @@ import re
 from dataclasses import dataclass
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# A name with one of these words keeps its meaning only when the sentence has a word of the same group.
+KEPT = (
+    ("하루", "일평균", "일일", "매일", "날마다"), ("한 달", "월평균", "월간", "매월", "달마다", "매달"),
+    ("한 해", "연평균", "연간", "매년", "해마다"), ("평균",), ("최대", "최고", "가장", "까지"), ("최소", "최저", "이상"),
+)
 
 
 @dataclass(frozen=True)
@@ -46,29 +51,46 @@ class Fact:
 
 def tidy(text: str) -> str:
     """One form for what small models write: "1,248 개" -> "1,248개", "2 단계" -> "2단계"."""
-    units = "년|월|일|개|명|건|원|억|만|천|회|시간|분|층|단계|차|호|부|쪽|kWh|km|%"
-    text = re.sub(rf"(?<=\d) (?={units})", "", text)
+    units = "년|월|일|시|개|명|건|원|억|만|천|회|시간|분|층|단계|차|호|부|쪽|kWh|km|%"
+    text = re.sub(rf"(?<=\d) (?={units})", "", text.strip(" @_*#•-"))
+    text = re.sub(r"(?<=[%A-Za-z]) (?=(?:의|에|을|를|이|가|은|는|로|와|과)\b)", "", re.sub(r"제 (?=\d)", "제", text))
     return re.sub(r"\s+", " ", re.sub(r" (?=[.,%)])", "", text)).strip()
 
 
 def dates(text: str) -> str:
     """One form for dates and times: 2027년 3월 2일 -> 2027. 3. 2., 오후 2시 -> 14:00."""
     def clock(m: re.Match) -> str:
-        hour = int(m[2]) % 12 + (12 if m[1] == "오후" else 0) if m[1] else int(m[2])
+        hour = int(m[2]) % 12 + (12 if m[1] in ("오후", "저녁") else 0) if m[1] else int(m[2])
         return f"{hour:02}:{int(m[3] or 0):02}"
 
     text = re.sub(r"(\d{4})년 ?(\d{1,2})월 ?(\d{1,2})일", r"\1. \2. \3.", text)
-    text = re.sub(r"(?:(오전|오후) ?)?(?<!\d)(\d{1,2})시(?!간)(?: ?(\d{1,2})분)?", clock, text)
-    return re.sub(r"\. ?\(?([월화수목금토일])요일\)?", r".(\1)", text)
+    text = re.sub(r"(?:(오전|아침|새벽|오후|저녁) ?)?(?<!\d)(\d{1,2})시(?!간)(?: ?(\d{1,2})분)?", clock, text)
+    text = re.sub(r"\. ?\(?([월화수목금토일])요일\)?", r".(\1)", text)
+    return re.sub(r"(?<=\d일) ?\(?([월화수목금토일])요일\)?", r"(\1)", text)
+
+
+def one_form(text: str) -> str:
+    return dates(tidy(text))
 
 
 def numbers(text: str) -> list[str]:
     return [n.replace(",", "") for n in NUMBER.findall(text)]
 
 
-def problems(sentences: list[str], facts: list[Fact], title: str = "") -> list[str]:
+def lost(fact: Fact, sentence: str) -> str:
+    """The word of the name without which the value says something else: "집행률", "한 달", "평균"."""
+    if (last := fact.name.split("(")[0].split()[-1])[-1] in "률율" and last != "비율" and last not in sentence:
+        return last
+    for group in KEPT:
+        word = next((w for w in group if w in fact.name), None)
+        if word and not any(w in sentence for w in group):
+            return word
+    return ""
+
+
+def problems(sentences: list[str], facts: list[Fact], title: str = "", ending: str = "다") -> list[str]:
     """Reasons to send a part back, in words the model can act on. Empty: accepted."""
-    sentences = [dates(tidy(s)) for s in sentences]
+    sentences = [one_form(s) for s in sentences]
     text = " ".join(sentences)
     if not text:
         return ["글이 비어 있다"]
@@ -77,20 +99,24 @@ def problems(sentences: list[str], facts: list[Fact], title: str = "") -> list[s
         found.append(f"한글이 아닌 글자: {odd[0]}")
     if any(text.count(text[i:i + 15]) > 2 for i in range(0, len(text) - 15, 5)):
         found.append("같은 말이 되풀이된다")
-    known = {n for f in facts for n in numbers(f"{f.name} {f.value or ''}")} | set(numbers(title))
+    for s in sentences:
+        if not re.search(rf"{ending}[.)]*$", s) or (ending == "다" and re.search(r"니다[.)]*$", s)):
+            found.append(f"문장 끝을 '~한다', '~이다'로 맞춘다: {s}")
+    known = {n for f in facts for n in numbers(one_form(f"{f.name} {f.value or ''}"))} | set(numbers(title))
     found += [f"사실 목록에 없는 숫자 {n}: {s}" for s in sentences for n in numbers(s) if n not in known]
     present = set(numbers(text))
     for f in facts:
         if f.value is None:
             continue  # code writes these (gap_sentence)
-        wanted = set(numbers(f.value))
+        wanted = set(numbers(one_form(f.value)))
         names = [] if wanted else [part.replace(" ", "") for part in re.split(r"[,·]", f.value)]  # "A와 B" is "A, B"
         if not wanted <= present or any(name not in text.replace(" ", "") for name in names):
             found.append(f"빠진 사실: {f.name}: {f.value}")
-        elif wanted and f.told_by:
-            for s in (s for s in sentences if wanted <= set(numbers(s))):
-                if any(word in s for word in f.not_with) and not any(word in s for word in f.told_by):
-                    found.append(f"{f.name}의 값인데 다른 것으로 썼다: {s}")
+        for s in (s for s in sentences if wanted and wanted <= set(numbers(s))):
+            if any(word in s for word in f.not_with) and not any(word in s for word in f.told_by):
+                found.append(f"{f.name}의 값인데 다른 것으로 썼다: {s}")
+            elif word := lost(f, s):
+                found.append(f"'{f.name}: {f.value}'인데 '{word}'이라는 말이 없다: {s}")
     return found
 
 
@@ -98,9 +124,12 @@ def gap_sentence(fact: Fact) -> str:
     return f"{fact.name}: {fact.shown()}"
 ```
 
-- Style is not a reason to send a part back: two sentence endings in one document are put right by a call for the
-  sentences concerned, or shown to the person.
+- `ending` is the kind's: "다" for a report ("한다", "이다"), "니다" for a letter. Other questions of style are no
+  reason to send a part back.
+- `KEPT` holds the words found so far. A word whose loss turned a right figure into a wrong sentence joins it,
+  with a test.
 - A date the person wants as `2027년 3월 2일` is written so by `docgen/forms.py` at the end. Checks compare one form.
+- The kind adds its own lines to `RULES`: the ending, and the tense ("이미 끝난 일을 알리는 문서이므로 지난 일로 쓴다").
 - `told_by` is for facts of the same kind only: two years, two stages, national and local funds.
 
 ## 3. Writing a part
@@ -109,16 +138,22 @@ def gap_sentence(fact: Fact) -> str:
 
 ```python
 import json
+import re
 from collections.abc import Callable
 
-from .facts import Fact, dates, gap_sentence, problems, tidy
+from .facts import Fact, gap_sentence, one_form, problems
 
 RULES = (
     "너는 공공기관 보고서의 문장을 쓰는 담당자다. 아래 사실만 쓰고, 없는 숫자나 사실을 만들지 않는다. "
     "숫자와 날짜는 주어진 값 그대로 옮긴다. 사실을 하나씩 늘어놓지 말고 이유와 순서가 드러나게 이어 쓴다. "
     "문장은 '~한다', '~이다'로 끝낸다. 번호, 글머리표, 서식은 쓰지 않는다."
 )
+LOOK = (
+    "너는 보고서를 검토하는 사람이다. 문장이 말하는 것을 사실과 하나씩 견준다. 사실의 뜻을 바꾸었거나, 사실에 없는 "
+    "원인·관계·평가를 덧붙였으면 틀린 문장이다. 말투만 다르거나 일부 사실만 말한 문장은 맞는 문장이다."
+)
 Ask = Callable[[str, str, int], list[str]]  # (instructions, request, most sentences) -> sentences; raises on a bad answer
+Look = Callable[[str, str, int], str]  # (instructions, request, number of sentences) -> the answer's text
 
 
 def schema(most: int) -> dict:
@@ -131,6 +166,11 @@ def parse(answer: str) -> list[str]:
     if not items or not all(isinstance(s, str) and s.strip() for s in items):
         raise ValueError("empty")
     return items
+
+
+def apart(text: str) -> list[str]:
+    """One sentence each: numbering, marks and the second look all go by the sentence."""
+    return re.split(r"(?<=[가-힣]다\.) (?=\S)", text)
 
 
 def request(title: str, done: dict[str, list[str]], part: str, facts: list[Fact]) -> str:
@@ -170,9 +210,10 @@ def _try(ask, title, done, part, facts, repeats) -> list[str] | None:
     again, before = "", None
     for _ in range(repeats + 1):
         try:
-            text = [dates(tidy(s)).removeprefix(f"{part}: ") for s in ask(RULES, asked + again, min(5, len(facts) + 1))]
-        except TimeoutError:
-            return None  # the same size again takes as long
+            got = ask(RULES, asked + again, min(5, len(facts) + 1))
+            text = [one for s in got for one in apart(one_form(s).removeprefix(f"{part}: "))]
+        except OSError:
+            return None  # too late (TimeoutError) or no server: the same call again would end the same
         except (ValueError, KeyError, TypeError):
             again = ""
             continue
@@ -184,28 +225,142 @@ def _try(ask, title, done, part, facts, repeats) -> list[str] | None:
         before = text
         again = "\n\n먼저 쓴 글:\n" + "\n".join(text) + "\n\n고칠 것:\n- " + "\n- ".join(wrong)
     return None
+
+
+def look_schema(count: int) -> dict:
+    """The comparison stands before the verdict: the model decides after it has compared."""
+    item = {"type": "object", "properties": {"compare": {"type": "string", "maxLength": 90},
+                                             "verdict": {"type": "string", "enum": ["맞음", "틀림"]}},
+            "required": ["compare", "verdict"], "additionalProperties": False}
+    items = {"type": "array", "items": item, "minItems": count, "maxItems": count}
+    return {"type": "object", "properties": {"sentences": items}, "required": ["sentences"], "additionalProperties": False}
+
+
+def doubts(look: Look, title: str, facts: list[Fact], sentences: list[str]) -> dict[int, str] | None:
+    """Sentences whose meaning a second look doubts, with its reason. They are marked, not changed. None: not looked at."""
+    given = "\n".join(f"- {f.name}: {f.value}" for f in facts if f.value is not None)
+    numbered = "\n".join(f"{i}. {s}" for i, s in enumerate(sentences, 1))
+    asked = (f"문서 제목: {title}\n\n사실:\n{given}\n\n문장:\n{numbered}\n\n"
+             "문장마다 차례대로, 말하는 것과 사실을 짧게 견준 뒤 판정한다.")
+    try:
+        seen = json.loads(look(LOOK, asked, len(sentences)))["sentences"]
+        if len(seen) != len(sentences):
+            return None
+        return {i: one["compare"] for i, one in enumerate(seen) if one["verdict"] == "틀림"}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 ```
 
+- `doubts` runs after `write`, on the sentences the model wrote, with `look_schema(count)` and about 120 tokens
+  a sentence. Its sentences get a mark and its reason on the review screen. It does not see what a fact's
+  unclear name hides.
 - From G3 each item of the schema becomes `{"text", "from"}`, `from` holding the numbers of the facts it rests
   on, and code adds every fact whose value stands in the sentence (rule §4.5).
 - The result `"code"` is shown to the person as "written without the model". It is right but plain.
 - Tables, date lines and lists come from the facts by code and are not asked for here.
-- Material from notes or files becomes facts first: one passage per call, schema `{"facts": [{"name",
-  "value"}]}`, each value looked up in the passage by code, then the person strikes out what does not belong.
 - Limits on time and length are `ask`'s: it raises `TimeoutError` when the recorded time passes, `ValueError` for an
   answer that was cut off (finish reason other than `stop`).
 
-## 4. What was seen with small models
+## 4. From notes to facts
 
-Qwen3.5 4B and 9B and Gemma 4 E4B, 4-bit, with two made-up reports of 13 and 17 facts. One or two runs each: a
-direction, not a statistic.
+The model fills in the kind's own list of names, passage by passage. Asked freely for "all facts", the small
+models ran on until the limit. `docgen/material.py`:
 
-- The whole document in one call: facts left out, sentences repeated in two parts, "2025년 신고는 74건 늘었다" with the
-  figure of 2026. From raw notes: 7 to 12 figures that did not belong. Part by part with the checks above: every
-  fact right in every document, after 0 to 4 repeats.
+```python
+import json
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from .facts import NUMBER, one_form
+
+READ = (
+    "글에서 보고서에 쓸 값을 찾아 옮기는 일을 한다. 목록에 있는 이름의 값만 찾고, 값은 글에 적힌 그대로 옮긴다. "
+    "글에 없거나 아직 정하지 않았다고 한 것은 적지 않는다. 취소되거나 바뀌기 전의 값, "
+    "지난해나 다른 곳의 값은 그 이름이 아니면 적지 않는다."
+)
+
+
+@dataclass(frozen=True)
+class Want:
+    """One line of a kind's definition: what a part needs."""
+    part: str
+    name: str
+    figure: bool = True  # the value holds a number
+    required: bool = True
+    told_by: tuple[str, ...] = ()
+    not_with: tuple[str, ...] = ()
+
+
+def read_schema(names: list[str]) -> dict:
+    item = {"type": "object", "properties": {"name": {"type": "string", "enum": names},
+                                             "value": {"type": "string", "maxLength": 80}},
+            "required": ["name", "value"], "additionalProperties": False}
+    items = {"type": "array", "items": item, "maxItems": len(names)}
+    return {"type": "object", "properties": {"found": items}, "required": ["found"], "additionalProperties": False}
+
+
+def plain(text: str) -> str:
+    return re.sub(r"[\s,.~()·]", "", one_form(text))
+
+
+def collect(look: Callable[[str, str, int], str], title: str, wants: list[Want],
+            notes: str) -> tuple[dict[str, list[str]], list[str]]:
+    """Values found for each name, and the passages that could not be read. No value: a gap. Two: the person chooses."""
+    names = [w.name for w in wants]
+    figure = {w.name: w.figure for w in wants}
+    found: dict[str, list[str]] = {name: [] for name in names}
+    unread = []
+    asked = f"문서 제목: {title}\n\n찾을 이름:\n" + "\n".join(f"- {n}" for n in names) + "\n\n글:\n"
+    for passage in [p for p in notes.split("\n") if p.strip()]:
+        try:
+            items = json.loads(look(READ, asked + passage, len(names)))["found"]
+        except (OSError, ValueError, KeyError, TypeError):
+            unread.append(passage)
+            continue
+        for one in items:
+            name, value = one["name"], one["value"].strip()
+            if not plain(value) or plain(value) not in plain(passage) or (figure[name] and not NUMBER.search(value)):
+                continue  # not in the text, or no figure where one is due ("협의 중")
+            if all(plain(value) != plain(old) for old in found[name]):
+                found[name].append(value)
+    return found, unread
+```
+
+- `Want` lines are the kind's definition; `Fact`s are made from them once the person has confirmed the values.
+  `look`'s longest output is about 40 tokens a name and 60 more.
+- The person sees every name with its value or empty, chooses where two were found, and is told how many
+  passages could not be read. A date without its year ("10월 17일 토요일") is completed here.
+- A kind without a list: the model proposes names first, the person edits them, then the same call runs.
+- Longer than about 500 characters without a line break: cut at a sentence end.
+
+## 5. What was seen with small models
+
+Qwen3.5 4B, Gemma 4 E4B and Qwen3.5 9B, 4-bit, six made-up reports of 13 to 19 facts, read by an AI and not by an
+official. Examples, not a statistic; a project's own documents decide.
+
+- **One call for the whole document, from the same facts.** Gemma: figures right, gaps marked with a wrong name.
+  4B: none of six usable (a sentence repeated eight times, half the facts missing, an invented total of
+  4,980만원).
+- **Part by part with the checks by code.** Every figure right and every gap marked in every document. 4B still
+  wrote right figures in wrong sentences: "일평균 1,340건" for a monthly average, "전체 예산의 94.5%" for a rate. `lost`
+  came from these.
+- **The look at the meaning.** On 18 sentences chosen for the purpose, 8 of them wrong, Gemma found 7 and
+  doubted no right one; 4B found 5 and doubted 2. In whole documents it found invented causes ("야외 행사 취소가 자료 구입비
+  집행률에 영향") and 1,427명 called those who finished. It misses some: 9B passed its own "삶의 질을 향상시키고" and "준공 예정일까지
+  완료되지 못해".
+- **Unclear names.** "지난 대회 참여: 1,196명" became "참가자 중 지난 대회에 참여한 인원" in every run of Gemma. Named "지난해 제7회 대회
+  참여", it did not. "업무 편람 쪽수: 84쪽" became "84쪽을 참고한다"; "업무 편람 분량: 모두 84쪽" came out right.
+- **Tense.** A report on a finished event said "개최된다" until its kind added the line about the past to `RULES`.
 - `{F3}` slots with digits forbidden: "243건년 고장 신고", "45명 명", and once a whole part of nonsense.
-- Missing values left to the model: the mark dropped, or "[확인 필요: 이름]".
-- "주어진 것만 쓴다" alone gives a dry list. The sentence in `RULES` about reasons and order is there for that;
-  sentences that add a reason or an effect the facts do not hold are marked for the person (rule §4.5), not
-  forbidden.
-- A page and a half took one to three and a half minutes on four cores. Show the part being written.
+- "주어진 것만 쓴다" alone gives a dry list. The sentence in `RULES` about reasons and order is there for that. What it
+  adds beyond the facts is marked by the look.
+- Time on four cores for a page and a half: 1 to 2 minutes of writing and 1.5 to 2.5 of looking with Gemma, 2 to
+  5 and 2 with 4B, 2 to 6 and 3 to 4 with 9B, which wrote no better than Gemma. Show the part being written.
+- **Notes to facts**, Gemma, four made-up memos with other years', other towns' and dropped values among them:
+  56 of 61 values right, none wrong without a question. Of the other five, one was found twice and left to the
+  person, one was cut short, one lacked its year, two were empty: the person confirms every value. A minute and
+  a half per memo.
+- **A small app built from these skills** (notes, facts, draft, review, HWPX, packaged) showed what the parts
+  alone had not: "아침 9시" in a fact against "09:00" in a sentence cost two minutes of refused answers, a stopped
+  server ended the run, and three sentences came as one item. The code above has the repairs.

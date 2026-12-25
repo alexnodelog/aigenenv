@@ -110,8 +110,36 @@ With the human, in Hangul:
 7. Save, and also save one empty new document as HWPX: its two script files are the "empty script" of the rule,
    and their SHA-256 values go into `DECISIONS.md` as `empty_scripts`.
 
-A template the agent makes instead (with `HwpxDocument.new()`) follows the same names and is opened by the human
-before it is used.
+A template the agent makes instead follows the same names and is opened by the human before it is used:
+
+```python
+import os
+
+os.environ["HWPX_NO_UPDATE_CHECK"] = "1"
+
+from hwpx import HwpxDocument  # noqa: E402
+
+LINES = [("{{title}}", "CENTER", 18, True), ("{{date}}  {{dept}}", "RIGHT", 10, False), ("{{body}}", "JUSTIFY", 11, False),
+         ("{{h1}}", "LEFT", 14, True), ("{{item1}}", "JUSTIFY", 11, False), ("{{caption}}", "CENTER", 10, False)]
+
+
+def make(path: str) -> None:
+    doc = HwpxDocument.new()
+    for text, alignment, size, bold in LINES:
+        paragraph = doc.add_paragraph(text)
+        paragraph.alignment = alignment  # each one: a new paragraph takes over what the one before it has
+        run = paragraph.runs[0]          # the first run: its format is the one a filled-in value gets
+        run.size, run.bold = size, bold
+    table = doc.add_table(2, 2)
+    for r, text in enumerate(("{{th}}", "{{td}}")):
+        for c in (0, 1):
+            table.cell(r, c).text = text
+    doc.save(path)
+```
+
+Set alignment, size and weight on every line. With one line right-aligned and the rest left alone, the whole
+document came out right-aligned, and an empty first run lost the title's size; every check of the rule passed.
+So the agent draws one finished page (§7) and looks at it before the human does.
 
 `adapters/template_intake.py`, called in a child process with the limits of the rule:
 
@@ -178,7 +206,7 @@ os.environ["HWPX_NO_UPDATE_CHECK"] = "1"  # before the import: importing asks py
 
 from hwpx import HwpxDocument  # noqa: E402
 
-SLOT = re.compile(r"\{\{(.*?)\}\}")
+SLOT = re.compile(r"\{\{([^{}]*)\}\}")
 
 
 class TemplateProblem(Exception):
@@ -429,6 +457,9 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
 - Tables of 2 and 12 columns by 1 and 200 rows; a value holding `{{title}}`, `<b>` and `&`.
 - Particles: 20명은, 35%가, 8로, 서울로, 29일(화)과. Money: 113,560 and 100,010,000. A weekday that is wrong and a
   30 February.
+- Two slots alone on one line, `{{date}}  {{dept}}`: both filled, the line still there.
+- After `build()`, title, date, department and every other single value stand in the file read again, not only
+  the blocks.
 - Templates with a memo, a script, an embedded object, a missing slot: each named.
 
 ## 10. When Hangul says "damaged"

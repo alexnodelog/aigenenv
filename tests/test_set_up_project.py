@@ -141,6 +141,15 @@ def test_the_command_file_names_the_installer_of_this_pc(repo):
     assert name in text and "codex" in text and "<tools>" in text
 
 
+def test_what_the_tools_leave_is_ignored(repo):
+    set_up(repo, "--agent", "claude")
+    for name in ("src/app/__pycache__/a.cpython-313.pyc", ".ruff_cache/x", ".mypy_cache/x", ".pytest_cache/x", ".coverage"):
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text("x")
+    status = subprocess.run(["git", "-C", repo, "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
+    assert status == ""
+
+
 def test_text_after_our_part_of_gitignore_is_kept(repo):
     set_up(repo, "--agent", "claude")
     with (repo / ".gitignore").open("a") as file:

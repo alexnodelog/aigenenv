@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Finds what must not be in the repository: personal data, settings that run by themselves, unrecorded libraries.
 
     uv run .aigenenv/scripts/check_repo.py

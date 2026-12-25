@@ -52,6 +52,8 @@ full executable path, which differs per OS. `S602`, `S604` and `S605` stay on: t
 a shell. Any other `S` finding is fixed, or silenced inline with `# noqa: S<code>` and the
 reason on the same line.
 
+Ruff's `extend-exclude` lists the folders `project-setup` copies, `.aigenenv` and the coding agent's own such as `.claude`: their files are not the project's code.
+
 ---
 
 ## 2. Prerequisites
