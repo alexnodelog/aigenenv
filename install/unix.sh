@@ -103,6 +103,7 @@ show_plan() {
   printf '\n알아 둘 것\n'
   echo "- 관리자(sudo) 비밀번호를 물을 수 있습니다."
   echo "- 관리 설정 때문에 이미 쓰던 Codex, Copilot, Antigravity도 격리를 끌 수 없게 됩니다."
+  if chosen copilot; then echo "- Copilot이 실행하는 명령은 다른 폴더에서도 정해 둔 사이트에만 접속합니다. 더 필요한 사이트는 내 계정의 .copilot/settings.json에 더합니다."; fi
   echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
 }
 

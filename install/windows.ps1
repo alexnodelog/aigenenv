@@ -193,6 +193,9 @@ function Show-Cautions([string[]]$Chosen) {
     if ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' }) {
         Write-Host '- Codex, Copilot, Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다.'
     }
+    if ('copilot' -in $Chosen) {
+        Write-Host '- Copilot이 실행하는 명령은 다른 폴더에서도 정해 둔 사이트에만 접속합니다. 더 필요한 사이트는 내 계정의 .copilot/settings.json에 더합니다.'
+    }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
 }
