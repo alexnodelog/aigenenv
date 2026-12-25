@@ -22,6 +22,9 @@ Section numbers with "rule" are those of that file.
 6. Compare with and without it (skill `rag-eval`). Record the result: default, available but off, or left out,
    with the numbers or the reason.
 
+With `Evaluation: none` in `DECISIONS.md` (rule §4.12), steps 2 and 6 are one line: built because `PRD.md` or the
+human asked, `not evaluated`.
+
 ## 2. Every technique, and what to expect
 
 The last column helps with planning and is never a condition: each technique may be built and tried on any
@@ -50,7 +53,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 | Context compression, conflicts, balance | §4.8 | S9 | Light |
 | Claim check; correction loop (CRAG) | §4.9 | S9 | Light |
 | Agentic search | §4.9 | S10 | Heavy: several model calls per question; a model that calls tools reliably |
-| Layout analysis and OCR | §4.2 | S10 | Light |
+| Layout analysis and OCR | §4.2 | S10 | Light for a few pages; 3 to 20 seconds a page measured on a processor |
 | Picture and chart descriptions; document-reading model | §4.2 | S10 | Heavy; a vision model |
 | Answer cache; two indexes together | §4.10, §4.8 | S11, S12 | Light; the second needs a server |
 | Source code: exact search, syntax tree, relations | §4.16 | S10 | Light |

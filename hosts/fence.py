@@ -20,7 +20,10 @@ LINUX_PROGRAMS = {
     "copilot": ["bwrap", "slirp4netns", "ip", "iptables", "unshare", "nsenter"],
     "antigravity": ["bwrap"],
 }
+# Windows' own sandbox, which Codex and Copilot use, came with a Windows update: the build, and the update's number
+# in it. https://github.com/microsoft/mxc/blob/main/docs/backends/process-container/os-version-support.md
 OLDEST_WINDOWS_BUILD = 26100  # 24H2
+OLDEST_UPDATES = {26100: 9278, 26200: 9278, 26300: 9550, 28000: 2804}
 
 
 def runs(command: list[str]) -> bool:
@@ -52,8 +55,20 @@ def windows_problem(agent: str) -> str:
         if not pc.SRT.is_file():
             return f"격리 장치 srt가 없습니다: {pc.SRT}"
         return "" if runs(["net.exe", "user", "srt-sandbox"]) else "srt가 쓰는 Windows 계정(srt-sandbox)이 없습니다."
-    build = sys.getwindowsversion().build
-    return "" if build >= OLDEST_WINDOWS_BUILD else f"Windows 11 24H2 이상이 필요합니다(지금 빌드 {build})."
+    build, update = sys.getwindowsversion().build, windows_update()
+    if build < OLDEST_WINDOWS_BUILD:
+        return f"Windows 11 24H2 이상이 필요합니다(지금 빌드 {build})."
+    if update < OLDEST_UPDATES.get(build, 0):
+        return f"Windows 업데이트가 필요합니다. 지금 빌드는 {build}.{update}이고 {build}.{OLDEST_UPDATES[build]} 이상이어야 합니다."
+    return ""
+
+
+def windows_update() -> int:
+    """The part after the dot in the build that winver shows."""
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as key:
+        return winreg.QueryValueEx(key, "UBR")[0]
 
 
 def linux_problem(agent: str) -> str:

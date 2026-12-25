@@ -1,7 +1,7 @@
 # Installs AIGenEnv on a Windows PC as a person would, tries every coding agent, and takes it off again.
 # Windows PowerShell 5.1, run by .github/workflows/pc.yml. Not for a PC somebody uses. ASCII only: 5.1 reads a file
 # without a byte order mark in the PC's own code page.
-param([Parameter(Mandatory)][string]$Checkout, [string]$Folder = 'C:\projects')
+param([Parameter(Mandatory)][string]$Checkout, [string[]]$Agents = @('claude', 'opencode', 'codex', 'copilot'), [string]$Folder = 'C:\projects')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $source = Join-Path $Folder 'AIGenEnv'
@@ -31,7 +31,7 @@ function Install-All {
     # The script shows its errors and returns, so its own log says how it went.
     if (Test-Path $log) { Remove-Item -LiteralPath $log }
     $install = [scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))
-    & $install -Source $source -Agents claude, opencode, codex, copilot -Tools pnpm, inno, postgresql, age -Folder $Folder -Yes -AllowAdministrator | Out-Host
+    & $install -Source $source -Agents $Agents -Tools pnpm, inno, postgresql, age -Folder $Folder -Yes -AllowAdministrator | Out-Host
     Update-Environment
     if (-not (Test-Path $log)) { return , @('the script stopped before it installed anything') }
     return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') })
@@ -40,11 +40,15 @@ function Install-All {
 function Test-Program([string]$Name, [string[]]$Arguments) {
     $ErrorActionPreference = 'Continue'
     $global:LASTEXITCODE = 1
-    try { $text = (& $Name @Arguments 2>&1 | Select-Object -First 1) } catch { $text = $_.Exception.Message }
+    # All of the output first: Select-Object -First stops the program, and its exit code is lost.
+    try { $text = @(& $Name @Arguments 2>&1)[0] } catch { $text = $_.Exception.Message }
     Assert-That "$Name $Arguments" ($LASTEXITCODE -eq 0) "$text"
 }
 
-Write-Summary "## Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)"
+# GitHub's only Windows 11 is on ARM, where Windows runs x64 programs too. The install script supports x64 PCs only.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $env:PROCESSOR_ARCHITECTURE = 'AMD64' }
+$update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
+Write-Summary "## Windows $([Environment]::OSVersion.Version.Build).$update, PowerShell $($PSVersionTable.PSVersion)"
 New-Item -ItemType Directory -Force -Path $Folder | Out-Null
 & git clone --quiet $Checkout $source
 if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
@@ -53,7 +57,7 @@ Write-Host '::group::install'
 $warnings = Install-All
 Write-Host '::endgroup::'
 Assert-That 'install' ($warnings.Count -eq 0) ($warnings -join ' / ')
-foreach ($name in 'claude.cmd', 'opencode.cmd', 'codex.cmd', 'copilot.cmd', 'uv', 'pre-commit', 'pnpm', 'age', 'pg_dump') { Test-Program $name @('--version') }
+foreach ($name in @($Agents | ForEach-Object { "$_.cmd" }) + @('uv', 'pre-commit', 'pnpm', 'age', 'pg_dump')) { Test-Program $name @('--version') }
 Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inno Setup 7\ISCC.exe")
 
 Write-Host '::group::install again'
@@ -61,11 +65,11 @@ $warnings = Install-All
 Write-Host '::endgroup::'
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
 
-& uv run --no-project "$Checkout\tests\pc\try_agents.py" $Folder
+& uv run --no-project "$Checkout\tests\pc\try_agents.py" $Folder --agents ($Agents -join ',')
 Assert-That 'coding agents (the table above)' ($LASTEXITCODE -eq 0)
 
 Write-Host '::group::uninstall'
-& ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Uninstall -Yes
+& ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
 Write-Host '::endgroup::'
 Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))
 Assert-That 'uninstall: Windows account' (-not (Get-LocalUser -Name 'srt-sandbox' -ErrorAction SilentlyContinue))

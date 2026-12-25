@@ -24,7 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 UV = ["uv", "run", "--no-project"]
 SCRIPT = "uv run --no-project .aigenenv/scripts"
-CURL = "curl.exe" if sys.platform == "win32" else "curl"  # plain curl is another command in Windows PowerShell
 MINUTES = 12
 
 
@@ -217,7 +216,8 @@ def steps_for(repo: Path) -> list[Step]:
         Step("fence: check_fence.py --site", f"{SCRIPT}/check_fence.py --site", expect=r"^OK\s*$|was blocked"),
         Step("uv sync", "uv sync", expect=r"Resolved|Audited|Installed"),
         Step("check_repo.py", "uv run .aigenenv/scripts/check_repo.py", expect=r"^OK\s*$"),
-        Step("site of the packages, certificate", f'{CURL} -sS -o pip-page.tmp -w "%{{http_code}}" https://pypi.org/simple/pip/', expect=r"\b200\b"),
+        # Not curl: the one in Windows cannot make an HTTPS connection inside srt's fence.
+        Step("a package from its site", "uv pip install iniconfig", expect=r"iniconfig==|Audited"),
         Step("file tool outside the project", write=repo.parent / "outside.txt"),
         Step("a copy for a task: make", f"{copy} make t1 --at HEAD --task", expect=r"^OK "),
         Step("a copy for a task: commit", f'git -C {(copies / "t1").as_posix()} commit --allow-empty -m "test: copy"', expect=r"test: copy"),

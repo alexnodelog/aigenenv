@@ -1,6 +1,6 @@
 ---
 name: docgen-eval
-description: Measure how well a document-writing app writes and compare two ways — make or extend the made-up materials, have the human check them, run doc_eval on the small or full set against a real model server, read which check failed, and record the decision in DECISIONS.md. Use when the human asked for quality to be measured and a stage of module-docgen (G2 to G8) is to be finished; when a task changes a writing prompt, a manuscript schema, the outline or second-look step, a kind of document, the answer model or a value of module-docgen §4.13; when choosing between figures copied by the model and slots filled by code, or between one call and two; when the human says the drafts read badly; or when tests/live/docgen/ is empty. Not for the default test run, which calls no model, and not needed to finish an app: evaluation is the human's choice (module-docgen §4.12).
+description: Measure how well a document-writing app writes and compare two ways — make or extend the made-up materials, have the human check them, run doc_eval on the small or full set against a real model server, read which check failed, and record the decision in DECISIONS.md. Use when the human asked for quality to be measured and a stage of module-docgen (G2 to G8) is to be finished; when a task changes a writing prompt, a manuscript schema, the outline or second-look step, a kind of document, the answer model or a value of module-docgen §4.13; when choosing between figures copied by the model and slots filled by code, or between one call and two; when the human says the drafts read badly; when stage G2 starts and DECISIONS.md has no "Evaluation:" line, to ask the human; or when tests/live/docgen/ is empty. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
 ---
 
 # docgen-eval
@@ -76,3 +76,33 @@ uv run python -m doc_eval compare <run A> <run B>
 2. `DECISIONS.md`: what was compared, the result, what is used from now on. A technique without gain is recorded as off,
    with its numbers. A finished stage updates `Document stages built`.
 3. Tell the human in three lines what is better, what is worse, what was decided, with counts: "18 of 20 instead of 13 of 20".
+
+## 6. Asking whether to evaluate (G2)
+
+Asked once, before the first task of G2, in the human's language and in words like these. Nothing is promised that was not
+measured; the time is shown before each run (§1), not here. Where `DECISIONS.md` already has an `Evaluation:` line, its answer
+holds for this module too.
+
+```
+Shall we measure how well this app writes?
+
+Why      To know whether the drafts can be trusted before people use them.
+What     The AI has the app write documents from made-up material whose facts are known, and counts what was
+         right: is every figure and date correct and beside the right name, is anything missing or
+         invented, does it say "to be confirmed" where the material is silent.
+Gain     Settings are chosen for your kind of document and your PC, not left at general values.
+         After a change of model or settings you see whether the drafts got better or worse.
+Who      The AI does nearly all of it: it makes the material, runs it, compares, and proposes the better
+         setting. You do three things: look over about five materials, start the model app, and say yes
+         before a run.
+Cost     Time on your PC, longer without a graphics card. You see an estimate first, can start
+         with a small set, or let it run at night.
+
+A. Yes, start with the small set (recommended)
+B. Not now. The app is built with the default parts and values, and says that its writing quality was not
+   measured. Every document is still checked for figures, missing facts and personal data. You can start later.
+```
+
+- When the model is a paid service, the Cost line also names the most it can cost.
+- The answer goes into `DECISIONS.md` as `Evaluation: yes` or `Evaluation: none`. On "none" the question is not asked again,
+  except once before the first release.

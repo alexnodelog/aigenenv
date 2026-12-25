@@ -145,7 +145,8 @@ install_uv() {
   target="$uv_target"
   archive="$(download "https://github.com/astral-sh/uv/releases/download/$version/uv-$target.tar.gz" "$(value_of uv sha256 "$os-$cpu")")" || return 1
   sudo tar -xf "$archive" -C "$bin" --strip-components=1 --no-same-owner || return 1
-  sudo env "${uv_places[@]}" UV_CACHE_DIR="$programs/install-cache" UV_SYSTEM_CERTS=true ${SSL_CERT_FILE:+SSL_CERT_FILE="$SSL_CERT_FILE"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
+  # -H: on macOS sudo keeps the person's own home folder, and files made there would belong to the administrator.
+  sudo -H env "${uv_places[@]}" UV_CACHE_DIR="$programs/install-cache" UV_SYSTEM_CERTS=true ${SSL_CERT_FILE:+SSL_CERT_FILE="$SSL_CERT_FILE"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
     bash -c '"$0/uv" python install --no-bin "$1" && "$0/uv" tool install --force --link-mode copy --python "$1" "pre-commit==$2"' "$bin" "$(value_of python)" "$(value_of preCommit)" || return 1
   sudo rm -rf "$programs/install-cache"
   set_path || return 1
@@ -173,7 +174,7 @@ install_age() {
 
 install_package() {
   # npm 12 runs no package install script unless it is named here; these two need theirs.
-  sudo env PATH="$programs/node/bin:$PATH" NODE_OPTIONS=--use-system-ca ${NODE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$NODE_EXTRA_CA_CERTS"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
+  sudo -H env PATH="$programs/node/bin:$PATH" NODE_OPTIONS=--use-system-ca ${NODE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$NODE_EXTRA_CA_CERTS"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
     npm install --global --prefix "$agents_dir" --allow-scripts=@anthropic-ai/claude-code,@opencode/cli --no-fund --no-audit "$1"
 }
 
@@ -296,7 +297,7 @@ main() {
   [ -n "$agents" ] || ask_agents
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
-  for id in install/versions.json hosts/copilot/managed-settings.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/antigravity/admin_settings.json; do
+  for id in install/versions.json hosts/copilot/managed-settings.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/codex/gitconfig-fenced hosts/antigravity/admin_settings.json; do
     source_file "$id" || fail "AIGenEnv의 파일을 받지 못했습니다: $id"
   done
   mv "$work/install/versions.json" "$work/versions.json"

@@ -157,7 +157,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   passage is kept only when its value is found in that passage.
 - **Every figure is held against a fact by code.** The model gets only the facts of the part it writes (§4.4) and
   copies their values; code then compares every figure, date, amount and document number, after both are written in the
-  same form ("1,248 개" is "1,248개"), and puts the organization's form in. An unknown figure is an error, and so is a
+  same form ("1,248 개" is "1,248개", "오후 2시" is "14:00"), and puts the organization's form in. An unknown figure is an error, and so is a
   known one beside the wrong name: of facts that differ in one word — year, stage, place, national or
   local funds — the sentence holds the word that tells them apart.
   Alternative: the model writes `{F3}` and code puts in value and particle, for a model whose own documents were
@@ -174,7 +174,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - **Code first.** What a rule can produce is not asked of a model: a title pattern, a date line, a schedule or budget
   table, an attachment list, a list of names and values, a sentence that only says a value is missing.
 - **Part by part**, from G2. Each part of more than one is written in a call of its own: its purpose, its facts, the
-  names of all parts, one line about each finished part. Which fact belongs to which part is set by the kind; the user
+  one line about each finished part, and never a list of the parts, which a small model may answer with instead. Which fact belongs to which part is set by the kind; the user
   may move one. A model proposes an outline only for a kind without fixed parts, or beyond the recorded length (G4).
 - **From notes or files, facts first.** The model never writes a part straight from raw material: it is read
   passage by passage into the fact list (§4.3), the user strikes out what does not belong, then the parts are written.
@@ -183,7 +183,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
   and until there is one the recorded first budget is used. More facts than the recorded number for one call split the part.
 - What stays the same in every call — instructions, writing rules — comes first and what changes comes last, so that a
   server that keeps what it has read does not read it again. A model that thinks before answering has that switched
-  off for writing a part, or its length counted in the limits.
+  off for writing a part, or its length counted in the limits. The longest output fits the sentences asked for, so that an answer that
+  never ends costs seconds and not minutes.
 - A finished part is saved at once. A failure, a stop or a restart loses one part.
 - One part, or one sentence, can be written again without touching the others. What a person has edited is
   locked and is changed only when they ask.
@@ -192,7 +193,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - **When a part fails** the schema, a content check, or comes back empty, cut off or too late, the steps are, in this
   order: (1) the same call with the failed sentences and the reasons, nothing else added, at most the recorded number of times;
   (2) the part in halves, each with half the facts; (3) one sentence per fact; (4) code writes the fact as a plain sentence
-  or table row, and the part is marked "written without the model". After a timeout the same call is not repeated.
+  or table row, and the part is marked "written without the model". After a timeout, or the same answer twice, the same call is not repeated.
   What has passed is kept, the prompt does not grow with each failure, and no document is lost because one part failed. A layout failure never goes back to the model; code repairs it.
 - **Style.** The kind's writing rules go into the prompt as a few short sentences, the sentence ending among them. From G4 also examples: passages
   from documents the organization accepted, chosen by kind and part, marked as examples of style.
@@ -325,10 +326,11 @@ Run by code on every document before a person sees it as ready, in every app, wh
 
 ### 4.12 Evaluation and stages
 
-**Optional: the human decides once, when G2 is planned.** Without it the Defaults and starting values of this
-file stand, `DECISIONS.md` says "Quality evaluation: not run", a stage ends when its §6 tests pass and the human has read
-one document of it, and the README names no quality. What is never skipped: the checks of §4.8, the **[safety]** rules, §6, and opening
-the result in Hangul. A change to a value or a technique after that is tried on the human's own next document.
+**Building without evaluation.** Measuring how well documents are written is the human's choice, asked once before the first
+task of G2 with the explanation of skill `docgen-eval` §6, recorded as `Evaluation: yes` or `none`; one line serves this module
+and `module-rag.md`, so a project that has it is not asked again. On `none` the Defaults and starting values of this file stand, a stage ends when
+its §6 tests pass and the human has read one document of it, `doc_eval/` is not made, and the README says the quality was not measured. Never
+skipped: the checks of §4.8, the **[safety]** rules, §6, and opening the result in Hangul.
 
 With it: procedure in skill `docgen-eval`. `module-ai-api.md` §4.10 applies; this adds what documents need.
 

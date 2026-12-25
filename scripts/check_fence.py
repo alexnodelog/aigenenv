@@ -58,8 +58,12 @@ def reaches(address: str) -> bool:
 def private_records() -> list[str]:
     """Folders of people on this PC whose AIGenEnv records can be listed from here."""
     homes = Path(os.environ.get("SystemDrive", "C:") + "\\Users") if sys.platform == "win32" else Path("/Users" if sys.platform == "darwin" else "/home")
+    try:
+        people = set(homes.iterdir())
+    except OSError:  # the fence may close this folder too
+        people = set()
     seen = []
-    for home in {Path.home(), *(homes.iterdir() if homes.is_dir() else [])}:
+    for home in {Path.home(), *people}:
         try:
             if any((home / ".aigenenv").iterdir()):
                 seen.append(str(home))

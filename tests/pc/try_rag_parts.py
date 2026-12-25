@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = "==3.13.*"
 # dependencies = ["python-hwpx==7.4.0", "rhwp-python==0.8.1", "kiwipiepy==0.26.0", "sqlite-vec==0.1.9",
 #   "pypdfium2==5.16.0", "rapidocr==3.10.1", "onnxruntime==1.32.0", "pyyaml", "numpy"]
 # ///
@@ -14,6 +14,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -29,8 +30,15 @@ FREETYPE = "/usr/lib/x86_64-linux-gnu/libfreetype.so.6"  # rhwp-python's Linux w
 
 
 def get(url: str) -> bytes:
-    with urllib.request.urlopen(urllib.parse.quote(url, safe=":/"), timeout=120) as reply:
-        return reply.read()
+    for wait in (5, 20, 60, 0):  # a busy download site answers again a little later
+        try:
+            with urllib.request.urlopen(urllib.parse.quote(url, safe=":/"), timeout=120) as reply:
+                return reply.read()
+        except OSError:
+            if not wait:
+                raise
+            time.sleep(wait)
+    raise AssertionError
 
 
 def convert(data: bytes, answer) -> None:

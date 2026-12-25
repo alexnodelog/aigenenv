@@ -19,8 +19,8 @@ how a coding agent looks through this repository while it works, for which it ha
 
 **Three layers.** §4 states the target for every stage, whether or not one PC runs all of it
 quickly. §1 names the part that fills each stage; an app
-replaces one only by its own comparison and an ADR. §4.13 gives starting values,
-which the app records in `DECISIONS.md` and may tune.
+replaces one only by its own comparison and an ADR. Starting values come from
+skill `rag-setup` §11; the app records them in `DECISIONS.md` (§4.13) and may tune them.
 
 **Hardware decides nothing here.** A technique is in this file because it is known to help, whatever
 PC it needs. §4.14 names every technique. A project builds a technique at its stage, or leaves it out
@@ -489,11 +489,13 @@ Procedure: skill `rag-eval` (making documents and questions, what is measured, r
   production with both kinds of detection working.
 - Each stage ends with its tests of §6 passing and one entry in `DECISIONS.md`: values chosen, parts used, and
   the evaluation run or `not evaluated`.
-- **Building without evaluation.** Measuring answer quality is the human's choice, asked once at S0 with what it
-  costs (time, a model server) and what is lost without it. On no: `DECISIONS.md` says `Evaluation: none`;
+- **Building without evaluation.** Measuring answer quality is the human's choice, asked once at S0 with the
+  explanation of skill `rag-eval` §7, recorded as `Evaluation: yes` or `none`. On no: `DECISIONS.md` says `Evaluation: none`;
   the Defaults of §1 and the starting values of §4.13 stay as they are; the "Ends when" column above
-  and every evaluation run in this file are skipped; a technique is on when `PRD.md` or the human asks
-  for it, and agentic search only when the user switches it on; S13 is not started. `README.md` and
+  and every evaluation run in this file are skipped, and `rag_eval/` and its documents are not made. What §4
+  states as the rule is built as stated. The techniques of S7 and S10 are built when `PRD.md` or the human
+  asks for them — scanned documents named in `PRD.md` ask for layout and OCR — and agentic search runs
+  only when the user switches it on; S13 is not started. `README.md` and
   the app's information screen say that answer quality was not measured. The tests of §6 are never
   skipped: permissions, sending scope, personal data, removal, instructions in documents, citations.
   This also covers the passing runs `module-ai-api.md` §4.10 asks for, for the prompts and models of this
@@ -503,31 +505,9 @@ Procedure: skill `rag-eval` (making documents and questions, what is measured, r
 
 ### 4.13 Settings recorded in `DECISIONS.md`
 
-Every app needs these, evaluated or not. At S0 the table is copied into the project's `DECISIONS.md`; from
+Procedure: skill `rag-setup` §11. Every app needs these values, evaluated or not: lengths, counts, limits, times,
+retention. At S0 the skill's table of starting values is copied into the project's `DECISIONS.md`; from
 then on the project's copy counts. No code path uses a value that is not recorded there.
-
-| Setting | Start | Tuned at |
-|---|---|---|
-| Vector quantisation | None | S4 |
-| Metadata weights per question kind | None | S5 |
-| Longest chunk; overlap | 512 tokens; none | S2 |
-| Similarity of versions | 0.9 | S2 |
-| Candidates, keyword and vector | 50 each | S5 |
-| Fusion constant | 60 | S5 |
-| Passages after reranking | 8 | S6 |
-| Share of the model's context for passages | Half | S9 |
-| Longest wait for the model to read them; first budget before a speed is known | 60 seconds; 2,000 tokens | S9, S11 |
-| Answer models with agentic search on by default | None | S10 |
-| Shared content words in the claim check | 0.3 | S9 |
-| Rounds, correction loop and agentic search | 3 | S9, S10 |
-| Characters under which a PDF page is scanned | 30 | S10 |
-| Quiet time before a file is read; full comparison | 2 seconds; at start and daily | S11 |
-| Question records kept | 30 days | `PRD.md` |
-| Runs per question | 3 | S0 |
-| Largest file; archive files, size, depth | The project's | S1 |
-| Parser child: time, output, resident memory, polling interval | The project's | S1 |
-| Disk reserve; hardware profile | The project's | S11 |
-| Condition for a new default; pass marks | The project's, before the run | S0 |
 
 ### 4.14 Every technique
 

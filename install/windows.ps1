@@ -495,6 +495,12 @@ function Assert-Pc([string[]]$Chosen) {
     $build = [Environment]::OSVersion.Version.Build
     if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'ARM PC와 32비트 Windows는 지원하지 않습니다.' }
     if ($build -lt 26100) { throw "Windows 11 24H2 이상이 필요합니다. 지금은 빌드 $build 입니다. Windows 업데이트를 먼저 하세요." }
+    # Windows' own sandbox came with an update. The same numbers are in hosts/fence.py.
+    $needed = @{ 26100 = 9278; 26200 = 9278; 26300 = 9550; 28000 = 2804 }[$build]
+    $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
+    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot' })) {
+        throw "Codex와 Copilot의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 두 에이전트를 빼고 설치하세요."
+    }
     if ($Folder.StartsWith((Split-Path $env:USERPROFILE), [StringComparison]::OrdinalIgnoreCase)) { throw 'AIGenEnv와 프로젝트는 C:\Users 아래에 둘 수 없습니다. 예: C:\projects' }
     if (($Chosen | Where-Object { $_ -in 'claude', 'opencode' }) -and (Get-Service seclogon).StartType -eq 'Disabled') {
         throw '격리 장치에 필요한 Windows 서비스 "보조 로그온"이 꺼져 있습니다. PC 관리자에게 켜 달라고 하세요.'

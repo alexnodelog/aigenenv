@@ -1,6 +1,6 @@
 ---
 name: rag-eval
-description: Measure a document-search pipeline and compare two configurations — write or extend the evaluation documents and questions, have the human check them, run rag_eval on the small or the full question set against a real model server, read the report, and record the decision in DECISIONS.md. Use when a stage of module-rag (S0 to S13) is to be finished; when a task changes parsing, chunking, an index, a route, a prompt, the embedding, answer or reranking model, or a value of module-rag §4.13; when choosing between two parts such as HWP parsers or word analysers; when the human reports wrong answers and wants to know whether a change helped; or when tests/live/rag/ is empty or its questions no longer fit the documents. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
+description: Measure a document-search pipeline and compare two configurations — write or extend the evaluation documents and questions, have the human check them, run rag_eval on the small or the full question set against a real model server, read the report, and record the decision in DECISIONS.md. Use when a stage of module-rag (S0 to S13) is to be finished; when a task changes parsing, chunking, an index, a route, a prompt, the embedding, answer or reranking model, or a value of module-rag §4.13; when choosing between two parts such as HWP parsers or word analysers; when the human reports wrong answers and wants to know whether a change helped; when stage S0 starts and DECISIONS.md has no "Evaluation:" line, to ask the human; or when tests/live/rag/ is empty or its questions no longer fit the documents. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
 ---
 
 # rag-eval
@@ -140,3 +140,32 @@ its rubric is corrected and the run judged again before its numbers are used.
 They sit in the app's own data folder on that person's PC and may hold real content. They are run there, in the
 app's Compare screen, by the person. To bring one into the repository, the human describes it and the agent
 writes an invented document and question with the same difficulty.
+
+## 7. Asking whether to evaluate (S0)
+
+Asked once, before the first task of S0 is built, in the human's language and in words like these. Nothing is
+promised that was not measured; the time is shown before each run (§1), not here.
+
+```
+Shall we measure how well this app answers?
+
+Why      To know whether the answers are right before people rely on them.
+What     The AI asks the app questions whose answers are known and counts what was right:
+         was the right document found, are figures and dates correct, does it say "not found"
+         when the documents do not hold the answer.
+Gain     Settings are chosen for your kind of documents and your PC, not left at general values.
+         After a change of model or settings you see whether it got better or worse.
+Who      The AI does nearly all of it: it writes the test documents and questions, runs them,
+         compares, and proposes the better setting. You do three things: look over about ten
+         questions, start the model app, and say yes before a run.
+Cost     Time on your PC, longer without a graphics card. You see an estimate first, can start
+         with a small set, or let it run at night.
+
+A. Yes, measure it. The AI tries a few questions first and shows you the result (recommended)
+B. No, not now. The app is built with the default parts and values, and says that its answer quality
+   was not measured. The safety tests run either way. You can start measuring later.
+```
+
+- When the answers come from a paid service, the Cost line also names the most it can cost.
+- The answer goes into `DECISIONS.md` as `Evaluation: yes` or `Evaluation: none`. On "none" the question is not
+  asked again, except once before the first release.

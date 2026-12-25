@@ -111,6 +111,9 @@ def tool_environment(project: Project) -> dict[str, str]:
         "pnpm_config_store_dir": cache / "pnpm-store",
         "PLAYWRIGHT_BROWSERS_PATH": cache / "playwright",
     }
+    if MACOS:
+        # There a closed .gitconfig is an error to git, not a missing file.
+        environment["GIT_CONFIG_GLOBAL"] = FENCED_GIT_CONFIG
     return {name: str(value) for name, value in environment.items()}
 
 

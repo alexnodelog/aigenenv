@@ -1,5 +1,5 @@
-# Stands in for the user's own .gitconfig inside Codex's Windows sandbox. That sandbox runs as the same user,
-# so git finds the real file, cannot open it and stops. Empty paths: git would look for these two in the user folder.
+# Stands in for the user's own .gitconfig inside Codex's sandbox on Windows, and inside every fence on macOS. There
+# git finds the real file, cannot open it and stops. Empty paths: git would look for these two in the user folder.
 [core]
 	excludesFile =
 	attributesFile =

@@ -13,6 +13,8 @@ project; this file names none.
 The code below was run on Linux with Python 3.12. On another OS the self-check (§9) is what
 shows that it works.
 
+At the start of stage S0 do §11 first.
+
 ## 1. Add the dependencies
 
 Adding a dependency is approved by the human first (`GLOBAL_RULES.md` §4). Add only what the
@@ -556,7 +558,7 @@ hiddenimports += ["kiwipiepy_model"]
 ```
 
 - Without `search_patterns` the Linux build misses `vec0.so`.
-- `pypdfium2`, `pdfplumber`, `python-docx`, `openpyxl`, `python-pptx`, `lxml`, `watchdog`
+- `python-hwpx`, `rhwp-python`, `pypdfium2`, `pdfplumber`, `python-docx`, `openpyxl`, `python-pptx`, `lxml`, `watchdog`
   and `onnxruntime` needed no line of their own.
 - Expect several hundred megabytes: OpenCV, ONNX Runtime and the Korean language model are most of it.
 
@@ -592,3 +594,39 @@ In the archetype's `--self-check` (or smoke test), in its temporary directory:
 - `nearest`: with most rows under a label the person lacks, `k` permitted rows still come back.
 - CI caches uv's downloads as the archetype does. The shipped models are fetched by `scripts/fetch_models.py`
   in the job that builds, checked by hash.
+
+## 11. Start of the project (S0)
+
+Before the first line of search code:
+
+1. Ask whether answer quality is to be measured, with the explanation in skill `rag-eval` §7, and write
+   `Evaluation: yes` or `Evaluation: none` into `DECISIONS.md`.
+2. Copy this table into `DECISIONS.md`, whatever the answer was. Fill in "The project's" now, or at the stage in the
+   last column, before code of that stage uses it.
+3. Write `config.py` from it, and the test of rule §6 that compares the two.
+
+| Setting | Start | Tuned at |
+|---|---|---|
+| Vector quantisation | None | S4 |
+| Metadata weights per question kind | None | S5 |
+| Longest chunk; overlap | 512 tokens; none | S2 |
+| Similarity of versions | 0.9 | S2 |
+| Candidates, keyword and vector | 50 each | S5 |
+| Fusion constant | 60 | S5 |
+| Passages after reranking | 8 | S6 |
+| Share of the model's context for passages | Half | S9 |
+| Longest wait for the model to read them; first budget before a speed is known | 60 seconds; 2,000 tokens | S9, S11 |
+| Answer models with agentic search on by default | None | S10 |
+| Shared content words in the claim check | 0.3 | S9 |
+| Rounds, correction loop and agentic search | 3 | S9, S10 |
+| Characters under which a PDF page is scanned | 30 | S10 |
+| Quiet time before a file is read; full comparison | 2 seconds; at start and daily | S11 |
+| Question records kept | 30 days | `PRD.md` |
+| Runs per question | 3 | S0 |
+| Largest file; archive files, size, depth | The project's | S1 |
+| Parser child: time, output, resident memory, polling interval | The project's | S1 |
+| Disk reserve; hardware profile | The project's | S11 |
+| Condition for a new default; pass marks | The project's, before the run | S0 |
+
+"Tuned at" is where an evaluation may change the value. Without evaluation the start value stays. `PRD.md` or the
+human can set any of them at any time.

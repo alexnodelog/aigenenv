@@ -21,8 +21,8 @@ check_pc() {
   xcode-select -p >/dev/null 2>&1 || fail "먼저 Git과 Python이 든 Apple의 명령 도구를 설치하세요: xcode-select --install"
 }
 
-os_rows() { :; }
-install_os_row() { :; }
+os_rows() { add_row gitconfig "격리 안에서 쓸 Git 설정" "$release" "$(have_if test -e "$programs/gitconfig-fenced")" "격리가 내 .gitconfig를 막아도 git이 멈추지 않게 함" "$programs/gitconfig-fenced 쓰기"; }
+install_os_row() { sudo install -m 644 "$work/hosts/codex/gitconfig-fenced" "$programs/gitconfig-fenced"; }
 
 set_path() {
   printf '%s\n' "$bin" "$agents_dir/bin" >"$work/paths"
