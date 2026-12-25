@@ -124,7 +124,8 @@ def start_environment(project: Project) -> dict[str, str]:
         "AIGENENV_WORKTREES": project.worktrees.as_posix(),
         "NODE_OPTIONS": "--use-system-ca",
     }
-    if WINDOWS:
+    if WINDOWS or MACOS:
+        # The system's own check of certificates does not work inside srt's fence.
         environment |= {
             "GIT_SSL_CAINFO": str(CERTIFICATES),
             "SSL_CERT_FILE": str(CERTIFICATES),

@@ -19,7 +19,10 @@ no_failure_in_log() { # the log is written only at the end of an install
 install_all() { bash "$source/install/$script" --source "$source" --agents claude,opencode,codex,copilot --tools "$tools" --yes; }
 
 case "$(uname -s)" in
-  Darwin) system=darwin script=macos.sh tools=pnpm,age ;;
+  Darwin)
+    system=darwin script=macos.sh tools=pnpm,age
+    # What a person has after xcode-select --install. GitHub's PC has the whole of Xcode, whose git is slow in a fence.
+    [ ! -d /Library/Developer/CommandLineTools ] || sudo xcode-select --switch /Library/Developer/CommandLineTools ;;
   *) system=linux script=linux.sh tools=pnpm,pyside,postgresql,age ;;
 esac
 say "## $(uname -sr)"

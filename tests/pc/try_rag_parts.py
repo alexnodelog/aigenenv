@@ -30,7 +30,7 @@ FREETYPE = "/usr/lib/x86_64-linux-gnu/libfreetype.so.6"  # rhwp-python's Linux w
 
 
 def get(url: str) -> bytes:
-    for wait in (5, 20, 60, 0):  # a busy download site answers again a little later
+    for wait in (10, 30, 60, 120, 0):  # a busy download site answers again a little later
         try:
             with urllib.request.urlopen(urllib.parse.quote(url, safe=":/"), timeout=120) as reply:
                 return reply.read()

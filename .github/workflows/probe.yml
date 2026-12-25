@@ -4,14 +4,20 @@ permissions: {}
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
       - run: |
-          brew install uv ripgrep >/dev/null 2>&1; npm i -g @anthropic-ai/sandbox-runtime@0.0.84 >/dev/null 2>&1
-          mkdir -p ~/projects/a/sub ~/projects/a.worktrees ~/.aigenenv && cd ~/projects/a && git init -q . && echo hi > ~/.secret
-          try() { echo "##### $1"; echo "$2" > /tmp/s.json; for c in 'uv --version' 'python3 -c "import os;print(os.getcwd())"' '/bin/pwd -P' 'uv run --no-project python -c "print(1)"' 'cat ~/.secret' 'ls ~' 'ls ~/projects' 'env GIT_CONFIG_GLOBAL=/dev/null git status --short'; do echo "\$ $c"; UV_CACHE_DIR=$PWD/.c srt --settings /tmp/s.json -c "$c" 2>&1 | tail -3; done; }
-          base='"network":{"allowedDomains":["pypi.org"],"deniedDomains":[]}'
-          w='"allowWrite":["'$HOME'/projects/a","'$HOME'/projects/a.worktrees"],"denyWrite":[]'
-          try home '{"filesystem":{"denyRead":["'$HOME'"],"allowRead":["'$HOME'/projects/a","'$HOME'/projects/a.worktrees"],'"$w"'},'"$base"'}'
-          try glob '{"filesystem":{"denyRead":["'$HOME'/**"],"allowRead":["'$HOME'/projects/a","'$HOME'/projects/a.worktrees"],'"$w"'},'"$base"'}'
-          try globallow '{"filesystem":{"denyRead":["'$HOME'/*","'$HOME'/*/**"],"allowRead":["'$HOME'/project[s]","'$HOME'/projects/a","'$HOME'/projects/a.worktrees"],'"$w"'},'"$base"'}'
+          mkdir -p ~/projects && git clone -q . ~/projects/AIGenEnv
+          bash ~/projects/AIGenEnv/install/macos.sh --source ~/projects/AIGenEnv --agents claude --yes | tail -5
+          export PATH=/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python
+          cat > /tmp/p.py <<'P'
+          import sys; sys.path.insert(0, sys.argv[1]); import try_agents as t; from pathlib import Path
+          C = ["sleep 6", "/bin/pwd -P", "/usr/bin/perl -MCwd -e 'print Cwd::getcwd()'", "env -u PWD /opt/aigenenv/python/cpython-3.13*/bin/python3 -c 'import os; print(os.getcwd())'", "uv --version", "cd . && uv --version", "ls -lde . .. ../.. | cat", "ls .. | head", "env | sort | grep -iE 'pwd|tmp|uv'", "ps -o command= -p $PPID | head -c 300"]
+          t.steps_for = lambda repo: [t.Step(c, c, expect="x") for c in C]
+          t.try_agent("claude", Path.home() / "projects")
+          P
+          (while :; do ps -axww -o command | grep "[s]andbox-exec" | grep -m1 "sleep 6" >> /tmp/ps.txt; sleep 1; done) & L=$!
+          python3 /tmp/p.py "$PWD/tests/pc" 2>&1 | sed -n '/--- sleep/,$p'; kill $L
+          echo "#### PROFILE"; ps -axww | head -1; head -c 30000 /tmp/ps.txt | awk 'NR<400'
