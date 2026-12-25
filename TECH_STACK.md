@@ -950,27 +950,31 @@ not been measured; the app's own comparison confirms it or replaces it by ADR.
 |---|---|---|---|
 | Archetypes | `pc-app-python`; `web-python`, `web-api` for a shared server. One Python engine for both | — | A second engine in TypeScript; `web-static`, `mobile` |
 | Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
-| ONNX Runtime | OCR, layout, and the named-entity model only | Learned sparse, multi-vector or page-image search | A PyTorch or Paddle installation |
+| Document sources | Folders; uploaded files | A document store, web pages, a database, each behind an adapter | — |
+| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse, multi-vector and page-image models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app |
 | HWP, HWPX — text and tables | syhwp (provisional) | rhwp-python; hwpkit | pyhwp (AGPL); pyhwpxlib (BSL 1.1); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
 | HWP, HWPX — embedded pictures | Project code: olefile and `zipfile` read the `BinData` parts | rhwp-python | — |
-| PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | — | PyMuPDF (AGPL) |
+| PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
 | DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads the old `.xls` | — |
 | ODT | Project code: `zipfile` and lxml | — | odfpy — no release since 2020 |
+| HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
+| Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
 | Conversion of everything by one tool | — | — | Docling; a hosted conversion or OCR API |
-| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read | Surya — weights free only for small companies and research; EasyOCR and others that need PyTorch |
+| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
 | Page layout | PaddlePaddle's own PP-DocLayout ONNX model (provisional) | — | — |
 | Korean word analysis | kiwipiepy 0.24 or later (provisional) | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
-| Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse | A search server |
-| Keyword index — server | PostgreSQL `tsvector`, `simple` configuration, over the same analysed words | pg_textsearch on a self-run server; lakebase_text on Neon | pg_search (AGPL) |
+| Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse beside it | A search server |
+| Keyword index — server | PostgreSQL `tsvector`, `simple` configuration, over the same analysed words | pg_textsearch on a self-run server; lakebase_text on Neon; self-run OpenSearch (Apache-2.0) when PostgreSQL is measured too slow | pg_search (AGPL) |
 | Vector index — PC | sqlite-vec, exact version | usearch, when measured search time needs it | A vector database server; sqlite-vss |
-| Vector index — server | pgvector | — | A separate vector database |
-| Knowledge graph | Tables in the same database | — | A graph database server; OpenSPG |
+| Vector index — server | pgvector | Self-run Qdrant (Apache-2.0) when PostgreSQL is measured too slow | Another vector database |
+| Knowledge graph | Tables in the same database | Apache AGE in PostgreSQL (Apache-2.0) | A graph database server (Neo4j's free edition is GPL-3.0); OpenSPG |
 | File changes | watchdog, plus a comparison of folder and index at start and daily | watchfiles | Notifications alone |
 | Finding personal data | §7.4: patterns, and a Korean named-entity model | — | A detection service |
 | Index encryption | None: the operating system's disk encryption | sqlcipher3, by ADR | An encryption scheme written by the project |
 | Similar documents | Project code | — | — |
 | Orchestration | Project code | LangChain or LlamaIndex, core package only, by ADR | Their hosted integrations |
 | Evaluation | Project code inside the app's repository | — | RAGAS or another evaluation framework or service |
+| Training (stage S13) | — | sentence-transformers (Apache-2.0) for embedding and reranking models; TRL with PEFT (both Apache-2.0) for answer and search models; in a separate project | A training library in the shipped app; a hosted training service for work documents |
 
 **Why the model left the app.** An earlier version of this module ran llama-cpp-python in a
 child process of the search app. With the model app of §7.3, one copy of a multi-gigabyte
@@ -1037,6 +1041,35 @@ speed as well as the context size. A comparison of fixed pipelines with agentic 
 agentic one, and the fixed pipeline ahead from 4B models upwards on one of its data sets. So
 agentic search is on only for answer models that passed the app's own evaluation. The 60 seconds
 and 2,000 tokens the rule starts with are chosen, not measured.
+
+**Every technique is in the rule, whatever hardware it needs.** Decided by the user, 25 December 2026:
+the rule serves people with a graphics card too, and a project builds in stages and may leave
+a technique out. The rule's §4.14 lists them with their needs. Licences read that day in each
+project's own repository or on PyPI: Qdrant, OpenSearch, Apache AGE, sentence-transformers, TRL,
+PEFT, Search-R1 Apache-2.0; onnxruntime-gpu 1.32.0, -openvino 1.24.1, -windowsml 1.30.1 MIT.
+onnxruntime-directml is not named: its last release was in March 2026, and Microsoft's Windows ML page
+calls DirectML legacy. In sqlite-vec 0.1.9 a 1-bit first pass over 5,000 made-up vectors, then
+ordering 200 candidates by the full vectors, returned the same ten results as exact search. The
+graphics-card packages, multi-vector and page-image search and all training are untried here; the
+"light" and "heavy" notes of the rule are judgement, not measurement, so the rule lets no app
+refuse a technique by them: the app measures a sample and the user decides. Reinforcement learning
+of a search policy is published for 3B and 7B models (Search-R1, arXiv 2503.09516).
+
+**PyMuPDF and Surya.** Read in their repositories on 25 December 2026. PyMuPDF is AGPL-3.0 or a paid
+licence: an app that includes it must offer its own whole source under the AGPL to everyone who
+gets the app or uses it over a network. pypdfium2 and pdfplumber cover text, positions, page
+images and tables under permissive licences. Surya's code is Apache-2.0, but its model weights
+are free only for research, personal use and startups under 5 million dollars; the weights'
+licence also passes its terms on to the output and lets the licensor restrict use remotely. RapidOCR
+with the Korean model takes its place, and a vision model behind §7.4 takes the hard pages; how they
+compare with Surya on Korean documents has not been measured. So both are Alternatives by purpose:
+PyMuPDF for an app published under the AGPL, Surya for a personal project. Publishing the source
+does not free Surya. Its package starts a server and downloads the weights by itself, so the
+app uses the published GGUF weights through the model server instead; not tried here.
+
+**Source code.** tree-sitter 0.27.0 with the Python and Java grammars found functions with
+their class and line numbers, calls with the function they stand in, and still read a file
+with a syntax error (Linux, 25 December 2026).
 
 **Late chunking is an Alternative.** It needs one vector per token, which `llama-server` gives
 only on `/embeddings` with pooling off. The agreement between apps (§7.3) promises

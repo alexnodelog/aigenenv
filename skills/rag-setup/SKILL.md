@@ -24,6 +24,7 @@ current stage needs:
 | S0, server | The same, adding `"pgvector==<version>"`. `sqlite-vec` stays: development and tests use SQLite |
 | S1 | `uv add "syhwp==<version>" "olefile==<version>" "pdfplumber==<version>" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
 | S10 | `uv add "rapidocr==<version>" "onnxruntime==<version>"` |
+| S10, source code (rule §4.16) | `uv add "tree-sitter==<version>"` and one package per language, such as `tree-sitter-python` or `tree-sitter-java` |
 | S11, PC | `uv add "watchdog==<version>"` |
 
 - `kiwipiepy` MUST be 0.24 or later: up to 0.23.2 it is LGPL. After adding it, read the licence:
@@ -31,6 +32,10 @@ current stage needs:
   prints `Apache-2.0`.
 - None of these needs a C compiler. If `uv sync` starts compiling, there is no wheel for this OS or
   Python version: stop and report it.
+- With a graphics card (S10, S11): exactly one of `onnxruntime`, `onnxruntime-gpu` (NVIDIA),
+  `onnxruntime-openvino` (Intel) and `onnxruntime-windowsml` is installed, never two: they share one import
+  name. The app checks that the card's provider is in `onnxruntime.get_available_providers()`,
+  falls back to the CPU, and shows which one is used.
 - `rapidocr` brings `opencv-python-headless`. Do not add `opencv-python` beside it.
 
 ## 2. The shipped OCR and layout models (rule §5, stage S10)
@@ -127,9 +132,10 @@ def nearest(conn, vector: list[float], labels: list[str], k: int):
 - `k` is at most 4,096.
 - `vec0` tables have no foreign keys: removing a document deletes its rows here by explicit statement,
   in the same transaction as its chunks.
-- PostgreSQL: the same condition in the `WHERE` of the `ORDER BY embedding <=> :vector` query. With an
-  approximate index, filtered results can come back short; test the count, and use exact search
-  until the measured time needs the index.
+- PostgreSQL: the same condition in the `WHERE` of the `ORDER BY embedding <=> :vector` query. Exact
+  search until the measured time needs an index. With an `hnsw` index run
+  `SET LOCAL hnsw.iterative_scan = strict_order` in the same transaction: without it filtered results can
+  come back short. Test the count.
 
 ## 4. The Korean keyword index (rule §4.6)
 
