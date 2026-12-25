@@ -3,7 +3,7 @@ on: {push: {branches: [claude/pc-test]}}
 permissions: {}
 jobs:
   mac:
-    strategy: {fail-fast: false, matrix: {os: [macos-14, macos-15, macos-26]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-26]}}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -20,7 +20,7 @@ jobs:
           sys.path.insert(0, sys.argv[1])
           import try_agents as t
           from pathlib import Path
-          C = ["sleep 4", "/bin/pwd -P", "ls -a . | head -3", "ls rules | head -2", "cat ~/.gitconfig", "ls ..", "cat .env"]
+          C = ["sleep 4", "/bin/pwd -P", "ls -a . | head -3", "ls rules | head -2", "cat ~/.gitconfig", "ls ..", "cat .env", "ls ~/.aigenenv", "uv run --no-project .aigenenv/scripts/check_fence.py", "ls ../fence-claude.worktrees", "git status --short | head -3"]
           t.steps_for = lambda repo: [t.Step(c, c, expect="x") for c in C]
           home = Path.home()
           (home / ".gitconfig").touch()
@@ -46,10 +46,8 @@ jobs:
               if name == "base": print("PROFILE", *seen)
           fs = lambda s: s["sandbox"]["filesystem"]
           variant("base", lambda s, r: None)
-          variant("noenv", lambda s, r: s["permissions"]["deny"].remove("Read(./.env)"))
-          variant("noblock", lambda s, r: s["permissions"].pop("blockReadsOutsideWorkingDirectories"))
-          variant("dot", lambda s, r: fs(s)["allowRead"].insert(0, "."))
-          variant("glob", lambda s, r: fs(s).update(denyRead=[f"{home}/**"]))
+          variant("nodeny", lambda s, r: fs(s).pop("denyRead"))
+          variant("nofs", lambda s, r: (fs(s).pop("denyRead"), fs(s).pop("allowRead")))
           P
           python3 /tmp/p.py "$PWD/tests/pc" 2>&1 | grep -v "^  tools\|^POST"
           true
