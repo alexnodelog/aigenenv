@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 age (백업 암호화) — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 10</p>
+  <h1>age (백업 암호화)</h1>
+  <ul class="meta">
+    <li><b>필요한 프로젝트</b> 사용자의 자료를 백업해야 하는 앱</li>
+    <li><b>설치</b> 설치 스크립트가 자동으로 (실패하면 이 매뉴얼로 직접)</li>
+    <li><b>비용</b> 무료 (업무용도)</li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="09-postgresql.html"><small>← 이전</small>09 PostgreSQL 클라이언트</a>
+  <a class="next" href="11-local-model.html"><small>다음 →</small>11 로컬 모델 앱</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  <a href="#who">1절의 표</a>에서 내가 읽어야 하는지부터 봅니다. 필요하면 3절에서 설치하고, <a href="#setup">4절</a>에서 <b>열쇠를 만들고 따로 보관</b>합니다. 이 매뉴얼에서 가장 중요한 부분입니다. 열쇠를 잃으면 백업이 있어도 아무도 열 수 없습니다.
+  명령은 <b>모두 사람이 직접</b> 실행합니다. 백업을 여는 열쇠를 에이전트에게 주지 않기 때문입니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 비격리 모드에서는 명령마다 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <p><b>age</b>(만든 사람은 "아게"로 읽습니다)는 파일을 암호화하는 작은 프로그램입니다. 압축 파일에 비밀번호를 거는 것과 달리 <b>열쇠 두 개</b>를 씁니다. 잠그는 열쇠와 여는 열쇠가 서로 다릅니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 250" role="img" aria-label="공개키로 잠근 백업은 GitHub와 보관소에 두고, 여는 데 필요한 개인키는 사람만 가지고 있는 그림">
+      <style>.gb{fill:none;stroke:#7a8699;stroke-width:2}.gi{fill:none;stroke:#2457c5;stroke-width:2.5}.ga{stroke:#2457c5;stroke-width:3;fill:none}.gh{font:bold 14px sans-serif;fill:#2457c5}.gt{font:13px sans-serif;fill:#7a8699}</style>
+      <rect class="gb" x="10" y="14" width="170" height="92" rx="8"/><text class="gh" x="24" y="42">백업 파일</text><text class="gt" x="24" y="66">사용자의 자료가</text><text class="gt" x="24" y="86">그대로 보임</text>
+      <path class="ga" d="M186 60 H412"/><path class="ga" d="M403 53 L414 60 L403 67"/><text class="gh" x="212" y="46">공개키로 잠그기</text><text class="gt" x="204" y="84">에이전트·GitHub도 가능</text>
+      <rect class="gi" x="422" y="14" width="208" height="92" rx="8"/><text class="gh" x="436" y="42">잠긴 백업 (.age)</text><text class="gt" x="436" y="66">보관소에 둠. 새어 나가도</text><text class="gt" x="436" y="86">내용을 볼 수 없음</text>
+      <path class="ga" d="M526 112 V144 H188"/><path class="ga" d="M197 137 L186 144 L197 151"/><text class="gh" x="240" y="134">개인키로 열기</text><text class="gt" x="240" y="166">사람만 가능</text>
+      <rect class="gb" x="10" y="122" width="170" height="46" rx="8"/><text class="gh" x="24" y="150">원래 백업 파일</text>
+      <rect class="gi" x="10" y="190" width="620" height="46" rx="8"/><text class="gh" x="24" y="218">개인키 보관</text><text class="gt" x="118" y="218">내 PC 한 곳 + 떼어 놓은 USB나 종이 한 곳. 다른 곳에는 두지 않음</text>
+    </svg>
+    <figcaption>누구나 넣을 수 있지만 열쇠 주인만 열 수 있는 우체통과 같습니다. 공개키는 우체통 위치, 개인키는 우체통 열쇠입니다.</figcaption>
+  </figure>
+  <table>
+    <tr><th>이름</th><th>모양</th><th>누가 가져도 되나</th></tr>
+    <tr><td><b>공개키</b><br>(<code>backup-key.pub</code>)</td><td><code>age1pq1</code>로 시작하는 약 2,000글자. 길어도 정상입니다.</td><td><b>누구나.</b> 이것으로는 잠글 수만 있습니다. 프로젝트에 넣고 커밋합니다.</td></tr>
+    <tr><td><b>개인키</b><br>(<code>backup-key.txt</code>)</td><td><code>AGE-SECRET-KEY-PQ-1</code>로 시작하는 한 줄(78글자)이 든 파일</td><td><b>나만.</b> 이것으로 모든 백업을 엽니다. 에이전트, GitHub, 메신저, 프로젝트 폴더에 두지 않습니다.</td></tr>
+  </table>
+
+  <h3 id="who">내 프로젝트에 필요한지</h3>
+  <table>
+    <tr><th>만드는 것</th><th>이 매뉴얼</th><th>이유</th></tr>
+    <tr><td>사용자의 자료를 PostgreSQL(Neon)에 저장하는 웹 앱</td><td><b>필요</b></td><td>표 구조를 바꾸는 배포 전과, 정해진 시간마다 백업합니다.</td></tr>
+    <tr><td>서버의 SQLite 파일에 저장하는 웹 앱</td><td><b>필요</b></td><td>백업 방법은 프로젝트마다 다릅니다. 서버 밖으로 가져온 백업 파일은 똑같이 암호화합니다.</td></tr>
+    <tr><td>자료가 사라져도 원본에서 다시 만들 수 있는 앱</td><td>자동 백업은 필요 없음</td><td>표 구조를 바꾸는 배포 전 백업에는 필요합니다. 에이전트가 알려 줍니다.</td></tr>
+    <tr><td>자료를 저장하지 않는 앱, 정적 사이트, PC 앱, 모바일, 에이전트 플러그인</td><td>필요 없음</td><td>내 쪽에 모이는 사용자 자료가 없습니다.</td></tr>
+  </table>
+  <p>공식 문서(영문): <a href="https://github.com/FiloSottile/age">github.com/FiloSottile/age</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <ol>
+    <li><b>백업 파일은 데이터베이스 전체와 같아서.</b> 데이터베이스는 암호로 지키면서 백업을 그냥 두면, 백업 하나로 모든 사용자의 자료가 새어 나갑니다.</li>
+    <li><b>자동 백업에 여는 열쇠를 주지 않으려고.</b> 밤마다 백업하는 GitHub의 컴퓨터에는 공개키만 둡니다. GitHub 계정이 뚫려도 지난 백업은 열리지 않습니다. 비밀번호로 잠그는 방식은 그 비밀번호를 GitHub에 넣어야 해서 이것이 안 됩니다.</li>
+    <li><b>암호화하지 않은 파일을 PC에 남기지 않으려고.</b> 백업을 받으면서 바로 암호화하므로, 지우는 것을 잊을 파일이 생기지 않습니다.</li>
+  </ol>
+  <p>압축 프로그램의 비밀번호를 쓰지 않는 이유도 2번입니다. 게다가 짧은 비밀번호는 파일을 가져간 사람이 시간을 들여 맞혀 볼 수 있습니다.</p>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치</h2>
+  <p>순서는 <b>확인 → 설치 스크립트 → 직접 설치(스크립트가 실패했을 때만)</b>입니다.</p>
+  <div class="warn" id="version"><b>1.4 이상이어야 합니다</b>
+    1.4부터 새 방식의 열쇠를 기본으로 만듭니다. 그보다 낮은 버전, 특히 Ubuntu에 들어 있는 1.1과 1.2는 <b>새 방식의 열쇠로 잠그거나 열지 못합니다</b>.</div>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>age --version</pre></div>
+        <div class="expect"><pre>v1.x.x</pre>1.4 이상이면 됩니다. "인식되지 않습니다"가 나오거나 낮으면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="win-verify"> 1.4 이상이 나온다</label>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>프로젝트에 백업이 필요하다고 정해지면 project-setup이 보여 주는 한 줄을 붙여 넣습니다. 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-admin">PowerShell 관리자 창</span></div>
+        <div class="code"><pre>winget install --id FiloSottile.age --exact --source winget --scope machine</pre></div>
+        <div class="expect">설치 성공 문구(영문 Windows는 <code>Successfully installed</code>)가 나옵니다. 일반 창에서는 실패합니다. 창을 새로 열고 <span class="where w-ps">PowerShell 일반 창</span>에서 ①을 다시 합니다.</div>
+        <div class="warn"><b>winget이 막힌 PC</b>
+          <ol>
+            <li><span class="where w-web">웹 화면</span> <a href="https://github.com/FiloSottile/age/releases/latest">github.com/FiloSottile/age/releases/latest</a>의 <span class="menu"><span>Assets</span></span> 목록에서 이름이 <code>windows-amd64.zip</code>으로 끝나는 파일을 받습니다. 같은 줄에 보이는 <code>sha256:</code> 값을 이따가 비교합니다.</li>
+            <li><span class="where w-ps">PowerShell 일반 창</span> 받은 파일이 진짜인지 확인합니다.
+              <div class="code"><pre>Get-FileHash "$HOME\Downloads\age-v<span class="ph">&lt;버전&gt;</span>-windows-amd64.zip"</pre></div>
+              <div class="expect"><code>Hash</code>가 웹 화면의 값과 같아야 합니다. 대문자·소문자 차이는 괜찮습니다. 다르면 지우고 다시 받습니다.</div></li>
+            <li><span class="where w-admin">PowerShell 관리자 창</span> 압축을 풉니다. 안에 <code>age</code> 폴더가 들어 있어 <code>C:\Program Files\age</code>가 생깁니다.
+              <div class="code"><pre>tar.exe -xf "C:\Users\<span class="ph">&lt;내 사용자 폴더 이름&gt;</span>\Downloads\age-v<span class="ph">&lt;버전&gt;</span>-windows-amd64.zip" -C "C:\Program Files"</pre></div></li>
+            <li><span class="where w-gui">Windows 화면</span> <span class="menu"><span>시작</span><i>→</i><span>"시스템 환경 변수" 입력</span><i>→</i><span>시스템 환경 변수 편집</span><i>→</i><span>환경 변수</span></span>의 <b>아래쪽</b> "시스템 변수"에서 <span class="menu"><span>Path</span><i>→</i><span>편집</span><i>→</i><span>새로 만들기</span></span>를 누르고 <code>C:\Program Files\age</code>를 넣은 뒤 창 세 개에서 모두 "확인"을 누릅니다. 빠뜨리면 "인식되지 않습니다"가 나옵니다.</li>
+          </ol></div>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>age --version</pre></div>
+        <div class="expect"><pre>v1.x.x</pre>1.4 이상이면 됩니다. <code>command not found</code>이거나 낮으면 ②로 갑니다.</div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> 1.4 이상이 나온다</label>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>project-setup이 보여 주는 한 줄을 붙여 넣고, 끝나면 ①을 다시 합니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-web">웹 화면</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p><code>sudo apt install age</code>는 <b>쓰지 않습니다</b>. 낮은 버전이 설치됩니다. 이미 했다면 <code>sudo apt-get remove age</code>로 지웁니다.</p>
+        <ol>
+          <li><span class="where w-web">웹 화면</span> <a href="https://github.com/FiloSottile/age/releases/latest">github.com/FiloSottile/age/releases/latest</a>의 <span class="menu"><span>Assets</span></span> 목록에서 이름이 <code>linux-amd64.tar.gz</code>로 끝나는 파일을 받습니다. 같은 줄의 <code>sha256:</code> 값을 이따가 비교합니다.</li>
+          <li><span class="where w-term">터미널 (Linux·macOS)</span> 받은 파일이 진짜인지 확인합니다.
+            <div class="code"><pre>sha256sum ~/Downloads/age-v<span class="ph">&lt;버전&gt;</span>-linux-amd64.tar.gz</pre></div>
+            <div class="expect">맨 앞의 긴 값이 웹 화면과 같아야 합니다. 다르면 지우고 다시 받습니다.</div></li>
+          <li><span class="where w-term">터미널 (Linux·macOS)</span> 압축을 풀어 명령 폴더에 넣습니다.
+            <div class="code"><pre>tar -xzf ~/Downloads/age-v<span class="ph">&lt;버전&gt;</span>-linux-amd64.tar.gz -C /tmp</pre></div>
+            <div class="code"><pre>sudo install -m 0755 /tmp/age/age /tmp/age/age-keygen /tmp/age/age-inspect /usr/local/bin/</pre></div>
+            <div class="expect">아무것도 나오지 않습니다. 터미널을 새로 열고 ①을 다시 합니다.</div></li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        AIGenEnv는 macOS에서 시험하지 않았습니다. 따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+      <div class="step">
+        <div class="step-head"><h4>설치와 확인</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>Homebrew를 쓰고 있다면 한 줄이면 됩니다. 쓰지 않으면 Linux 탭의 ③처럼 하되, 이름에 <code>darwin-arm64</code>(애플 칩) 또는 <code>darwin-amd64</code>(인텔)가 든 파일을 받고, <code>sha256sum</code> 대신 <code>shasum -a 256</code>을 씁니다.</p>
+        <div class="code"><pre>brew install age</pre></div>
+        <div class="code"><pre>age --version</pre></div>
+        <div class="expect">1.4 이상이 나오면 됩니다.</div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> 1.4 이상이 나온다</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정: 열쇠 만들고 보관하기</h2>
+  <p>프로젝트마다 <b>한 번만</b> 합니다. 앱에 실제 자료가 들어오기 <b>전에</b> 끝냅니다.</p>
+  <div class="stop"><b>개인키를 잃으면 되찾을 방법이 없습니다</b>
+    만든 사람도, GitHub도, 에이전트도 열어 줄 수 없습니다. 반대로 새어 나가면 그 열쇠로 잠근 <b>모든 백업</b>이 열립니다. 그래서 ③의 따로 보관하기를 건너뛰지 않습니다.</div>
+
+  <div class="step">
+    <div class="step-head"><h4>① 열쇠를 둘 폴더 만들기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>프로젝트 폴더가 <b>아닌</b> 내 사용자 폴더에 만듭니다. 에이전트가 읽지 못하고 실수로 커밋되지도 않습니다. OneDrive처럼 인터넷에 자동으로 올라가는 폴더(바탕 화면, 문서일 수 있음)도 피합니다.</p>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>mkdir "$HOME\backup-keys\<span class="ph">&lt;프로젝트 이름&gt;</span>"</pre></div>
+    <div class="code"><pre>cd "$HOME\backup-keys\<span class="ph">&lt;프로젝트 이름&gt;</span>"</pre></div>
+    <p>Linux·macOS <span class="where w-term">터미널 (Linux·macOS)</span></p>
+    <div class="code"><pre>mkdir -p -m 700 ~/backup-keys/<span class="ph">&lt;프로젝트 이름&gt;</span> && cd ~/backup-keys/<span class="ph">&lt;프로젝트 이름&gt;</span></pre></div>
+    <div class="expect">맨 앞의 경로가 그 폴더로 바뀝니다. ②도 이 폴더에서 합니다.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>② 열쇠 만들기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>첫 줄이 개인키 파일을, 둘째 줄이 거기서 공개키만 뽑은 파일을 만듭니다. 모든 OS에서 같습니다.</p>
+    <div class="code"><pre>age-keygen -o backup-key.txt</pre></div>
+    <div class="expect"><pre>Public key: age1pq1…(여러 줄)</pre>화면을 가득 채우는 긴 글자가 나옵니다. 공개키이므로 보여도 괜찮고, 복사할 필요도 없습니다.</div>
+    <div class="code"><pre>age-keygen -y -o backup-key.pub backup-key.txt</pre></div>
+    <div class="expect">아무것도 나오지 않습니다. 폴더에 파일 두 개(<code>backup-key.txt</code>, <code>backup-key.pub</code>)가 있으면 됩니다.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>③ 개인키를 한 벌 더, PC와 떨어진 곳에</h4><span class="where w-gui">Windows 화면</span> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>PC가 고장 나거나 도난당해도 백업을 열 수 있어야 합니다. 둘 중 하나를 합니다.</p>
+    <table>
+      <tr><th>방법</th><th>하는 법</th><th>주의</th></tr>
+      <tr><td><b>USB</b></td><td><span class="where w-gui">Windows 화면</span> <code>backup-key.txt</code>를 USB에 복사하고, 어느 앱의 열쇠인지 이름표를 붙여 잠기는 서랍에 둡니다.</td><td>평소에 PC에 꽂아 두지 않습니다. 백업 파일과 같은 USB에 넣지 않습니다. USB를 못 쓰는 기관은 종이로 합니다.</td></tr>
+      <tr><td><b>종이</b></td><td>개인키는 78글자 한 줄이 전부입니다. 메모장이나 VS Code로 <code>backup-key.txt</code>를 열어 <code>AGE-SECRET-KEY-PQ-1</code>로 시작하는 <b>마지막 줄</b>을 옮겨 적습니다.</td><td>한 글자만 틀려도 열리지 않습니다. 아래처럼 꼭 확인합니다. 여럿이 쓰는 프린터로 뽑지 않습니다.</td></tr>
+    </table>
+    <p>따로 둔 열쇠가 맞는지 확인합니다. USB의 파일이나, 종이를 보고 새로 친 파일(<code>check.txt</code>)로 공개키를 다시 만들어 비교합니다.</p>
+    <div class="code"><pre>age-keygen -y -o check.pub <span class="ph">&lt;USB의 backup-key.txt 또는 check.txt&gt;</span></pre></div>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>(Get-FileHash check.pub).Hash -eq (Get-FileHash backup-key.pub).Hash</pre></div>
+    <p>Linux·macOS <span class="where w-term">터미널 (Linux·macOS)</span></p>
+    <div class="code"><pre>cmp check.pub backup-key.pub && echo True</pre></div>
+    <div class="expect"><code>True</code>가 나오면 같은 열쇠입니다. 그 밖의 결과면 다시 복사하거나 적습니다. 끝나면 <code>check.txt</code>와 <code>check.pub</code>를 지웁니다.</div>
+    <label class="check"><input type="checkbox" data-check="offline"> 떼어 놓은 열쇠로 True를 확인했고, 어디에 두었는지 안다</label>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>④ 공개키만 프로젝트에 넣기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span> <span class="where w-chat">에이전트 채팅</span></div>
+    <p>에이전트는 프로젝트 폴더 밖을 읽지 못하므로 사람이 복사합니다. 이름이 <code>.pub</code>로 끝나는 파일인지 다시 봅니다.</p>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>copy backup-key.pub "<span class="ph">&lt;프로젝트 폴더&gt;</span>\backup-key.pub"</pre></div>
+    <p>Linux·macOS <span class="where w-term">터미널 (Linux·macOS)</span></p>
+    <div class="code"><pre>cp backup-key.pub "<span class="ph">&lt;프로젝트 폴더&gt;</span>/backup-key.pub"</pre></div>
+    <p><span class="where w-chat">에이전트 채팅</span> "백업용 공개키를 프로젝트 폴더에 <code>backup-key.pub</code>로 넣었어. 떼어 놓은 개인키는 ○○에 뒀어."라고 알립니다. 에이전트가 <code>DECISIONS.md</code>에 age 버전, 공개키, 보관 장소를 기록합니다. 보관 장소는 "사무실 서랍"처럼 나만 알아볼 만큼만 적습니다.</p>
+  </div>
+
+  <h3>.gitignore에 넣을 것</h3>
+  <p>개인키는 프로젝트 폴더에 두지 않는 것이 원칙이고, 이것은 실수에 대비한 두 번째 그물입니다. 에이전트가 넣고 사람은 한 번 확인합니다.</p>
+  <table>
+    <tr><th>파일</th><th>커밋</th><th>이유</th></tr>
+    <tr><td><code>backup-key.txt</code></td><td><b>안 함</b></td><td>개인키</td></tr>
+    <tr><td><code>*.dump</code>, <code>*.sql.gz</code></td><td><b>안 함</b></td><td>암호화하지 않은 백업</td></tr>
+    <tr><td><code>*.dump.age</code></td><td><b>안 함</b></td><td>잠겨 있어도 Git에 두면 정해진 기간 뒤에 지울 수 없습니다.</td></tr>
+    <tr><td><code>backup-key.pub</code></td><td>함</td><td>공개키. 보여도 됩니다.</td></tr>
+  </table>
+  <p>확인 <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span> 프로젝트 폴더에서</p>
+  <div class="code"><pre>git check-ignore -v backup-key.txt test.dump test.dump.age</pre></div>
+  <div class="expect">세 줄이 나옵니다. 파일이 실제로 없어도 됩니다. 빠진 것이 있으면 <span class="where w-chat">에이전트 채팅</span>에 알립니다. 원리는 <a href="01-git.html#gitignore">매뉴얼 01</a>에 있습니다.</div>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+
+  <h3>명령어 사전</h3>
+  <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>이고, 모든 OS에서 같습니다.</p>
+  <table class="dict">
+    <tr><th colspan="2">열쇠</th></tr>
+    <tr><td><code>age-keygen -o <span class="ph">&lt;개인키 파일&gt;</span></code></td><td><span class="tag tag-safe">안전</span> 새 열쇠를 만듭니다. 같은 이름의 파일이 있으면 덮어쓰지 않고 멈춥니다.</td></tr>
+    <tr><td><code>age-keygen -y -o <span class="ph">&lt;공개키 파일&gt;</span> <span class="ph">&lt;개인키 파일&gt;</span></code></td><td><span class="tag tag-safe">안전</span> 개인키에서 공개키를 다시 뽑습니다. 공개키는 잃어도 됩니다.</td></tr>
+    <tr><th colspan="2">잠그고 열기</th></tr>
+    <tr><td><code>age -R <span class="ph">&lt;공개키 파일&gt;</span> -o <span class="ph">&lt;잠긴 파일&gt;</span>.age <span class="ph">&lt;원래 파일&gt;</span></code></td><td><span class="tag tag-care">주의</span> 잠급니다. 원래 파일은 그대로 남으므로 필요 없으면 따로 지웁니다. <code>-o</code> 뒤의 파일이 이미 있으면 <b>묻지 않고 덮어씁니다</b>.</td></tr>
+    <tr><td><code>age -d -i <span class="ph">&lt;개인키 파일&gt;</span> -o <span class="ph">&lt;열린 파일&gt;</span> <span class="ph">&lt;잠긴 파일&gt;</span>.age</code></td><td><span class="tag tag-care">주의</span> 엽니다. 누구나 볼 수 있는 파일이 생기므로 다 쓰면 지웁니다. 이것도 덮어씁니다.</td></tr>
+    <tr><td><code>age-inspect <span class="ph">&lt;잠긴 파일&gt;</span>.age</code></td><td><span class="tag tag-safe">안전</span> 열지 않고 겉만 봅니다. <code>Payload</code>가 안에 든 자료의 크기입니다.</td></tr>
+    <tr><th colspan="2">멈추고 다시 볼 것 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td><code>age … &gt; <span class="ph">&lt;파일&gt;</span></code> (Windows PowerShell)</td><td>파일이 망가집니다. 꼭 <code>-o</code>를 씁니다.</td></tr>
+    <tr><td><code>age -p …</code></td><td>열쇠 대신 비밀번호로 잠급니다. 이 프로젝트들의 백업에는 쓰지 않습니다(<a href="#why">2절</a>).</td></tr>
+  </table>
+  <p>소문자 <code>-r</code> 뒤에는 공개키 <b>글자</b>를, 대문자 <code>-R</code> 뒤에는 공개키가 든 <b>파일</b>을 씁니다. 하는 일은 같습니다. 새 공개키는 너무 길어서 <code>-R</code>이 편합니다.</p>
+
+  <h3 id="practice">작업 흐름: 연습 — 잠그고 열어 보기</h3>
+  <p>4절 ②까지 했으면 5분이면 됩니다. <a href="#setup">4절</a>의 열쇠 폴더에서 합니다.</p>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>연습용 파일을 만들고 잠급니다.
+      <div class="code"><pre>echo hello &gt; memo.txt</pre></div>
+      <div class="code"><pre>age -R backup-key.pub -o memo.txt.age memo.txt</pre></div>
+      <div class="expect">아무것도 나오지 않으면 성공입니다. <code>memo.txt.age</code>가 생깁니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>잠긴 파일의 겉을 봅니다.
+      <div class="code"><pre>age-inspect memo.txt.age</pre></div>
+      <div class="expect"><code>This file uses post-quantum encryption.</code>이 보이면 새 방식으로 잠긴 것입니다. 원래 내용은 보이지 않습니다. Windows에서 <code>age-inspect</code>만 인식되지 않으면 이 단계는 건너뜁니다. 잠그고 여는 데는 없어도 됩니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>개인키로 열어 원래와 같은지 봅니다.
+      <div class="code"><pre>age -d -i backup-key.txt -o memo-back.txt memo.txt.age</pre></div>
+      <div class="code"><pre>cat memo-back.txt</pre></div>
+      <div class="expect"><pre>hello</pre></div></li>
+    <li><span class="who you">사람</span> <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br><code>memo.txt</code>, <code>memo.txt.age</code>, <code>memo-back.txt</code>를 지웁니다. <b>열쇠 파일 두 개는 남깁니다.</b>
+      <label class="check"><input type="checkbox" data-check="practice"> 연습을 끝까지 해 봤다</label></li>
+  </ol>
+
+  <h3 id="deploy">작업 흐름: 배포 전에 실제 데이터베이스 백업하기</h3>
+  <p>표 구조가 바뀌는 버전을 배포할 때 합니다. 앱을 멈추고 다시 켜는 것까지의 전체 순서는 <a href="09-postgresql.html#deploy">매뉴얼 09의 5절</a>에 있고, 여기서는 그중 백업과 되돌려 보기를 자세히 봅니다. 실제 명령은 에이전트가 프로젝트에 맞게 보여 줍니다.</p>
+  <div class="warn"><b>Windows에서는 Git Bash 창에서 합니다</b>
+    백업을 받으면서 바로 잠그려면 <code>|</code>로 두 프로그램을 이어야 하는데, Windows에 들어 있는 PowerShell(5.1)은 그 사이에서 자료를 망가뜨립니다. Git Bash는 매뉴얼 01에서 Git과 함께 설치됐습니다. 그 안에서는 Linux용 명령을 씁니다.</div>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>Windows는 <span class="menu"><span>시작</span><i>→</i><span>"Git Bash" 입력</span></span>으로 창을 엽니다. Linux·macOS는 터미널을 엽니다. 아래 명령은 모두 이 창에서 합니다. 백업을 둘 폴더로 옮깁니다. 프로젝트 폴더 밖이어야 합니다.
+      <div class="code"><pre>mkdir -p ~/backups/<span class="ph">&lt;프로젝트 이름&gt;</span> && cd ~/backups/<span class="ph">&lt;프로젝트 이름&gt;</span></pre></div></li>
+    <li><span class="who you">사람</span> Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br><a href="09-postgresql.html#setup">매뉴얼 09의 4절</a> ①대로 연결 문자열을 복사하고, 묻는 칸에 붙여 넣습니다. 붙여 넣어도 화면에는 아무것도 보이지 않습니다. Git Bash에서는 <code>Shift</code>+<code>Insert</code>나 <span class="menu"><span>마우스 오른쪽 단추</span><i>→</i><span>Paste</span></span>로 붙여 넣습니다. <code>Ctrl</code>+<code>V</code>는 되지 않습니다.
+      <div class="code"><pre>read -rs DIRECT_URL && export DIRECT_URL</pre></div></li>
+    <li><span class="who you">사람</span> Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>백업하면서 잠급니다. 첫 줄은 "앞쪽이 실패하면 전체를 실패로 치기"입니다.
+      <div class="code"><pre>set -o pipefail</pre></div>
+      <div class="code"><pre>pg_dump --format=custom --no-owner "$DIRECT_URL" | age -R ~/backup-keys/<span class="ph">&lt;프로젝트 이름&gt;</span>/backup-key.pub -o backup-v<span class="ph">&lt;버전&gt;</span>.dump.age && echo OK</pre></div>
+      <div class="expect"><code>OK</code>가 나와야 합니다. 오류가 나오고 <code>OK</code>가 없으면 백업되지 않은 것입니다.</div>
+      <div class="warn"><b>파일이 생겼다고 성공은 아닙니다</b>
+        백업이 실패해도 <code>.age</code> 파일은 만들어집니다. 속이 비었는데 겉은 정상인 파일입니다. 그래서 <code>OK</code>와 다음 단계를 모두 봅니다.</div></li>
+    <li><span class="who you">사람</span> Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>개인키로 열어 안에 자료가 있는지 봅니다. PC에는 풀린 파일이 남지 않습니다.
+      <div class="code"><pre>age -d -i ~/backup-keys/<span class="ph">&lt;프로젝트 이름&gt;</span>/backup-key.txt backup-v<span class="ph">&lt;버전&gt;</span>.dump.age | pg_restore --list</pre></div>
+      <div class="expect">목록에 내 표마다 <code>TABLE DATA public …</code> 줄이 있어야 합니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span> · Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br><span class="where w-web">웹 화면</span> Neon에서 되돌려 볼 <b>빈 데이터베이스</b>를 만들고 그 연결 문자열을 복사합니다(만드는 법은 <a href="09-postgresql.html#practice">매뉴얼 09의 연습</a>). 그다음 실제로 넣어 봅니다.
+      <div class="code"><pre>read -rs EMPTY_URL && export EMPTY_URL</pre></div>
+      <div class="code"><pre>age -d -i ~/backup-keys/<span class="ph">&lt;프로젝트 이름&gt;</span>/backup-key.txt backup-v<span class="ph">&lt;버전&gt;</span>.dump.age | pg_restore --no-owner --no-acl --exit-on-error -d "$EMPTY_URL" && echo OK</pre></div>
+      <div class="expect"><code>OK</code>가 나오면 이 백업은 믿을 수 있습니다. <span class="where w-chat">에이전트 채팅</span>에 "백업하고 되돌려 보기까지 됐어"라고 알리고 배포를 이어 갑니다. 실패하면 배포를 멈춥니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span> · Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>배포가 끝나면 <span class="where w-web">웹 화면</span> 되돌려 보기에 쓴 데이터베이스를 지우고 창을 닫습니다. 잠긴 백업 파일은 <code>DECISIONS.md</code>에 정한 기간 동안 보관했다가 지웁니다.</li>
+  </ol>
+
+  <h3 id="auto">작업 흐름: 자동 백업 준비하기</h3>
+  <p>사용자가 다시 만들 수 없는 자료를 다루는 앱에서 합니다. 한 번 준비하면 GitHub의 컴퓨터가 정해진 시간마다 백업합니다. 내 PC는 꺼져 있어도 됩니다. 아래는 PostgreSQL 기준입니다. 서버의 SQLite 파일은 GitHub이 닿을 수 없어 프로젝트마다 방법을 따로 정합니다.</p>
+  <ol class="timeline">
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>얼마나 자주 백업할지, 잠긴 백업을 어디에 얼마 동안 둘지 제안합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>읽고 정합니다. 기준은 "며칠치 자료를 잃어도 되는가"입니다. 하루치도 곤란하면 하루에 한 번보다 자주 합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span><br>GitHub이 데이터베이스에 접속할 수 있게 연결 문자열을 비밀값으로 넣습니다. 저장소에서 <span class="menu"><span>Settings</span><i>→</i><span>Secrets and variables</span><i>→</i><span>Actions</span><i>→</i><span>New repository secret</span></span>을 누릅니다. 이름은 <code>BACKUP_DATABASE_URL</code>, 값은 Neon에서 pooling을 <b>끄고</b> 복사한 문자열입니다. 저장한 값은 다시 볼 수 없고 바꾸기만 됩니다.
+      <figure class="draw">
+        <svg viewBox="0 0 640 196" role="img" aria-label="GitHub의 새 비밀값 화면. Name에 BACKUP_DATABASE_URL을, Secret에 연결 문자열을 넣고 Add secret을 누르는 그림. 개인키는 넣지 않는다는 표시가 있음">
+          <rect class="gb" x="60" y="8" width="520" height="180" rx="8"/>
+          <text class="gh" x="80" y="34">New secret</text>
+          <text class="gt" x="80" y="60">Name</text><rect class="gb" x="80" y="68" width="330" height="28" rx="5"/><text class="gt" x="92" y="87">BACKUP_DATABASE_URL</text>
+          <text class="gt" x="80" y="116">Secret</text><rect class="gb" x="80" y="124" width="330" height="28" rx="5"/><text class="gt" x="92" y="143">postgresql://… (직접 연결)</text>
+          <rect class="gi" x="446" y="124" width="112" height="28" rx="6"/><text class="gh" x="464" y="143">Add secret</text>
+          <text class="gt" x="80" y="176">개인키(AGE-SECRET-KEY…)는 여기에 넣지 않습니다.</text>
+        </svg>
+        <figcaption>직접 그린 단순 그림입니다. 실제 화면의 배치는 다를 수 있습니다.</figcaption>
+      </figure></li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>정해진 시간마다 도는 백업 작업을 만들어 올립니다. 잠그는 데 쓰는 것은 4절에서 넣은 공개키입니다.</li>
+    <li><span class="who">GitHub Actions</span> <span class="where w-auto">자동 실행</span> GitHub의 컴퓨터<br>시간이 되면 백업하고, 빈 데이터베이스에 되돌려 확인하고, 잠가서 보관소에 올리고, 잠그지 않은 파일은 지웁니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span> · <span class="where w-web">웹 화면</span><br>실제 자료가 들어오기 전에 <b>실패 알림이 오는지</b> 봅니다. <span class="where w-chat">에이전트 채팅</span>에 "백업을 일부러 한 번 실패하게 해 줘"라고 하고, GitHub이 보낸 메일이 내게 오는지 확인합니다. 알림이 없으면 몇 달 동안 멈춰 있어도 모릅니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span> · Git Bash <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>보관소에서 백업을 하나 받아 <a href="#deploy">위 흐름</a>의 4~6번처럼 내 개인키로 열고 되돌려 봅니다. GitHub에는 개인키가 없으므로 <b>이 확인은 사람만 할 수 있습니다</b>. 그 뒤로도 반년에 한 번쯤 다시 해 봅니다.
+      <label class="check"><input type="checkbox" data-check="auto"> 실패 알림을 받아 봤고, 자동으로 만든 백업을 내 개인키로 열어 봤다</label></li>
+  </ol>
+  <div class="note"><b>공개 저장소라면</b>
+    저장소에 60일 동안 아무 움직임이 없으면 GitHub이 시간마다 도는 작업을 <b>알림 없이 끕니다</b>. 백업 작업은 비공개 저장소에 두거나, 사람이 정한 날마다 보관소에 최근 백업이 있는지 봅니다. 어느 쪽인지 에이전트에게 묻습니다.</div>
+
+  <h3 id="rotate">열쇠를 바꿀 때</h3>
+  <p>개인키가 새어 나갔거나, 잃었거나, 관리하는 사람이 바뀌면 새로 만듭니다.</p>
+  <ol>
+    <li><span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span> 지금 있는 <code>backup-key.txt</code>와 <code>backup-key.pub</code>의 이름 앞에 <code>old-</code>를 붙입니다. 옛 백업을 열려면 옛 개인키가 필요하므로 <b>지우지 않습니다</b>.</li>
+    <li><a href="#setup">4절</a> ②~④를 다시 합니다. 에이전트가 자동 백업의 공개키도 바꿉니다.</li>
+    <li>새 열쇠로 만든 백업을 한 번 되돌려 봅니다.</li>
+    <li>옛 열쇠로 잠근 백업이 모두 보관 기간을 넘겨 지워지면, 그때 옛 개인키도 지웁니다.</li>
+  </ol>
+
+  <h3 id="update">업데이트</h3>
+  <table>
+    <tr><th>OS</th><th>명령</th></tr>
+    <tr><td>Windows</td><td><span class="where w-admin">PowerShell 관리자 창</span> <code>winget upgrade --id FiloSottile.age --exact</code></td></tr>
+    <tr><td>Linux</td><td><span class="where w-term">터미널 (Linux·macOS)</span> <a href="#install">3절</a> ③을 새 버전으로 다시 합니다. 덮어씁니다.</td></tr>
+  </table>
+  <p>새 버전으로도 옛 백업을 열 수 있습니다. 내 PC의 버전을 올렸으면 <span class="where w-chat">에이전트 채팅</span>에 알려, 자동 백업이 쓰는 버전도 맞춥니다.</p>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다. 오류를 <span class="where w-chat">에이전트 채팅</span>에 붙일 때 <code>AGE-SECRET-KEY</code>로 시작하는 줄이나 연결 문자열이 섞이지 않았는지 봅니다. 오류 끝의 <code>report unexpected or unhelpful errors at …</code>는 늘 붙는 안내이니 무시합니다.</p>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>명령</th><th>실행 위치</th></tr>
+    <tr><td>버전</td><td><code>age --version</code> → 1.4 이상</td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>어느 것이 실행되는지</td><td>Windows <code>where.exe age</code><br>Linux·macOS <code>which -a age</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>파일이 정말 age로 잠긴 것인지</td><td><code>age-inspect <span class="ph">&lt;파일&gt;</span>.age</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+  </table>
+
+  <h3>설치</h3>
+
+  <details class="trouble"><summary>'age' 용어가 … 인식되지 않습니다 / age: command not found</summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치하기 전에 연 창이거나, 직접 설치하면서 <code>Path</code>에 등록하지 않았습니다.</dd>
+    <dt>해결</dt><dd>① 창(VS Code라면 VS Code 전체, Git Bash도)을 새로 엽니다. ② 그래도 같으면 <a href="#install">3절</a> ③을 다시 봅니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>설치했는데 옛 버전이 나온다<span class="os-chip">Linux</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>apt</code>로 설치한 옛 버전이 함께 있습니다.</dd>
+    <dt>해결</dt><dd><code>sudo apt-get remove age</code>로 지우고 터미널을 새로 엽니다.</dd>
+  </dl></div></details>
+
+  <h3>잠글 때</h3>
+
+  <details class="trouble"><summary>couldn't start plugin: exec: "age-plugin-pq": executable file not found</summary><div class="body"><dl>
+    <dt>원인</dt><dd>age가 1.3보다 낮아서 <code>age1pq1</code>로 시작하는 새 공개키를 모릅니다.</dd>
+    <dt>해결</dt><dd><a href="#install">3절</a>대로 1.4 이상을 설치합니다. 자동 백업에서 이 오류가 나면 <span class="where w-chat">에이전트 채팅</span>에 "백업 작업의 age를 1.4 이상으로 바꿔 줘"라고 합니다. 플러그인을 따로 설치하지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>warning: the encrypted file could be decrypted by a future quantum computer</summary><div class="body"><dl>
+    <dt>원인</dt><dd>예전 방식의 열쇠(공개키가 <code>age1</code>로 시작하고 62글자로 짧음)를 쓰고 있습니다. 지금 당장 열리는 것은 아니지만, 앞으로 나올 컴퓨터로 풀릴 수 있다는 경고입니다. 이후 버전에서는 이 열쇠로 잠그는 것이 막힐 예정입니다.</dd>
+    <dt>해결</dt><dd><a href="#rotate">5절</a>대로 새 열쇠로 바꿉니다. 오래 보관해야 하는 백업은 열어서 새 열쇠로 다시 잠급니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>apparent identity found in recipients file</summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>-R</code> 뒤에 공개키가 아니라 <b>개인키</b> 파일을 넣었습니다.</dd>
+    <dt>해결</dt><dd><code>backup-key.pub</code>로 바꿉니다. 자동 백업에서 이 오류가 나면 개인키가 GitHub에 올라갔다는 뜻입니다. 바로 <a href="#t-leak">새어 나갔을 때</a>로 갑니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>missing recipients</summary><div class="body"><dl>
+    <dt>원인</dt><dd>누구의 열쇠로 잠글지 적지 않았습니다.</dd>
+    <dt>해결</dt><dd><code>-R <span class="ph">&lt;공개키 파일&gt;</span></code>을 넣습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>recipients file is not valid UTF-8<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>PowerShell에서 <code>&gt;</code>로 공개키 파일을 만들어 글자 방식이 바뀌었습니다.</dd>
+    <dt>해결</dt><dd><code>age-keygen -y -o backup-key.pub backup-key.txt</code>로 다시 만듭니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>refusing to output binary to the terminal</summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>-o</code>를 빠뜨려 잠긴 내용이 화면에 나올 뻔했습니다.</dd>
+    <dt>해결</dt><dd><code>-o <span class="ph">&lt;파일 이름&gt;</span></code>을 넣습니다. 안내에 나오는 <code>-o -</code>는 쓰지 않습니다.</dd>
+  </dl></div></details>
+
+  <h3>열 때</h3>
+
+  <details class="trouble"><summary>no identity matched any of the recipients</summary><div class="body"><dl>
+    <dt>원인</dt><dd>다른 열쇠로 잠근 파일입니다. 다른 프로젝트의 열쇠를 넣었거나, 열쇠를 바꾸기 전의 백업입니다.</dd>
+    <dt>해결</dt><dd>프로젝트 이름을 확인하고, <code>old-</code>로 이름을 바꿔 둔 옛 개인키로도 해 봅니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>apparent recipient found in identities file</summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>-i</code> 뒤에 공개키를 넣었습니다. 공개키로는 열 수 없습니다.</dd>
+    <dt>해결</dt><dd><code>backup-key.txt</code>로 바꿉니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>unknown identity type</summary><div class="body"><dl>
+    <dt>원인</dt><dd>age 버전이 낮아 새 개인키를 모릅니다.</dd>
+    <dt>해결</dt><dd><a href="#install">3절</a>대로 1.4 이상을 설치합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>it looks like this file was corrupted by PowerShell redirection<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>잠글 때 PowerShell에서 <code>&gt;</code>를 써서 파일이 망가졌습니다.</dd>
+    <dt>해결</dt><dd>그 파일은 버리고 <code>-o</code>를 써서 다시 만듭니다. 실제 데이터베이스 백업이면 <a href="#deploy">5절</a>대로 Git Bash에서 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>failed to decrypt and authenticate payload chunk / file is empty</summary><div class="body"><dl>
+    <dt>원인</dt><dd>내려받거나 복사하다가 파일이 잘렸거나 바뀌었습니다.</dd>
+    <dt>해결</dt><dd>원래 보관한 곳에서 다시 받습니다. 그래도 같으면 그 백업은 쓸 수 없으니 바로 앞의 백업으로 합니다. 이 오류가 난 채 만들어진 파일은 완전하지 않으므로 쓰지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>pg_restore: error: input file is too short (read 0, expected 5)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>바로 위에 age의 오류가 있으면 열지 못한 것입니다. age의 오류가 없으면 <b>백업이 실패했는데 빈 채로 잠긴 파일</b>입니다. <code>age-inspect</code>의 <code>Payload</code>가 0입니다.</dd>
+    <dt>해결</dt><dd>앞의 경우는 그 오류를 이 목록에서 찾습니다. 뒤의 경우는 파일을 지우고 <code>set -o pipefail</code>부터 다시 백업합니다.</dd>
+  </dl></div></details>
+
+  <h3>열쇠를 잃거나 새어 나갔을 때</h3>
+
+  <details class="trouble" id="t-lost"><summary>개인키를 잃었다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>PC의 파일과 떼어 놓은 것을 모두 찾을 수 없습니다.</dd>
+    <dt>해결</dt><dd>지금까지의 백업은 열 수 없습니다. 실제 데이터베이스는 멀쩡하므로 ① <a href="#setup">4절</a>대로 새 열쇠를 만들고 ② <b>오늘 바로</b> 새 열쇠로 백업해 되돌려 봅니다. ③ 열 수 없는 옛 백업은 지웁니다. 한 벌이라도 남아 있으면 그것으로 복사본을 다시 만들면 됩니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble" id="t-leak"><summary>개인키를 채팅·커밋·메신저에 올렸다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>지워도 기록에 남을 수 있으므로, 남이 가진 것으로 봅니다.</dd>
+    <dt>해결</dt><dd>① 잠긴 백업을 둔 곳(보관소)에 나 말고 접근할 수 있는 사람이 있는지 보고, 있으면 먼저 막습니다. ② <a href="#rotate">5절</a>대로 새 열쇠로 바꿉니다. ③ 옛 열쇠로 잠근 백업 중 꼭 필요한 것만 새 열쇠로 다시 잠그고 <b>나머지는 지웁니다</b>. ④ 커밋했다면 <a href="01-git.html#gitignore">매뉴얼 01</a>을 봅니다. ⑤ 잠긴 백업까지 남의 손에 들어갔을 수 있으면 사용자 자료가 새어 나간 것으로 보고, 업무 앱이면 기관의 개인정보 담당에게 바로 알립니다.</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <div class="stop"><b>프로그램은 지워도 되지만 열쇠는 지우지 않습니다</b>
+    age는 언제든 다시 설치할 수 있습니다. 개인키를 지우면 남아 있는 백업을 영원히 열 수 없습니다. PC를 바꾸거나 초기화하기 전에는 떼어 놓은 개인키가 있는지부터 확인합니다.</div>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-admin">PowerShell 관리자 창</span></div>
+        <div class="code"><pre>winget uninstall --id FiloSottile.age --exact</pre></div>
+        <div class="expect">제거했다는 문구가 나옵니다. 압축 파일로 설치했다면 이 명령 대신 <span class="where w-gui">Windows 화면</span> <code>C:\Program Files\age</code> 폴더를 지우고, 시스템 변수 <code>Path</code>에서 그 줄만 지웁니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>where.exe age</pre></div>
+        <div class="expect">창을 새로 열고 실행합니다. "파일을 찾지 못했습니다"가 나오면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo rm /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/age-inspect</pre></div>
+        <div class="expect">아무것도 나오지 않습니다. 새 터미널에서 <code>age --version</code>이 <code>command not found</code>면 끝입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>brew uninstall age</pre></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>앱을 완전히 그만둘 때</h3>
+  <p>이때만 열쇠도 지웁니다. 순서는 <b>① 자료를 더 보관해야 하는지 확인 → ② 자동 백업 끄기 → ③ 보관소의 백업 지우기 → ④ PC와 USB·종이의 개인키 없애기</b>입니다. 업무 자료는 정해진 보존 기간이 있을 수 있으니 ①을 담당 부서에 확인합니다.</p>
+</section>
+
+<div class="pager">
+  <a class="prev" href="09-postgresql.html"><small>← 이전</small>09 PostgreSQL 클라이언트</a>
+  <a class="next" href="11-local-model.html"><small>다음 →</small>11 로컬 모델 앱</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>

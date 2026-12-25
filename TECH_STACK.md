@@ -78,7 +78,7 @@ Hosting follows the use recorded in the PRD's Constraints (§6), not the archety
 
 | Module | File | Adds |
 |---|---|---|
-| AI / RAG | `rules/module-ai-rag.md` | An open-source model run on the user's own PC, over the user's own files, with nothing leaving the machine |
+| Document search (RAG) | `rules/module-rag.md`, always with `rules/module-ai-api.md` | Finding passages in the user's or an organization's documents and answering from them with sources |
 | Calling a model | `rules/module-ai-api.md` | The product calls a model server over HTTP: the model app on the same PC, an institution's server, or a hosted service |
 | Local model | `rules/module-ai-local.md` and `rules/module-model-fetch.md`, together | Downloading open-weight models and serving them on 127.0.0.1 to other programs on the same PC |
 | Deployment | `rules/module-deployment.md` | Release automation, signing, distribution |
@@ -222,10 +222,11 @@ isolation and multi-pane agent sessions — so running all three at once is tool
 rigour. Add the second tool only when a concrete limitation forces it.
 
 These are recommendations, not requirements. The binding rules are in `GLOBAL_RULES.md`
-and are stated in terms of behaviour, not tools: every parallel agent gets its own git
-worktree; every agent gets an explicit directory scope; an agent that fails the same way
-three times stops and asks a human. Any tool that satisfies those rules is acceptable, and
-the rules survive these tools being replaced.
+and are stated in terms of behaviour, not tools: no two agents share a working directory, and
+in an orchestrated run each builder and reviewer gets a full copy of the repository (§4.3);
+every agent gets an explicit directory scope; an agent that fails the same way three times
+stops and asks a human. Any tool that satisfies those rules is acceptable, and the rules
+survive these tools being replaced.
 
 ### 4.3 Agent isolation
 
@@ -240,7 +241,7 @@ commands run inside. Its file tools do not pass through the fence, so permission
 limit them to the same folders.
 
 In isolated mode the mechanism MUST provide all of:
-- Writes only to the repository, its task worktrees, and a temporary directory
+- Writes only to the repository, its task copies, and a temporary directory
 - No reads of the rest of the user's home folder (on Linux the repository may sit in it), nor
   of the coding agent's own login and settings
 - Network only to an allowlist of hosts the work needs
@@ -299,9 +300,10 @@ The version of `srt` that passed is 0.0.84.
   that returned fixed tool calls. The exception is Claude Code 2.1.332, which passed seven
   blocking tests with its real model on Ubuntu under WSL2. `README.md` states the Linux
   status in these words.
-- **Task worktrees on Linux, open.** Claude Code cannot commit in a worktree outside the
-  repository, and Copilot cannot create one; how they are made is decided before the
-  install scripts are written.
+- **Task copies instead of git worktrees.** On Linux, Claude Code's sandbox keeps a git worktree
+  outside the repository from committing, because its commits are written in the repository's
+  own `.git/worktrees`. Under every coding agent a task therefore gets a whole copy of the
+  repository, and its commits are fetched back. Tested on Linux; not yet on Windows.
 - **macOS: not tested**; feedback is requested.
 - **Antigravity before the first release** must still pass: the fence when `agy` is opened
   without the start command, rule delivery to the main session, adding a dependency inside
@@ -932,87 +934,128 @@ trust this table's limits without checking.
 
 ## 7. Module Stacks
 
-### 7.1 AI / RAG Module
+### 7.1 Document Search (RAG) Module
 
-Applies when a `pc-app-python` product runs an open-source model on the user's own PC —
-chat, search, or an agent over the user's own files — and nothing it reads may leave the
-machine. Development happens on an online machine; the product runs on a PC that may have
-no network at all.
+Applies when a shipped product finds passages in documents and answers from them with
+sources. Rule file: `module-rag.md`, always copied with `module-ai-api.md`: every model call
+— answers, embeddings, reranking — goes through that module, so the model runs in the model
+app of §7.3, on an institution's server, or in a hosted service, and never inside this app.
+
+The rule fixes the best known technique for each stage from ingestion to the checked answer,
+whether or not one PC runs all of it quickly. The parts below fill those stages.
+**Provisional** marks a Default chosen on thin evidence, usually because Korean documents have
+not been measured; the app's own comparison confirms it or replaces it by ADR.
 
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
-| Archetype | `pc-app-python` | — | A local model inside a web archetype |
-| Model runtime | llama-cpp-python in a child process the app starts (`multiprocessing` spawn), talking over pipes, no port | llama.cpp `llama-server`, started and stopped by the app, bound to 127.0.0.1, a new random API key per launch, its binary bundled in the installer | The model in the app's own process or thread; a resident daemon (Ollama); a server bound to any address but 127.0.0.1; a runtime's built-in model download |
-| llama-cpp-python install | Built from the PyPI source distribution, CPU, hash in `uv.lock` | A GPU build; a prebuilt wheel from the project's own wheel index, declared as an explicit uv index | Any other third-party wheel or fork |
-| Model files | GGUF chosen by the user; path and SHA-256 recorded in the app's database | — | Pickle-based weights (`.bin`, `.pt`, `.pth`, `.pkl`); `trust_remote_code`; a model name or path fixed in code |
-| Embeddings | A GGUF embedding model on the same runtime | — | A second runtime for embeddings only (sentence-transformers, PyTorch) |
-| Vector store | sqlite-vec inside the app's SQLite file, exact version pinned | — | A vector database server (Qdrant, Chroma, Milvus); sqlite-vss; vectors in a file separate from the documents they index (FAISS index files) |
-| Document parsing | One parser per file type the app reads, chosen by ADR in the first project that needs it: runs offline, locked in `uv.lock`; run in a child process whose time, output and memory (psutil) are limited | — | A parser that calls a service or starts processes of its own; OCR or conversion through a hosted API |
-| Ingestion / chunking | Project-owned code | — | A framework adopted for a single pipeline |
-| Orchestration | None | LangChain or LlamaIndex, with a recorded reason: core package plus local integrations only, every model, embedding and store default set explicitly in code | Their hosted-service integrations |
+| Archetypes | `pc-app-python`; `web-python`, `web-api` for a shared server. One Python engine for both | — | A second engine in TypeScript; `web-static`, `mobile` |
+| Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
+| ONNX Runtime | OCR, layout, and the named-entity model only | Learned sparse, multi-vector or page-image search | A PyTorch or Paddle installation |
+| HWP, HWPX — text and tables | syhwp (provisional) | rhwp-python; hwpkit | pyhwp (AGPL); pyhwpxlib (BSL 1.1); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
+| HWP, HWPX — embedded pictures | Project code: olefile and `zipfile` read the `BinData` parts | rhwp-python | — |
+| PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | — | PyMuPDF (AGPL) |
+| DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads the old `.xls` | — |
+| ODT | Project code: `zipfile` and lxml | — | odfpy — no release since 2020 |
+| Conversion of everything by one tool | — | — | Docling; a hosted conversion or OCR API |
+| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read | Surya — weights free only for small companies and research; EasyOCR and others that need PyTorch |
+| Page layout | PaddlePaddle's own PP-DocLayout ONNX model (provisional) | — | — |
+| Korean word analysis | kiwipiepy 0.24 or later (provisional) | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
+| Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse | A search server |
+| Keyword index — server | PostgreSQL `tsvector`, `simple` configuration, over the same analysed words | pg_textsearch on a self-run server; lakebase_text on Neon | pg_search (AGPL) |
+| Vector index — PC | sqlite-vec, exact version | usearch, when measured search time needs it | A vector database server; sqlite-vss |
+| Vector index — server | pgvector | — | A separate vector database |
+| Knowledge graph | Tables in the same database | — | A graph database server; OpenSPG |
+| File changes | watchdog, plus a comparison of folder and index at start and daily | watchfiles | Notifications alone |
+| Finding personal data | §7.4: patterns, and a Korean named-entity model | — | A detection service |
+| Index encryption | None: the operating system's disk encryption | sqlcipher3, by ADR | An encryption scheme written by the project |
+| Similar documents | Project code | — | — |
+| Orchestration | Project code | LangChain or LlamaIndex, core package only, by ADR | Their hosted integrations |
+| Evaluation | Project code inside the app's repository | — | RAGAS or another evaluation framework or service |
 
-Four interfaces MUST exist and MUST be owned by the application:
+**Why the model left the app.** An earlier version of this module ran llama-cpp-python in a
+child process of the search app. With the model app of §7.3, one copy of a multi-gigabyte
+model serves the search app, the document app and a coding agent; the search app needs no C
+compiler; and the same code moves to an institution's server by changing an address. What
+is given up: the search app alone no longer answers, so its connection screen has to say so.
 
-| Interface | Behind it | Job |
-|---|---|---|
-| `LLMProvider` | llama-cpp-python | Generate answers |
-| `EmbeddingProvider` | The same runtime | Turn text into vectors |
-| `VectorStore` | sqlite-vec | Store and search vectors |
-| `DocumentSource` | Folders the user has allowed | Read source documents; refuse any path outside the allowed folders |
+**Read and tried on 24 December 2026.** On Linux with Python 3.12, all from PyPI. Versions:
+syhwp 0.0.8 (MIT), rhwp-python 0.8.1 (MIT), hwp-hwpx-parser 1.0.0 (Apache-2.0), pypdfium2
+5.16.0 (BSD-3-Clause and Apache-2.0), pdfplumber 0.11.11 (MIT), python-docx 1.2.0 (MIT),
+openpyxl 3.1.5 (MIT), python-pptx 1.0.2 (MIT), RapidOCR 3.10.1 (Apache-2.0), ONNX Runtime
+1.32.0 (MIT), kiwipiepy 0.26.0 (Apache-2.0), watchdog 7.1.1 (Apache-2.0), sqlite-vec 0.1.9
+(MIT or Apache-2.0), usearch 2.26.6 (Apache-2.0), sqlcipher3 0.7.0. The Defaults and
+sqlcipher3 also ran from one PyInstaller build. Windows has not been tried.
 
-Swapping the in-process runtime for `llama-server` MUST touch only the adapter. One
-implementation per interface is enough. `DocumentSource` exists for two reasons that do
-not depend on swapping anything: tests feed it fixtures instead of real files, and every
-file read passes through the one place that enforces the allowed folders.
+**HWP readers.** Compared on five sample files shipped in rhwp-python's source package, a
+35-page ministry plan and an exam paper among them.
 
-A product that calls a model server over HTTP, hosted or local, uses §7.4.
+- syhwp gave clean text and tables with merged cells. Its documentation says it reads
+  distribution-protected files; none of the samples was one, so that is untested. It
+  returns only a marker where a picture is, not the picture, and misses some pictures inside
+  tables; it takes a path, not bytes; it gives no page numbers; it does not read HWP 3.
+- rhwp-python gave the richest result: nested tables, every picture's bytes, character
+  positions, bytes as input, and its core reads part of HWP 3. But its Linux wheel failed to
+  load (`undefined symbol: FT_Palette_Data_Get`) until the system's freetype was forced in
+  front of the one it bundles, so CI and a Linux server could not use it. It is an unofficial
+  binding by one person. The first project compares it on Windows before anything else, and
+  a later wheel that loads makes it the likely Default.
+- hwp-hwpx-parser returned every picture but mixed control codes into the text as stray
+  characters, which an index would keep, and dropped cell merges.
+- helper-hwp installs Playwright, pytest and pip as run-time dependencies.
 
-**Why a child process without a port.** No port is opened, so nothing else on the machine
-— or on a network the PC later joins — can reach the model. A native call cannot be
-interrupted from Python, and a token limit is not a time limit: a driver or native hang
-would leave a worker thread that never ends. In a child process, a hang or a crash ends
-only that process, which the app terminates and starts again. The package is locked in
-`uv.lock` with its hash like any other dependency. The costs: reloading the model after a
-restart, a few dozen lines of process handling, and support for a new model architecture
-arriving only when the binding updates its bundled llama.cpp.
+**Korean words.** SQLite's default tokenizer splits on spaces, so a search for "예산" missed
+"예산을". The `trigram` index matches inside words but needs three characters: it missed
+"예산" too. Neither replaces word analysis; the trigram index is there for names and codes
+the analyser splits wrongly. Kiwi changed its licence from LGPL to Apache-2.0 after 0.23.2.
+It took about 4 seconds and 550 MB of memory to load and then analysed about 165,000
+characters a second, so it is loaded once, off the GUI thread. ko-dic, the dictionary behind
+the Alternative, is Apache-2.0.
 
-**Why built from source.** PyPI ships only a source distribution; prebuilt wheels come
-from a separate index. Building from PyPI keeps one package index and one trust anchor.
-It needs a C compiler on every machine that installs it, CI included (§9.11). `pc-app-python`
-alone needs none.
+**Filtering by permission in sqlite-vec.** A condition on a metadata column inside the `vec0`
+query is applied while searching: ten results were asked for and ten permitted ones came
+back. The same condition written outside, on the results, returned none. `k` cannot exceed
+4,096. Searching 20,000 vectors of 1,024 dimensions took 33 ms, so a personal collection needs
+no approximate index.
 
-**Why not Ollama.** It runs as a resident service with no authentication, keeps its own
-updater and model registry, and in 2026 had an unauthenticated memory-disclosure flaw
-(CVE-2026-7482) triggered through a crafted model file.
+**OCR models.** RapidOCR's package holds the detection model and a recognition model for
+Chinese, Japanese, English and Latin scripts. PP-OCRv6 does not list Korean, so the Korean
+recognition model is still PP-OCRv5's; RapidOCR fetches it from a Chinese file host at first
+use unless given a path. PaddlePaddle publishes that model and PP-DocLayoutV3 as ONNX itself,
+both Apache-2.0, so no third-party conversion is needed. Neither has been measured on Korean
+official documents. These models ship inside the installer or image, like the named-entity
+model of §7.4: they are small, the app works on a PC with no network, and no other app's
+folder has to be found.
 
-**Why sqlite-vec.** Documents, vectors, and history sit in one file: one backup, and
-deleting a document deletes its vectors in the same transaction. A personal corpus does
-not need an approximate-nearest-neighbour index. The extension is pre-1.0, so its version
-is pinned exactly.
+**Late chunking is an Alternative.** It needs one vector per token, which `llama-server` gives
+only on `/embeddings` with pooling off. The agreement between apps (§7.3) promises
+`/v1/embeddings`, which refuses that setting. Adding a short context to each chunk before
+embedding works with every server.
 
-**Why GGUF only.** Pickle-based weights run code when loaded. GGUF does not, but the
-loader that parses it has had memory-safety flaws, so the file's origin is the user's
-choice, checked against the hash on its official download page. Afterwards the file is
-rehashed only when its size or modification time changes: a full SHA-256 runs at about
-1 GB/s, so rehashing a multi-gigabyte model on every launch costs seconds to a minute,
-and a replacement by a process that can already write the file is out of scope.
+**Answering from a whole document uses the server's memory only.** `llama-server` can write
+a prompt's computed state to disk, but that is the document in another form, and §7.3 keeps
+the option off. Keeping the document first and unchanged in the prompt lets the server
+reuse its state while it stays in memory.
 
-**No data leaves the machine — what that covers.** The product's own code opens no
-connection outside the machine: a Python-level guard refuses one at run time in every
-process, and tests run with sockets blocked. Native code is not covered: a parser or
-llama.cpp exploited by a crafted file runs with the user's permissions, and a child
-process is not a sandbox. Against that, the protection is running on a PC with no
-network — the reason development is online and use is offline. An OS firewall rule per
-app was not adopted: three OS-specific mechanisms needing admin rights, too heavy for
-one maintainer. Real user data never enters the development machine or the coding
-agent's context: development and tests use fixtures under `tests/` only.
+**Named-entity models.** Candidates read on 24 December 2026, each published as ONNX by its
+own developer under Apache-2.0 with KoELECTRA underneath: `1T/veil-pii-ko-lite` (143 MB; on
+real Korean conversations its author reports F1 0.93), `locon-team/ko-pii-mask-base` (108 MB;
+its author reports 22% of real utterances with something missed) and
+`chungryeung/korean-pii-koelectra-small-ner-komask` (15 MB; trained and measured on synthetic
+text only). All figures are the authors' own. Names written with spaces ("홍 길 동"), common in
+official documents, cost the first one 61 points, so spacing is normalised first. None is a
+Default: the first project that needs one compares them on its evaluation documents.
 
-**On orchestration frameworks.** LangChain and LlamaIndex can run fully locally; their
-service integrations ship as separate packages. Two risks remain. Their examples and
-defaults point at hosted services, so one model or embedding setting left implicit turns
-into an outbound request instead of an error — the socket-blocked tests catch it. And
-they add a large, fast-moving dependency surface. A personal retrieval pipeline is usually
-under 200 lines of owned, readable code, so start without one.
+**PostgreSQL ranking.** `ts_rank_cd` is not BM25. pg_textsearch (PostgreSQL licence) adds BM25 but
+Neon does not offer it; Neon retired pg_search in September 2026 and offers its own
+lakebase_text. The fusion step uses ranks, not scores, which softens the difference.
+
+**Index encryption.** sqlcipher3 loaded sqlite-vec, built FTS5 tables and worked under
+SQLAlchemy. It stays an Alternative because it brings its own SQLite and a key whose loss
+loses the index, and an index can be rebuilt from the documents.
+
+**What the network guard does not cover.** The guard of §7.4 is Python code. A parser or an ONNX
+file's loader exploited by a crafted document runs with the user's permissions, and a child
+process is not a sandbox. Against that, the protection is a PC with no network.
 
 ### 7.2 Deployment Module
 
@@ -1087,10 +1130,9 @@ not use them.
 | Model formats | GGUF; ONNX for OCR and layout models | safetensors | Pickle-based weights; anything that runs code on load |
 | Offline PC | One bundle file made by the same app on another PC, checked against the catalog inside the app | — | Watching folders or USB drives; pairing two PCs |
 
-**Why `llama-server` here and a child process without a port in §7.1.** Section 7.1 keeps the
-model private to one app, so it opens nothing. This module exists to let other programs use
-the model, and what they all speak is HTTP. One server also means one copy of a
-multi-gigabyte model in memory instead of one per app.
+**Why `llama-server`.** This module exists to let other programs use the model, and what
+they all speak is HTTP. One server also means one copy of a multi-gigabyte model in memory
+instead of one per app.
 
 **Why fixed ports and a lasting key.** A coding agent's configuration names an address and a
 key. If either changed at each launch, the connection would break each time the model app
@@ -1218,7 +1260,7 @@ Business logic MUST NOT directly import or reference:
 
 - SQLite, PostgreSQL, D1, or any database driver
 - sqlite-vec, or any vector store or its client
-- llama-cpp-python, `llama-server`, or any model runtime or provider SDK
+- `llama-server`, ONNX Runtime, or any model runtime or provider SDK
 - Any hosting or cloud provider SDK
 - Any web framework, GUI framework, or UI library
 
@@ -1284,7 +1326,7 @@ programs need `--use-system-ca`.
 | PySide6 | Project dependency | Bundles the Qt runtime **and** the Qt tools (`pyside6-designer`, `pyside6-uic`, `pyside6-rcc`). No separate Qt installation |
 | PyInstaller | Project `build` group, locked | Installed by `uv sync --group build`. Ships its launcher prebuilt, so no C compiler |
 | binutils | System — Linux only | PyInstaller stops without `objdump` and `objcopy` |
-| C toolchain | System — only with a dependency built from source (llama-cpp-python, §9.10) or the Nuitka Alternative | Windows: MSVC Build Tools. macOS: Xcode Command Line Tools. Linux: build-essential |
+| C toolchain | System — only with a dependency that has no prebuilt wheel for the target OS, or the Nuitka Alternative | Windows: MSVC Build Tools. macOS: Xcode Command Line Tools. Linux: build-essential |
 | Inno Setup | System — Windows only | Installer packaging |
 | Qt runtime libraries | System — Linux only | `libxcb-cursor0`, `libxcb-icccm4`, `libxcb-keysyms1`, `libxkbcommon-x11-0`, `libegl1`, `libgl1`; absent on minimal distros and server images. Qt does not open a window without them. PyInstaller copies the `xcb` and `xkb` ones from the build machine into the app, so they must be there **before** the build; `libegl1` and `libgl1` stay with the user's system |
 | `appimagetool` and the AppImage runtime | System — Linux only | Tagged release of `appimagetool`, plus the runtime from a dated release passed with `--runtime-file`; versions and SHA-256 of both recorded in `DECISIONS.md`. Not needed if the project ships `.tar.gz` |
@@ -1403,13 +1445,13 @@ session on every host the plugin claims to support.
 
 | Requirement | Scope | Note |
 |---|---|---|
-| Model files (GGUF) | Disk — AI/RAG | Multi-gigabyte. Downloaded on the online machine, carried to the offline PC, SHA-256 checked there |
-| CUDA toolkit / GPU drivers | System — AI/RAG, optional | CPU inference works; GPU is a speed choice. A GPU build of llama-cpp-python needs the matching toolkit at build time |
-| llama-cpp-python, sqlite-vec, psutil | Project dependencies | Locked in `uv.lock` |
+| Parsers, kiwipiepy, sqlite-vec, RapidOCR, ONNX Runtime, watchdog, psutil | Project dependencies — Document search | Locked in `uv.lock`. No C compiler: kiwipiepy_model alone has no prebuilt wheel, and it is data |
+| Korean recognition and layout models (ONNX) | Bundled by the build — Document search | From PaddlePaddle's own pages; commit, SHA-256 and licence recorded in `DECISIONS.md` |
+| A model server: answers, embeddings, reranking | Running program — Document search | The model app on the same PC, or an address and key (§7.4) |
 | `llama-server` release archive | Bundled by the build — Local model | Version, archive and file SHA-256, and advisory check recorded in `DECISIONS.md` |
 | huggingface_hub, psutil | Project dependencies — Local model | Locked in `uv.lock` |
 | httpx2, pytest-socket | Project dependencies — Calling a model, Python | Locked in `uv.lock`. A slim container image also needs the OS certificate package |
-| Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Not chosen yet; the first project that needs one decides by ADR |
+| Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Candidates in §7.1; the first project that needs one decides by ADR |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
 | age | System and CI — apps whose data users cannot recreate | Tagged release, version, SHA-256 and the backup public key recorded in `DECISIONS.md`. The private key stays on the human's machine with one offline copy |
@@ -1421,7 +1463,7 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 
 | OS | Install | Needed for |
 |---|---|---|
-| Windows | Visual Studio Build Tools (C++ workload) | llama-cpp-python (AI modules that run a model inside the app); `pc-app-electron` only without a prebuilt native binary |
+| Windows | Visual Studio Build Tools (C++ workload) | A dependency without a prebuilt wheel or binary, `pc-app-electron`'s native modules included |
 | Windows | Inno Setup | `pc-app-python` installers |
 | macOS | Xcode Command Line Tools | Same as Visual Studio Build Tools |
 | Linux | binutils | `pc-app-python` builds |
@@ -1462,7 +1504,7 @@ that. On a restricted or filtered network, the column that matters is the middle
 | `web-api` | Network | **Fully offline** | Network |
 | `mobile` | Network, including Gradle's first dependency fetch | **Offline once the Gradle cache is warm** | Android: CI. iOS: network, deferred |
 | `agent-plugin` | Network | **Fully offline** for the executable's own tests and the Inspector; **network to test the bundle**, since the host's model is a cloud service | Network |
-| AI/RAG module | Network on the development machine: packages and model files | **Fully offline** | Installer and model files carried to the offline PC; SHA-256 checked there |
+| Document search module | Network: packages, and the OCR and layout models | **Fully offline**: tests use stand-in servers. Evaluation needs a model server | As the archetype. The installed PC app needs no network while its models run on the same PC |
 | Local model module | Network on the development machine: packages, the runtime archive, model files | **Fully offline** | CI build. The user's PC needs the network only while downloading a model; without it, a bundle from another PC |
 | Model calling module | Network: packages | **Fully offline**: tests use a stand-in server. Evaluation needs a model server | As the archetype. At run time: nothing outside the PC with the model app; the network with any other server |
 

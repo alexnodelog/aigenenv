@@ -289,7 +289,11 @@ else, preserving any uncommitted work exactly as it stands.
 
 ### 5.9 Parallel agents
 
-- Each agent gets its own git worktree. Two agents MUST NOT share a working directory.
+- Two agents MUST NOT share a working directory.
+- In an orchestrated run, each builder and reviewer works in its own full copy of the
+  repository, commit history included, not in a git worktree: a worktree writes its commits
+  into the main repository, which some sandboxes keep read-only. Procedure: skill
+  `orchestrate`.
 - Each agent gets a non-overlapping file scope.
 - Agents MUST NOT merge each other's branches. The human merges.
 - One agent per concern. Splitting "API" and "UI" is fine; splitting one function is not.
@@ -550,6 +554,15 @@ looked up by its request ID before any retry.
 - Real work data and real personal data never sit in the repository or the working folder,
   committed or not. Development and tests use public or synthetic data. Data the running
   application handles is governed by the archetype and module rules.
+- Before code, configuration, or data is committed, `uv run .aigenenv/scripts/check_repo.py`
+  MUST print `OK`. It looks for personal data in data files, settings that start programs by
+  themselves, and libraries copied in without a record. A `DIFF` line is fixed, not committed.
+  Synthetic data uses values that cannot be real, which the check lets pass: a resident number
+  with month 00 (`990000-1234567`), a mobile number that starts `010-0000`, a card number whose
+  last digit is wrong. When a file must hold values that look real, the agent asks the human
+  whether the data is synthetic; after a yes it adds the file to `.aigenenv/allowed-data.txt`
+  (path, a tab, the reason) in the same commit. Real data gets no exception. `OK` does not
+  prove that no personal data is there.
 - **Security level.** `PRD.md` Constraints records one of two levels, separately from use:
   **verification** — only the human and a few people around them use it, with no real work
   data or real personal data, and it does not run as a service on an organization's

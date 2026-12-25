@@ -1,0 +1,156 @@
+"""What AIGenEnv put on this PC and where, and the facts about one project. Standard library only."""
+
+import hashlib
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+MACOS = sys.platform == "darwin"
+HOME = Path.home()
+AIGENENV = Path(__file__).resolve().parent.parent
+
+# Written by the install script. Only an administrator can change it, so a fenced command cannot.
+PROGRAMS = Path(
+    os.environ.get("AIGENENV_PROGRAMS")
+    or (Path(os.environ["ProgramFiles"]) / "AIGenEnv" if WINDOWS else "/opt/aigenenv")
+)
+AGENT_PROGRAMS = PROGRAMS / "agents" if WINDOWS else PROGRAMS / "agents" / "bin"
+SRT = AGENT_PROGRAMS / ("srt.cmd" if WINDOWS else "srt")
+WRAPPER = PROGRAMS / "shell" / "bash.exe"
+CERTIFICATES = PROGRAMS / "certificates.pem"
+FENCED_GIT_CONFIG = PROGRAMS / "gitconfig-fenced"
+# Git, Node.js and PowerShell are there, and a fenced command runs them.
+SYSTEM_PROGRAMS = [Path(os.environ["ProgramFiles"])] if WINDOWS else []
+
+# This person's records. Outside every fence's readable paths.
+PRIVATE = HOME / ".aigenenv"
+COMMAND_LOG = PRIVATE / "logs"
+
+
+def node() -> Path:
+    """The Node.js the install script put on this PC, which a fenced command can run."""
+    if WINDOWS:
+        return SYSTEM_PROGRAMS[0] / "nodejs" / "node.exe"
+    return PROGRAMS / "bin" / "node"
+
+
+PYTHON_SITES = ("pypi.org", "files.pythonhosted.org")
+NODE_SITES = ("registry.npmjs.org", "nodejs.org", "cdn.playwright.dev")
+GITHUB_DOWNLOADS = ("github.com", "release-assets.githubusercontent.com")
+ANDROID_SITES = ("services.gradle.org", "plugins.gradle.org", "repo.maven.apache.org", "dl.google.com", "maven.google.com")
+SITES = {
+    "pc-app-python": PYTHON_SITES,
+    "pc-app-electron": NODE_SITES + GITHUB_DOWNLOADS,  # the Electron program is a GitHub release
+    "web-static": NODE_SITES,
+    "web-python": PYTHON_SITES,
+    "web-ts": NODE_SITES,
+    "web-api": PYTHON_SITES + NODE_SITES,
+    "mobile": NODE_SITES + ANDROID_SITES,
+    "agent-plugin": PYTHON_SITES + NODE_SITES,
+}
+DEFAULT_SITES = PYTHON_SITES + ("registry.npmjs.org",)
+
+
+class SetupError(Exception):
+    """Shown to the human as it is."""
+
+
+def project_key(repo: Path) -> str:
+    """Folder name for one project's private files. The Windows shell wrapper computes the same (bash.cs)."""
+    text = str(repo).lower() if WINDOWS else str(repo)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class Project:
+    repo: Path
+    agent: str
+    archetype: str = ""
+    modules: tuple[str, ...] = ()
+    own_rule: str = ""
+    isolated: bool = True
+
+    @property
+    def worktrees(self) -> Path:
+        return self.repo.with_name(f"{self.repo.name}.worktrees")
+
+    @property
+    def temporary(self) -> Path:
+        # Beside the task folders: a fenced command on Windows cannot open the user's own temporary folder.
+        return self.worktrees / ".tmp"
+
+    @property
+    def private(self) -> Path:
+        return PRIVATE / "projects" / project_key(self.repo)
+
+    @property
+    def fence_settings(self) -> Path:
+        return self.private / "fence.json"
+
+    @property
+    def rules(self) -> list[str]:
+        chosen = [self.archetype] if self.archetype else [self.own_rule] if self.own_rule else []
+        return ["GLOBAL_RULES.md", *(f"rules/{name}.md" for name in [*chosen, *self.modules])]
+
+    @property
+    def sites(self) -> list[str]:
+        return list(SITES.get(self.archetype, DEFAULT_SITES))
+
+
+def tool_environment(project: Project) -> dict[str, str]:
+    """Places the package managers use inside the fence, where the user's folder is closed."""
+    cache = project.repo / ".aigenenv" / "cache"
+    environment = {
+        "UV_PYTHON_INSTALL_DIR": PROGRAMS / "python",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "UV_CACHE_DIR": cache / "uv",
+        "UV_SYSTEM_CERTS": "true",
+        "PNPM_HOME": cache / "pnpm-home",
+        "pnpm_config_store_dir": cache / "pnpm-store",
+        "PLAYWRIGHT_BROWSERS_PATH": cache / "playwright",
+    }
+    return {name: str(value) for name, value in environment.items()}
+
+
+def start_environment(project: Project) -> dict[str, str]:
+    environment = {
+        **tool_environment(project),
+        "AIGENENV_AGENT": project.agent,
+        "AIGENENV_WORKTREES": project.worktrees.as_posix(),
+        "NODE_OPTIONS": "--use-system-ca",
+    }
+    if WINDOWS:
+        environment |= {
+            "GIT_SSL_CAINFO": str(CERTIFICATES),
+            "SSL_CERT_FILE": str(CERTIFICATES),
+            "NODE_EXTRA_CA_CERTS": str(CERTIFICATES),
+        }
+    return environment
+
+
+def srt_settings(project: Project, guarded: list[str], readable: list[Path]) -> dict:
+    """The fence of OpenCode everywhere and of Claude Code on Windows.
+
+    On Windows srt creates a guarded path that is missing: an empty file, or an empty folder when the
+    path ends in a slash. So another agent's settings are guarded as folders only.
+    """
+    hidden = [PRIVATE] if WINDOWS else [HOME]
+    if WINDOWS:
+        hidden.append(HOME)
+    else:
+        readable = [*readable, project.repo, project.worktrees]
+    network: dict = {"allowedDomains": project.sites, "deniedDomains": []}
+    if WINDOWS:
+        # Must match how srt was installed on this PC, or srt runs nothing.
+        network["allowLocalBinding"] = (PROGRAMS / "localhost-open").exists()
+    return {
+        "filesystem": {
+            "denyRead": [str(path) for path in hidden],
+            "allowRead": [str(path) for path in readable],
+            "allowWrite": [str(path) for path in [project.repo, project.worktrees, *(readable if WINDOWS else [])]],
+            "denyWrite": [f"{project.repo}{os.sep}{path}" for path in [*guarded, ".git/hooks", ".git/config"]],
+        },
+        "network": network,
+    }

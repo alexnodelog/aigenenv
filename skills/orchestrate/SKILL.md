@@ -13,7 +13,17 @@ The orchestrator is the main session. It is the only role that spawns, the only 
 step it records is taken.
 
 Commands are for bash; on Windows they run in WSL2. The checkout stays on the target branch
-— the branch tasks merge into — for the whole session. Each subagent's return schema is the
+— the branch tasks merge into — for the whole session.
+
+Every builder and reviewer works in a **copy**: a whole repository of its own in
+`../<repo>.worktrees/`, so a commit there writes nothing in the main checkout. Copies are made,
+listed, brought back and removed only with `.aigenenv/scripts/copy_repo.py`, run from the main
+checkout, never with `git clone`, `git worktree` or a delete command. It prints `OK`,
+`DIFF: <what differs>` or `ERROR: <why>`. A `DIFF` about git settings or hooks means something
+in the copy could start a program when git runs there: run no git command in that copy, and
+take it to the human. "Clean" means `git status --porcelain` is empty.
+
+Each subagent's return schema is the
 Return section of `.claude/agents/<name>.md`. An agent is "still running" when it was
 spawned in this session and its return message has not arrived.
 
@@ -106,28 +116,28 @@ second spawn.
 
 1. Ask the human about this task's live checks, one decision per check. Record the ones
    approved for this run. A `human-run` check is never approved for an agent.
-2. Record `spawned`, branch `task/<id>`, worktree `../<repo>.worktrees/<id>`,
+2. Record `spawned`, branch `task/<id>`, copy `../<repo>.worktrees/<id>`,
    `Base` = `git rev-parse HEAD`, `Effort` from `PLAN.md`. Commit `state.md`.
 3. `git rev-parse --verify --quiet refs/heads/task/<id>` must fail and the path must not
    exist. If `state.md` records that branch for this task — an amended task — use Respawn
    below instead; any other existing branch or path → §11. Then
-   `git worktree add -b task/<id> <absolute path> <Base>`, and confirm its HEAD equals
-   `Base` and its branch is `task/<id>`. If the command fails or either does not hold → §11.
+   `uv run .aigenenv/scripts/copy_repo.py make <id> --at <Base> --task`. It starts the branch
+   `task/<id>` at `Base` in the copy and here, and prints the copy's absolute path. Anything
+   but `OK` → §11.
 4. Spawn the builder (below).
 
 **Respawn** (`changes required`; `blocked` / `struck out` with the human's answer recorded;
 an amended task that has a branch):
 
-1. The worktree is listed by `git worktree list` on branch `task/<id>`, its HEAD equals the
-   recorded `Last commit` (or `Base` if none), and its `git status --porcelain` is empty.
-   Anything else → §11.
+1. `uv run .aigenenv/scripts/copy_repo.py list` shows the copy on branch `task/<id>`, at the
+   recorded `Last commit` (or `Base` if none), `clean`. Anything else → §11.
 2. Ask about live checks again for the new run, as above.
 3. Record `spawned`, commit. Spawn the builder (below).
 
 **Spawning the builder.** Snapshot and model (§4), then spawn the `builder`. Prompt:
 
 - always: the task text from `PLAN.md`, its requirement from `PRD.md` quoted as written,
-  the file scope, the absolute worktree path, the check commands, `Base`;
+  the file scope, the absolute path of the copy, the check commands, `Base`;
 - rework: the HEAD of `task/<id>` and the reviewer's findings from `state.md`;
 - any respawn: the recorded `Baseline`;
 - after `BLOCKED` or `STRUCK_OUT`: every `Human` entry and every attempt;
@@ -140,9 +150,8 @@ Never the previous builder's message or a summary of earlier sessions.
 
 ## 4. Snapshot, model and return check
 
-**Before every spawn**, note for the main checkout and every worktree under
-`../<repo>.worktrees/`: HEAD and `git status --porcelain`. Other worktrees of the human's are
-not compared. The snapshot lives only
+**Before every spawn**, note HEAD and `git status --porcelain` of the main checkout, and what
+`uv run .aigenenv/scripts/copy_repo.py list` prints for the copies. The snapshot lives only
 in this session, for the return check. If the session ends before the return, §11 applies.
 
 **Then choose the model:**
@@ -171,11 +180,11 @@ when the human, answering a `STRUCK_OUT`, says so — recorded under `Human` as
    | Role | Must hold |
    |---|---|
    | planner | `git status --porcelain` in the main checkout lists `PLAN.md` and nothing else — staged, unstaged and untracked alike |
-   | builder | The worktree is on branch `task/<id>` (`git -C <worktree> symbolic-ref --short HEAD`) and its HEAD equals `git rev-parse task/<id>`; `COMMIT` equals that HEAD — `none` is accepted only with `BLOCKED`, and then the branch must still be at the recorded `Last commit` (or `Base`); `BASE` equals the recorded `Base`, and `git merge-base --is-ancestor <Base> task/<id>` succeeds; on a respawn `BASELINE` equals the recorded one; on `DONE`, `git -C <worktree> status --porcelain` is empty |
-   | reviewer | `TASK` is the task id, or `acceptance` for the acceptance review; both `COMMIT` SHAs equal the head it was given; `TREE: clean`; the review worktree's `git status --porcelain` is empty; an `approved` lists no critical or high finding unless it is marked `pre-existing` |
+   | builder | First, whatever the status, `uv run .aigenenv/scripts/copy_repo.py bring <id> --base <Base>` prints `OK <SHA>`: the copy is on `task/<id>`, its history still holds `Base` and every commit brought before, and `task/<id>` here is now that SHA. `COMMIT` equals that SHA — `none` is accepted only with `BLOCKED`, and then the branch must still be at the recorded `Last commit` (or `Base`); `BASE` equals the recorded `Base`; on a respawn `BASELINE` equals the recorded one; on `DONE`, `list` shows the copy `clean` |
+   | reviewer | `TASK` is the task id, or `acceptance` for the acceptance review; both `COMMIT` SHAs equal the head it was given; `TREE: clean`; `list` shows the review copy at that head, `clean`; an `approved` lists no critical or high finding unless it is marked `pre-existing` |
 
-3. Every other worktree, and the main checkout, matches its snapshot — except the
-   worktrees of agents still running in a parallel pair, which are not compared, and
+3. Every other copy, and the main checkout, matches its snapshot — except the copies of
+   agents still running in a parallel pair, which are not compared, and
    `PLAN.md` for the planner.
 
 Any failure: reviewer → `unverified`; planner or builder → `BLOCKED`. Record what failed and
@@ -190,6 +199,10 @@ take it to the human. Never fill in a missing field or fix the tree.
   `blocked by`, the plan is amended (§2) and the task is `planned` again when that is
   approved. If it only changes how the task is done, record it under `Human` and respawn
   (§3).
+  When the builder needs test data that `check_repo.py` takes for real, ask the human whether
+  the data is synthetic, naming the file and the kind of data. Yes → record
+  `allowed data: <path> — <reason>` under `Human` and respawn; this needs no plan amendment.
+  No, or not sure → the file is not committed, and the builder makes other data.
 - `STRUCK_OUT` → task `struck out`, record every attempt and `NEEDS`, commit, take them to
   the human. One of the options put to them may be a higher effort for the next builder;
   it is theirs to choose. Respawn (§3) only with their direction recorded.
@@ -197,9 +210,9 @@ take it to the human. Never fill in a missing field or fix the tree.
   Notify-tier change (`GLOBAL_RULES.md` §4) is reported; an unrelated problem or a known-issues proposal becomes a
   new task (plan amendment), a line in `known-issues.md`, or nothing. Record the decision.
 
-The worktree of a blocked or struck-out task is kept. Uncommitted changes in it are the
-human's to commit or discard. If the human commits there and says to keep the commit, record
-it as `Last commit` with a `Human` entry; the next builder starts from it.
+The copy of a blocked or struck-out task is kept. Uncommitted changes in it are the
+human's to commit or discard. If the human commits there and says to keep the commit, bring it
+(§4) and record it as `Last commit` with a `Human` entry; the next builder starts from it.
 
 ## 6. Review
 
@@ -209,13 +222,14 @@ task stays `merged` until the verdict.
 
 1. Except for a merge check, record task `reviewing`, commit.
 2. If `../<repo>.worktrees/review-<id>-<short SHA of head>` is left from an earlier review:
-   remove it when its `git status --porcelain` is empty; otherwise stop — the human clears
-   it. Then `git worktree add --detach <that path> <head>`; confirm its HEAD equals head.
+   `uv run .aigenenv/scripts/copy_repo.py remove <its name>`; anything but `OK` → stop, the
+   human clears it. Then `uv run .aigenenv/scripts/copy_repo.py make <its name> --at <head>`.
 3. Snapshot and model (§4), then spawn the `reviewer`. Prompt: the task text, base and head,
-   the mode, the check commands, the review worktree's absolute
-   path, the live checks approved for this run. Never the builder's message.
-4. Check the return (§4). Remove the review worktree only when its `git status --porcelain`
-   is empty (`git worktree remove <path>`, never `--force`).
+   the mode, the check commands, the review copy's absolute path, every `allowed data:` entry
+   under this task's `Human`, the live checks approved for this run. Never the builder's message.
+4. Check the return (§4). Remove the review copy with
+   `uv run .aigenenv/scripts/copy_repo.py remove <its name>`. It refuses a copy that is not clean;
+   never delete one another way.
 
 ## 7. Verdict
 
@@ -278,9 +292,9 @@ merge check then finds the hand edits and §8 step 4 reviews them), or runs
    their ids under this task's `Human` as `fix: <ids>`, each a task in the approved
    `PLAN.md`. Only they may start (§3). When every
    recorded fix task is `done`, this task is `done`.
-5. On `done`: remove the task worktree if its `git status --porcelain` is empty
-   (`git worktree remove`, never `--force`). Branches are never deleted by an agent. Fold the
-   task with skill `handoff`.
+5. On `done`: `uv run .aigenenv/scripts/copy_repo.py remove <id>`. It refuses when the copy
+   has uncommitted changes, or commits that this repository does not have; then the human
+   decides. Branches are never deleted by an agent. Fold the task with skill `handoff`.
 
 ## 9. Acceptance review
 
@@ -293,14 +307,14 @@ the human tries the product (skill `try-it`) and before any release.
 3. Head = `git rev-parse HEAD`, taken before the next commit. Record `## Acceptance`
    `reviewing` with that head; commit. The commit adds only `state.md`, so head still
    holds every line of code under review.
-4. Worktree `../<repo>.worktrees/review-acceptance-<short SHA of head>`, created and cleared
+4. Copy `../<repo>.worktrees/review-acceptance-<short SHA of head>`, created and cleared
    as in §6 step 2.
 5. Snapshot and model (§4), then spawn the `reviewer`. Prompt: that this is an acceptance
    review; in place of a task text, the whole `## Requirements` section of `PRD.md` quoted
    as written; base = `## Acceptance` `Base`, head; mode `check`; the check commands; the
-   review worktree's absolute path; the live checks approved for this run. Never a builder's
+   review copy's absolute path; the live checks approved for this run. Never a builder's
    message or anything from `state.md`.
-6. Check the return (§4). Remove the review worktree as in §6 step 4.
+6. Check the return (§4). Remove the review copy as in §6 step 4.
 7. Record the verdict, `NOT REACHED` and every finding under `## Acceptance`; commit.
    - `approved` → `review approved`. For each finding, the human decides: a new task (plan
      amendment, §2) or a line in `known-issues.md`. If none becomes a task, set `## Next`
@@ -331,10 +345,11 @@ never simply repeated.
 
 | Recorded state | Check | Allowed next step |
 |---|---|---|
-| `spawned`, no branch or worktree | `task/<id>` and the path are both absent | New task, §3 step 3 |
-| `spawned` | Worktree on `task/<id>`, HEAD equals `Last commit` (or `Base`), clean | Respawn with the same prompt |
+| `spawned`, no branch or copy | `task/<id>` and the path are both absent | New task, §3 step 3 |
+| `spawned` | `list` shows the copy on `task/<id>`, at `Last commit` (or `Base`), clean | Respawn with the same prompt |
+| `spawned` | The copy is past `Last commit` (or `Base`) | Commits the record does not have: report them as below. Bring them (§4) only if the human keeps them |
 | `built` | Branch HEAD equals `Last commit` | §6 |
-| `reviewing` | Branch HEAD equals `Last commit`; a leftover review worktree is clean | Remove it if clean, then §6 again — a reviewer writes nothing, so a review can be redone |
+| `reviewing` | Branch HEAD equals `Last commit`; a leftover review copy is clean | Remove it if clean, then §6 again — a reviewer writes nothing, so a review can be redone |
 | `approved` | §8 "When they say it is merged" step 1 finds exactly one merge | The merge happened: continue there |
 | `approved` | `MERGE_HEAD` exists | §8 conflict |
 | `approved` | Neither | Hand over the merge again (§8) |
@@ -346,7 +361,7 @@ never simply repeated.
 | `blocked`, `struck out` | No answer recorded | Put `NEEDS` or the attempts to the human (§12) |
 | `unverified` | — | Ask the human: review again (§6) or treat as `blocked` |
 | `integration failed` | The fix tasks recorded under `Human` | Continue them; if none is recorded, ask the human to add one |
-| Acceptance `reviewing` | A leftover acceptance review worktree is clean | Remove it if clean, then §9 from step 2 |
+| Acceptance `reviewing` | A leftover acceptance review copy is clean | Remove it if clean, then §9 from step 2 |
 | Acceptance `changes required` or `unverified` | No decision of the human's recorded after the verdict | Put §9 step 7's choice to the human (§12) |
 | Acceptance `review approved` or `trying` | — | Tell the human to run `try-it` in a new session |
 

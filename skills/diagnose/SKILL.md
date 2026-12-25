@@ -8,7 +8,7 @@ description: Find the cause of a bug before fixing it. Use when a test, a check 
 The result of a diagnosis is a test that fails because of the cause, and then the fix. No
 product code changes until that test exists.
 
-A builder works only in its worktree and file scope. When the cause lies outside the scope,
+A builder works only in its copy and file scope. When the cause lies outside the scope,
 that is `BLOCKED`, not a reason to widen it.
 
 **Safety while diagnosing.** Reproductions and experiments run against test data or a copy,

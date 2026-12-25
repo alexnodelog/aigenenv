@@ -1,0 +1,100 @@
+"""Codex CLI: which files a project gets, what goes in the user's own settings, how it starts."""
+
+import json
+from pathlib import Path
+
+import pc
+from definitions import Definition
+
+NAME = "Codex CLI"
+SKILLS = ".agents/skills"
+MODEL_PER_FILE = True
+GUARDED = [".codex", ".agents/skills"]
+RULES_LIMIT = 512 * 1024  # bytes of AGENTS.md; Codex's own limit of 32 KiB would cut the rules
+
+# The managed requirements file (install script) allows only the profile aigenenv, and Codex does not start
+# where that name is undefined: before the folder is trusted, and in every other folder.
+USER_PROFILE = Path(__file__).with_name("user-config.toml").read_text(encoding="utf-8")
+USER_WINDOWS = '[windows]\nsandbox = "mxc"\n'
+
+
+def user_folder() -> Path:
+    return pc.HOME / ".codex"
+
+
+def toml(value: object) -> str:
+    """A JSON string is a TOML string."""
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
+    lines = [f"name = {toml(definition.name)}", f"description = {toml(definition.description)}"]
+    if definition.model:
+        lines.append(f"model = {toml(definition.model)}")
+    lines.append(f"developer_instructions = {toml(definition.body)}")
+    return f".codex/agents/{definition.name}.toml", "\n".join(lines) + "\n"
+
+
+def isolated_settings(project: pc.Project) -> str:
+    environment = pc.tool_environment(project)
+    if pc.WINDOWS:
+        environment["GIT_CONFIG_GLOBAL"] = str(pc.FENCED_GIT_CONFIG)
+    git = project.repo / ".git"
+    folders = {
+        **{path: "read" for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]},
+        project.worktrees: "write", git: "write", git / "hooks": "read", git / "config": "read",
+        user_folder(): "deny", pc.PRIVATE: "deny",
+    }
+    lines = [
+        f"project_doc_max_bytes = {RULES_LIMIT}",
+        'approvals_reviewer = "user"',
+        # A command that fails inside the sandbox is never offered for a run outside it.
+        "approval_policy = { granular = { sandbox_approval = false, rules = true, mcp_elicitations = true,"
+        " request_permissions = false, skill_approval = true } }",
+        'default_permissions = "aigenenv"',
+        "", "[features]", "network_proxy = true",
+        "", "[shell_environment_policy]", "ignore_default_excludes = false",
+        "", "[shell_environment_policy.set]", *(f"{name} = {toml(value)}" for name, value in environment.items()),
+        *(["", USER_WINDOWS.rstrip()] if pc.WINDOWS else []),
+        "", "[permissions.aigenenv.filesystem]", '":minimal" = "read"',
+        *(f"{toml(path)} = {toml(access)}" for path, access in folders.items()),
+        "", '[permissions.aigenenv.filesystem.":workspace_roots"]', '"." = "write"',
+        *(f"{toml(path)} = \"read\"" for path in GUARDED),
+        "", "[permissions.aigenenv.network]", "enabled = true",
+        "", "[permissions.aigenenv.network.domains]", *(f'{toml(site)} = "allow"' for site in project.sites),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def files(project: pc.Project) -> dict[str, object]:
+    if project.isolated:
+        return {".codex/config.toml": isolated_settings(project)}
+    lines = [
+        f"project_doc_max_bytes = {RULES_LIMIT}", 'approvals_reviewer = "user"',
+        'approval_policy = "untrusted"', 'sandbox_mode = "danger-full-access"',
+    ]
+    return {".codex/config.toml": "\n".join(lines) + "\n"}
+
+
+def private_files(project: pc.Project) -> dict[Path, object]:
+    return {}
+
+
+def user_files(project: pc.Project) -> dict[Path, dict]:
+    return {}  # TOML, added by user_text
+
+
+def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
+    """Adds what is missing to the user's config.toml, which Codex itself also writes to."""
+    parts = [own.rstrip()]
+    if project.isolated:
+        if "[permissions.aigenenv.filesystem]" not in own:
+            parts.append(USER_PROFILE.rstrip())
+        if pc.WINDOWS and "[windows]" not in own:
+            parts.append(USER_WINDOWS.rstrip())
+    return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
+
+
+def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
+    # Without --no-daemon a server left running is used again, possibly with older settings.
+    return ["codex", "--no-daemon", "--add-dir", str(project.worktrees)], {}

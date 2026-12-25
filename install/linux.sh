@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Installs what AIGenEnv needs on Ubuntu, for every user of the PC. The human pastes one line in a terminal:
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/alexnodelog/aigenenv/<tag>/install/linux.sh)"
+# From a copy of AIGenEnv already on the PC:  bash install/linux.sh --source .
+# It shows one table of what it will install and asks once.
+set -uo pipefail
+repository=alexnodelog/aigenenv
+release=v0.1.0
+
+os=linux
+case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-unknown-linux-gnu ;; aarch64) cpu=arm64 uv_target=aarch64-unknown-linux-gnu ;; *) echo "지원하지 않는 CPU입니다." >&2; exit 1 ;; esac
+copilot_policy=/etc/github-copilot/managed-settings.json
+antigravity_policy=/etc/antigravity/admin_settings.json
+path_note="/etc/profile.d/aigenenv.sh에 PATH와 환경 변수를 적음"
+uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
+
+check_pc() {
+  has apt-get || fail "Ubuntu에서만 시험했습니다. 이 배포판에서는 매뉴얼 00을 보고 직접 설치하세요."
+  if [ -n "${WSL_DISTRO_NAME:-}" ]; then warnings+=("WSL 안의 Linux는 지원하지 않습니다. Windows에서는 install/windows.ps1을 쓰세요."); echo "주의: WSL 안의 Linux는 지원하지 않습니다."; fi
+  for name in curl python3 sudo; do has "$name" || fail "먼저 설치하세요: sudo apt install $name"; done
+}
+
+fence_packages() {
+  echo bubblewrap socat ripgrep
+  if chosen copilot; then echo slirp4netns iproute2 iptables util-linux; fi
+}
+
+desktop_packages() { echo binutils libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0 libegl1 libgl1; }
+
+installed() { local name; for name in "$@"; do [ "$(dpkg-query -W -f '${db:Status-Status}' "$name" 2>/dev/null)" = installed ] || return 1; done; }
+
+fence_works() { bwrap --unshare-all --ro-bind / / true; }
+
+os_rows() {
+  add_row git "Git" "Ubuntu 꾸러미" "$(have_if has git)" "소스 코드 기록" "apt-get install git"
+  add_row gh "GitHub CLI" "최신" "$(have_if has gh)" "터미널에서 GitHub 쓰기" "GitHub의 apt 저장소를 등록하고 apt-get install gh"
+  add_row fence "격리 도구" "Ubuntu 꾸러미" "$(have_if installed $(fence_packages))" "에이전트의 명령이 내 파일을 못 보게 함" "apt-get install $(fence_packages | tr '\n' ' ')"
+  if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+    add_row apparmor "AppArmor 허용 규칙" "$release" "$(have_if fence_works)" "Ubuntu가 막아 둔 기능을 bubblewrap에만 열어 줌" "/etc/apparmor.d/bwrap 쓰기" "bubblewrap을 쓰는 모든 프로그램에 적용됨"
+  fi
+  if chosen copilot && ! { [ -r /dev/net/tun ] && [ -w /dev/net/tun ]; }; then
+    add_row tun "/dev/net/tun 권한" "$release" new "Copilot의 격리가 네트워크를 연결" "/etc/udev/rules.d/60-aigenenv-tun.rules 쓰기" "이 PC의 모든 사용자가 가상 네트워크 장치를 열 수 있음"
+  fi
+  if tool pyside; then
+    add_row pyside "파이썬 PC 앱 도구" "Ubuntu 꾸러미" "$(have_if installed $(desktop_packages))" "앱 창을 띄우고 설치 파일을 만들 때" "apt-get install $(desktop_packages)"
+  fi
+}
+
+apt_install() { sudo apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null; }
+
+set_path() {
+  {
+    echo '# AIGenEnv'
+    echo "export ${uv_places[*]}"
+    echo 'export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH"'
+  } >"$work/profile.sh"
+  sudo install -m 644 "$work/profile.sh" /etc/profile.d/aigenenv.sh && add_record "policy|/etc/profile.d/aigenenv.sh"
+}
+
+install_gh() {
+  curl -fsSL --proto '=https' -o "$work/gh.gpg" https://cli.github.com/packages/githubcli-archive-keyring.gpg || return 1
+  sudo install -D -m 644 "$work/gh.gpg" /etc/apt/keyrings/githubcli-archive-keyring.gpg || return 1
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+  apt_install gh
+}
+
+install_apparmor() {
+  # The profile Claude Code's documentation gives: https://code.claude.com/docs/en/sandbox-troubleshooting
+  if [ -e /etc/apparmor.d/bwrap ] && ! grep -qxF 'policy|/etc/apparmor.d/bwrap' "$record"; then
+    echo "/etc/apparmor.d/bwrap이 이미 있어 고치지 않았습니다." >&2; return 1
+  fi
+  cat >"$work/bwrap" <<'PROFILE'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+PROFILE
+  sudo install -m 644 "$work/bwrap" /etc/apparmor.d/bwrap && add_record 'policy|/etc/apparmor.d/bwrap' && sudo systemctl reload apparmor
+}
+
+install_tun() {
+  echo 'KERNEL=="tun", MODE="0666"' >"$work/tun.rules"
+  sudo install -m 644 "$work/tun.rules" /etc/udev/rules.d/60-aigenenv-tun.rules && add_record 'policy|/etc/udev/rules.d/60-aigenenv-tun.rules' || return 1
+  sudo modprobe tun; sudo udevadm control --reload && sudo udevadm trigger /dev/net/tun && sudo chmod 666 /dev/net/tun
+}
+
+install_os_row() {
+  case "$1" in
+    git) apt_install git ca-certificates ;;
+    gh) install_gh ;;
+    fence) apt_install $(fence_packages) ;;
+    apparmor) install_apparmor ;;
+    tun) install_tun ;;
+    pyside) apt_install $(desktop_packages) ;;
+  esac
+}
+
+after_install() {
+  fence_works >/dev/null 2>&1 || warnings+=("격리 도구 bubblewrap이 실행되지 않습니다: $(fence_works 2>&1 | tail -n 1)")
+  has code || warnings+=("VS Code는 code.visualstudio.com에서 받아 설치하세요(매뉴얼 03).")
+}
+
+# The rest is the same on Linux and macOS.
+shared_from=""
+previous=""
+for argument in "$@"; do [ "$previous" = --source ] && shared_from="$argument"; previous="$argument"; done
+if [ -n "$shared_from" ]; then shared="$(cat "$shared_from/install/unix.sh")"
+else shared="$(curl -fsSL --proto '=https' "https://raw.githubusercontent.com/$repository/$release/install/unix.sh")"; fi
+[ -n "$shared" ] || { echo "오류: AIGenEnv의 파일을 받지 못했습니다." >&2; exit 1; }
+eval "$shared"
+main "$@"

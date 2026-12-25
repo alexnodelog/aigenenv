@@ -1,0 +1,6 @@
+# AIGenEnv: only the fence can be selected. Codex's own modes, full access included, are refused:
+# they let shell commands read the user's folder, and the VS Code extension starts in one of them.
+default_permissions = "aigenenv"
+
+[allowed_permission_profiles]
+aigenenv = true

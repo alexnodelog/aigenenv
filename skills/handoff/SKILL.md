@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write or update state.md, the handoff file for Standard work. Use when a session doing Standard work is about to end or is running low on context; when the human says to stop, pause, wrap up or hand over; when the human approves PRD.md or PLAN.md, or tells you to skip a phase, and that must be recorded; when the orchestrator records a plan, task or acceptance transition; when a try-it session records what the human found; or when state.md is missing, or disagrees with git, at the start of Standard work. Not for Small tasks, and never from inside a task worktree.
+description: Write or update state.md, the handoff file for Standard work. Use when a session doing Standard work is about to end or is running low on context; when the human says to stop, pause, wrap up or hand over; when the human approves PRD.md or PLAN.md, or tells you to skip a phase, and that must be recorded; when the orchestrator records a plan, task or acceptance transition; when a try-it session records what the human found; or when state.md is missing, or disagrees with git, at the start of Standard work. Not for Small tasks, and never from inside a task copy.
 ---
 
 # handoff
@@ -148,7 +148,7 @@ git rev-parse --abbrev-ref HEAD
 git rev-parse HEAD
 git status --porcelain
 git log --oneline -n 20
-git worktree list --porcelain        # orchestrated runs
+uv run .aigenenv/scripts/copy_repo.py list        # orchestrated runs
 ```
 
 - Every SHA written into `state.md` comes from a command run in this step, in full.
@@ -179,8 +179,8 @@ means stop and ask.
 ## 6. Check and commit
 
 1. Read `state.md` back. Every SHA resolves (`git rev-parse --verify --quiet "<SHA>^{commit}"`).
-   For each task in `spawned`, `built` or `reviewing`, its worktree appears in
-   `git worktree list` and `Last commit` equals `git rev-parse task/<id>`. For each task in
+   For each task in `spawned`, `built` or `reviewing`, its copy appears in
+   `copy_repo.py list` and `Last commit` equals `git rev-parse task/<id>`. For each task in
    `approved`, the `Review` SHA equals `Last commit`: a verdict covers one commit only.
    When `## Acceptance` is `review approved`, `trying` or `passed`, its `Review` SHA is an
    ancestor of HEAD, and in `trying` or `passed` `Try-it` equals that SHA. `## Next` is one
@@ -188,13 +188,13 @@ means stop and ask.
 2. Stage `state.md` alone, by name: `git add state.md`. In an orchestrated run or a try-it
    session, also `known-issues.md` when the human deferred something in this step.
 3. `git commit -m "docs(state): <the next action, shortly>"`.
-4. Never commit `state.md` on a `task/<id>` branch or in a task worktree.
+4. Never commit `state.md` on a `task/<id>` branch or in a task copy.
 
 ## 7. When state.md and git disagree
 
 At the start of Standard work, or whenever §6.1 fails:
 
-1. Run §4 and compare each fact with `state.md`: branch, commits, worktrees, uncommitted
+1. Run §4 and compare each fact with `state.md`: branch, commits, copies, uncommitted
    changes.
 2. Report every difference to the human. Change nothing — not `state.md`, not the tree.
    Uncommitted changes stay exactly as they are.

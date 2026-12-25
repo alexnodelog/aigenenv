@@ -272,7 +272,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td>커밋 (commit)</td><td>바뀐 내용을 설명과 함께 남긴 한 번의 기록.</td></tr>
     <tr><td>브랜치 (branch)</td><td>기록의 갈래. 기본 갈래는 <code>main</code>이고, 작업은 다른 갈래에서 한 뒤 합칩니다.</td></tr>
     <tr><td>병합 (merge)</td><td>다른 갈래의 작업을 <code>main</code>에 합치는 일.</td></tr>
-    <tr><td>작업 폴더 (worktree)</td><td>한 저장소의 다른 갈래를 꺼내 둔 별도 폴더. 에이전트마다 하나씩 씁니다.</td></tr>
+    <tr><td>작업 폴더</td><td>저장소를 통째로 복사한 별도 폴더. 에이전트마다 하나씩 쓰고, 끝난 커밋만 내 프로젝트로 가져온 뒤 지웁니다. 폴더 이름은 <code>&lt;프로젝트&gt;.worktrees</code>입니다.</td></tr>
   </table>
   <p><b>Git for Windows</b>는 Windows용 Git 묶음입니다. <code>git</code> 명령과 함께 <b>Git Bash</b>(Linux식 명령 창)가 들어 있습니다.</p>
   <p>공식 문서: <a href="https://git-scm.com/doc">git-scm.com/doc</a> · 한국어 책 <a href="https://git-scm.com/book/ko/v2">Pro Git</a> · <a href="https://gitforwindows.org/">gitforwindows.org</a></p>
@@ -491,8 +491,8 @@ http.sslbackend=schannel     (기관 PC)</pre>설정 이름은 소문자로 보�
     <tr><td><code>git status</code></td><td>지금 갈래, 바뀌었지만 커밋 안 된 파일, 병합이 진행 중인지.</td></tr>
     <tr><td><code>git log --oneline --graph -n 20</code></td><td>최근 커밋 20개를 갈래 그림과 함께 한 줄씩.</td></tr>
     <tr><td><code>git branch</code></td><td>갈래 목록. 지금 갈래에 <code>*</code>.</td></tr>
-    <tr><td><code>git worktree list</code></td><td>에이전트들의 작업 폴더 목록과 각 폴더의 갈래.</td></tr>
-    <tr><td><code>git diff --stat main task/<span class="ph">&lt;번호&gt;</span></code></td><td>작업 갈래가 <code>main</code>과 비교해 바꾼 파일과 줄 수.</td></tr>
+    <tr><td><code>uv run --no-project .aigenenv/scripts/copy_repo.py list</code></td><td>에이전트들의 작업 폴더 목록. 폴더마다 이름, 갈래, 커밋, 커밋 안 된 변경이 있는지(<code>dirty</code>)를 한 줄씩 보여 줍니다. Git이 아니라 AIGenEnv의 명령이고, 작업 폴더가 없으면 <code>OK</code>만 나옵니다.</td></tr>
+    <tr><td><code>git diff --stat main task/<span class="ph">&lt;번호&gt;</span></code></td><td>작업 갈래가 <code>main</code>과 비교해 바꾼 파일과 줄 수. builder가 일을 마친 뒤부터 나옵니다.</td></tr>
     <tr><td><code>git show --stat <span class="ph">&lt;커밋&gt;</span></code></td><td>커밋 하나의 설명과 바뀐 파일.</td></tr>
     <tr><td><code>git check-ignore -v <span class="ph">&lt;파일&gt;</span></code></td><td>그 파일이 <code>.gitignore</code>로 무시되는지와, 어느 줄 때문인지.</td></tr>
     <tr><td><code>git config --global --list</code></td><td>내 Git 설정.</td></tr>
@@ -586,8 +586,8 @@ d4e5f6a merge: task 3 로그인 화면
 
   <ol class="timeline">
     <li><span class="who">에이전트 (project-setup)</span> <span class="where w-chat">에이전트 채팅</span><br>프로젝트 폴더를 Git 저장소로 만들고 첫 커밋을 합니다. Windows의 프로젝트는 <code>C:\projects</code>처럼 내 사용자 폴더(<code>C:\Users\…</code>) <b>밖</b>에 둡니다. 그 안에 두면 격리 안에서 시험과 앱이 실행되지 않습니다.</li>
-    <li><span class="who">에이전트 (orchestrate)</span> <span class="where w-chat">에이전트 채팅</span><br>작업마다 <code>task/&lt;번호&gt;</code> 갈래와 작업 폴더를 만듭니다. 작업 폴더는 프로젝트 옆 <code>&lt;프로젝트&gt;.worktrees</code> 폴더에 생깁니다. 궁금하면 <code>git worktree list</code>로 봅니다.</li>
-    <li><span class="who">에이전트 (builder → reviewer)</span> <span class="where w-chat">에이전트 채팅</span><br>builder가 자기 작업 폴더에서 커밋하고, reviewer가 검토합니다.</li>
+    <li><span class="who">에이전트 (orchestrate)</span> <span class="where w-chat">에이전트 채팅</span><br>작업마다 저장소를 통째로 복사한 작업 폴더를 만들고, 그 안에서 <code>task/&lt;번호&gt;</code> 갈래를 시작합니다. 작업 폴더는 프로젝트 옆 <code>&lt;프로젝트&gt;.worktrees</code> 폴더에 생깁니다. 궁금하면 위 명령어 사전의 <code>copy_repo.py list</code>로 봅니다.</li>
+    <li><span class="who">에이전트 (builder → reviewer)</span> <span class="where w-chat">에이전트 채팅</span><br>builder가 자기 작업 폴더에서 커밋합니다. orchestrate가 그 커밋을 내 프로젝트의 <code>task/&lt;번호&gt;</code> 갈래로 가져오고, reviewer가 따로 복사한 폴더에서 검토합니다. 병합이 끝나면 작업 폴더는 에이전트가 지웁니다.</li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>승인되면 채팅에 병합 명령이 나옵니다. 그 명령을 복사합니다. 붙여 넣기 전에 <a href="#gitignore">올라가면 안 되는 파일이 섞였는지</a> 한 번 봅니다.</li>
     <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>프로젝트 폴더에서 붙여 넣고 실행합니다.
       <div class="code"><pre>git merge --no-ff task/<span class="ph">&lt;번호&gt;</span> -m "merge: task <span class="ph">&lt;번호&gt;</span> <span class="ph">&lt;제목&gt;</span>" -m "Reviewed: approved @ <span class="ph">&lt;커밋&gt;</span> (<span class="ph">&lt;방식&gt;</span>)"</pre></div>

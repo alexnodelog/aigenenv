@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Docker·Podman — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 08</p>
+  <h1>Docker·Podman</h1>
+  <ul class="meta">
+    <li><b>필요한 프로젝트</b> 없음. 웹 앱을 만들 때 <b>골라서</b> 쓰는 도구</li>
+    <li><b>설치</b> 필요해졌을 때 이 매뉴얼로 직접</li>
+    <li><b>비용</b> Docker Engine과 Podman은 무료(업무용도). <a href="#license">Docker Desktop은 조건이 있음</a></li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="07-android.html"><small>← 이전</small>07 Android 개발 도구</a>
+  <a class="next" href="09-postgresql.html"><small>다음 →</small>09 PostgreSQL 클라이언트</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  <b>대부분은 설치하지 않아도 됩니다.</b> <a href="#who">1절의 표</a>에서 내 경우를 찾아보고, "필요 없음"이면 여기서 닫습니다. 필요하면 3절에서 설치하고 5절의 <a href="#practice">연습</a>을 한 번 해 봅니다.
+  Windows에서는 이 도구를 쓰려면 PC 안에 작은 Linux가 하나 켜져 있어야 합니다. 설치에 관리자 권한과 재시작이 필요하고 메모리도 씁니다. 그래서 필요해지기 전에 미리 설치하지 않습니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 비격리 모드에서는 명령마다 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <p>웹 앱을 서버에서 돌리려면 앱뿐 아니라 파이썬이나 Node.js, 라이브러리, 설정까지 서버에 똑같이 갖춰야 합니다. <b>컨테이너</b>는 이것을 앱과 함께 상자 하나에 담아, 어느 컴퓨터에서나 똑같이 돌게 하는 방법입니다. <b>Docker</b>(도커)와 <b>Podman</b>(포드맨)은 그 상자를 만들고 돌리는 프로그램입니다. 둘은 만든 곳이 다를 뿐 하는 일과 명령이 거의 같습니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 190" role="img" aria-label="Dockerfile을 build하면 이미지가 되고, 이미지를 run하면 컨테이너가 되는 그림">
+      <style>.db{fill:none;stroke:#7a8699;stroke-width:2}.di{fill:none;stroke:#2457c5;stroke-width:2.5}.da{stroke:#2457c5;stroke-width:3;fill:none}.dh{font:bold 14px sans-serif;fill:#2457c5}.dt{font:13px sans-serif;fill:#7a8699}</style>
+      <rect class="db" x="10" y="40" width="160" height="110" rx="8"/><text class="dh" x="24" y="68">Dockerfile</text><text class="dt" x="24" y="94">만드는 순서를</text><text class="dt" x="24" y="114">적은 글 파일</text><text class="dt" x="24" y="138">프로젝트에 들어 있음</text>
+      <path class="da" d="M176 95 H234"/><path class="da" d="M225 88 L236 95 L225 102"/><text class="dh" x="184" y="80">build</text>
+      <rect class="di" x="242" y="40" width="160" height="110" rx="8"/><text class="dh" x="256" y="68">이미지</text><text class="dt" x="256" y="94">앱과 필요한 것을</text><text class="dt" x="256" y="114">모두 담은 상자</text><text class="dt" x="256" y="138">바뀌지 않음</text>
+      <path class="da" d="M408 95 H462"/><path class="da" d="M453 88 L464 95 L453 102"/><text class="dh" x="420" y="80">run</text>
+      <rect class="di" x="470" y="40" width="160" height="110" rx="8"/><text class="dh" x="484" y="68">컨테이너</text><text class="dt" x="484" y="94">상자를 꺼내</text><text class="dt" x="484" y="114">켜 놓은 것</text><text class="dt" x="484" y="138">지우면 안의 변경도 버림</text>
+    </svg>
+    <figcaption>설치 파일(이미지)과 실행 중인 프로그램(컨테이너)의 관계와 비슷합니다. 이미지 하나로 컨테이너를 여러 번 켤 수 있습니다.</figcaption>
+  </figure>
+  <table>
+    <tr><th>이름</th><th>무엇인가</th></tr>
+    <tr><td><b>Dockerfile</b></td><td>이미지를 만드는 순서를 적은 파일. 에이전트가 씁니다. Podman도 같은 파일을 읽습니다.</td></tr>
+    <tr><td><b>저장소(레지스트리)</b></td><td>남이 만든 이미지를 받는 곳. 가장 큰 곳이 Docker Hub이고 주소는 <code>docker.io</code>로 시작합니다.</td></tr>
+    <tr><td><b>포트 연결</b></td><td>컨테이너 안의 웹 앱을 내 브라우저에서 열 수 있게 잇는 것. <code>-p 127.0.0.1:8080:80</code>은 "내 PC의 8080번을 컨테이너의 80번에"라는 뜻입니다.</td></tr>
+  </table>
+
+  <h3 id="who">내 프로젝트에 필요한지</h3>
+  <table>
+    <tr><th>상황</th><th>내 PC에 설치</th><th>이유</th></tr>
+    <tr><td>웹 앱(파이썬, TypeScript, Next.js+FastAPI)을 개발하고 시험</td><td><b>필요 없음</b></td><td>uv와 pnpm이 똑같은 환경을 만들어 줍니다(매뉴얼 04·05).</td></tr>
+    <tr><td>그 웹 앱을 Render에 배포</td><td><b>필요 없음</b></td><td>이미지는 GitHub의 컴퓨터가 시험하고, 배포용은 Render가 직접 만듭니다.</td></tr>
+    <tr><td>GitHub에서 이미지 만들기나 켜 보기가 실패하는데 기록만으로는 원인을 모르겠다</td><td>설치하면 도움이 됨</td><td>같은 일을 내 PC에서 되풀이해 볼 수 있습니다.</td></tr>
+    <tr><td>내가 관리하는 서버(Oracle 클라우드의 VM 등)에 배포</td><td>서버에는 <b>필요</b>, 내 PC는 선택</td><td>서버에서 컨테이너를 켜야 합니다. 서버가 Ubuntu면 3절의 Linux 탭을 서버에서 합니다.</td></tr>
+    <tr><td>정적 사이트, PC 앱, 모바일, 에이전트 플러그인, 개인용 Vercel 배포</td><td><b>필요 없음</b></td><td>컨테이너를 쓰지 않습니다.</td></tr>
+  </table>
+  <p>공식 문서(영문): <a href="https://docs.docker.com/engine/">Docker Engine</a> · <a href="https://docs.podman.io/">Podman</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <ol>
+    <li><b>"내 PC에서는 되는데"를 없애려고.</b> 시험한 상자와 서버에서 켜는 상자의 내용이 같습니다.</li>
+    <li><b>호스팅 회사를 바꿀 수 있으려고.</b> 컨테이너를 받아 주는 곳이면 어디로든 같은 파일로 옮깁니다.</li>
+    <li><b>실패를 내 PC에서 다시 보려고.</b> GitHub에서만 나는 오류를 몇 분씩 기다리지 않고 확인합니다.</li>
+  </ol>
+  <h3 id="license">어느 것을 설치하나</h3>
+  <table>
+    <tr><th>OS</th><th>이 매뉴얼의 선택</th><th>이유</th></tr>
+    <tr><td>Windows</td><td><b>Podman</b></td><td>업무에서도 무료이고, 명령 몇 줄이면 필요한 Linux까지 알아서 준비합니다. Docker Engine은 Windows에 바로 설치할 수 없고 Linux를 직접 관리해야 합니다.</td></tr>
+    <tr><td>Linux (Ubuntu)</td><td><b>Docker Engine</b></td><td>가장 널리 쓰이고 GitHub의 컴퓨터도 이것을 씁니다. 업무에서도 무료입니다.</td></tr>
+    <tr><td>macOS</td><td><b>Podman</b></td><td>Windows와 같습니다.</td></tr>
+  </table>
+  <div class="warn"><b>Docker Desktop은 이름이 비슷하지만 다른 제품입니다</b>
+    인터넷에서 "Docker 설치"를 찾으면 대부분 Docker Desktop이 나옵니다. 개인, 교육, 작은 회사(직원 250명 미만<b>이면서</b> 연 매출 1천만 달러 미만)는 무료지만, <b>정부기관과 그보다 큰 조직은 유료</b>입니다(2026년 12월 기준, <a href="https://docs.docker.com/subscription/desktop-license/">공식 조건</a>). 업무 PC에는 설치하지 않습니다.</div>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치</h2>
+  <p>골라서 쓰는 도구라 AIGenEnv 설치 스크립트가 설치하지 않습니다. <b>필요할 때 사람이 직접</b> 설치합니다.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows — Podman</h3>
+      <div class="note"><b>먼저 알아 둘 것</b>
+        컨테이너는 Linux에서 돕니다. 그래서 Windows에 들어 있는 <b>WSL</b>(Linux를 돌리는 기능)을 켭니다. Podman이 그 안에 자기 전용 Linux를 만들고 관리하므로, <b>우리가 WSL을 열어 명령을 칠 일은 없습니다</b>. 메모리가 16GB인 PC에서는 다른 큰 프로그램을 닫고 쓰는 것이 좋습니다.</div>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>podman --version</pre></div>
+        <div class="expect"><pre>podman version 6.x.x</pre>6 이상이면 ④로 갑니다. "인식되지 않습니다"가 나오면 ②로 갑니다. 5 이하면 먼저 <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span></span>에서 Podman을 제거하고 ②로 갑니다. 새 설치 파일은 옛 버전 위에 덮어쓰지 못합니다.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② WSL 켜기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-admin">PowerShell 관리자 창</span></div>
+        <p><span class="where w-ps">PowerShell 일반 창</span> 이미 켜져 있는지 먼저 봅니다.</p>
+        <div class="code"><pre>wsl --version</pre></div>
+        <div class="expect"><pre>WSL 버전: 2.x.x.x
+…</pre>첫 줄이 <b>2.5.1 이상</b>이면 ③으로 갑니다. 그보다 낮으면 <span class="where w-admin">PowerShell 관리자 창</span>에서 <code>wsl --update</code>를 실행합니다.</div>
+        <p><span class="where w-admin">PowerShell 관리자 창</span> 버전 대신 설치하라는 안내나 도움말이 나오면 켭니다.</p>
+        <div class="code"><pre>wsl --install --no-distribution</pre></div>
+        <div class="expect">필요한 기능을 켜고, 다시 시작해야 적용된다는 안내가 나옵니다. <code>--no-distribution</code>은 "Ubuntu는 설치하지 않기"입니다. 빼면 쓰지 않을 Ubuntu까지 설치됩니다.</div>
+        <p>하던 일을 저장하고 <b>PC를 다시 시작</b>합니다. 건너뛰면 ④에서 실패합니다. 켜진 뒤 <span class="where w-ps">PowerShell 일반 창</span>에서 <code>wsl --version</code>을 다시 봅니다.</p>
+        <label class="check"><input type="checkbox" data-check="win-wsl"> 다시 시작했고 WSL 버전이 2.5.1 이상이다</label>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ Podman 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>winget install --id Podman.CLI --exact --source winget</pre></div>
+        <div class="expect">설치 성공 문구(영문 Windows는 <code>Successfully installed</code>)가 나옵니다. <b>창을 닫고 새로 연 뒤</b> <code>podman --version</code>을 봅니다. VS Code 터미널이라면 VS Code 전체를 닫고 다시 엽니다.</div>
+        <p>다른 도구와 달리 PC 전체용이 아니라 내 계정에만 설치합니다. 사람만 쓰는 도구이고, Podman이 만드는 Linux도 계정마다 따로 있기 때문입니다.</p>
+        <div class="warn"><b>winget이 막힌 PC</b>
+          <span class="where w-web">웹 화면</span> <a href="https://github.com/containers/podman/releases/latest">Podman 릴리스 화면</a>의 <span class="menu"><span>Assets</span></span>에서 <code>podman-installer-windows-amd64.msi</code>를 받아 <span class="where w-gui">Windows 화면</span> 더블클릭합니다.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>④ Podman 전용 Linux 만들고 켜기</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>처음 한 번만 만듭니다. 큰 파일을 받으므로 인터넷 속도에 따라 몇 분에서 수십 분 걸립니다.</p>
+        <div class="code"><pre>podman machine init --import-native-ca</pre></div>
+        <div class="expect">마지막에 <code>Machine init complete</code>가 나옵니다. <code>--import-native-ca</code>는 Windows가 믿는 인증서를 함께 쓰게 하는 옵션입니다. 인터넷 접속을 검사하는 회사·기관 PC에서 이것이 없으면 이미지를 받지 못합니다. 집 PC에서는 있어도 문제없습니다.</div>
+        <div class="code"><pre>podman machine start</pre></div>
+        <div class="expect"><pre>Machine "podman-machine-default" started successfully</pre></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>⑤ 되는지 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>podman run --rm docker.io/library/hello-world</pre></div>
+        <div class="expect"><pre>Hello from Docker!
+This message shows that your installation appears to be working correctly.</pre>Docker라고 나오지만 정상입니다. Docker가 만든 확인용 이미지를 Podman으로 켠 것입니다.</div>
+        <label class="check"><input type="checkbox" data-check="win-verify"> Hello from Docker! 가 나온다</label>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu) — Docker Engine</h3>
+
+      <div class="step">
+        <div class="step-head"><h4>① 이미 설치돼 있는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo docker version</pre></div>
+        <div class="expect"><code>Client: Docker Engine - Community</code>와 <code>Server: Docker Engine - Community</code>가 모두 나오면 ④로 갑니다. <code>command not found</code>면 ②로 갑니다.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>② Docker의 저장소 등록</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>Ubuntu에 들어 있는 것은 버전이 늦어서, Docker가 직접 운영하는 저장소를 씁니다. 먼저 Ubuntu판이 설치돼 있으면 지웁니다. 없으면 없다고 나오고 끝납니다.</p>
+        <div class="code"><pre>sudo apt-get remove docker.io docker-compose-v2 docker-buildx podman-docker containerd runc</pre></div>
+        <div class="expect"><code>Unable to locate package</code>가 나오면 그 이름만 빼고 다시 합니다. 지울 것이 있으면 목록을 보고 <code>Y</code>.</div>
+        <p>아래를 한 줄씩 실행합니다. 받은 파일이 정말 Docker의 것인지 확인하는 열쇠를 넣는 과정입니다.</p>
+        <div class="code"><pre>sudo apt-get update</pre></div>
+        <div class="code"><pre>sudo apt-get install -y ca-certificates curl</pre></div>
+        <div class="code"><pre>sudo install -m 0755 -d /etc/apt/keyrings</pre></div>
+        <div class="code"><pre>sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc</pre></div>
+        <div class="code"><pre>sudo chmod a+r /etc/apt/keyrings/docker.asc</pre></div>
+        <p>이번에는 <b>일곱 줄을 한꺼번에</b> 복사해 붙여 넣습니다.</p>
+        <div class="code"><pre>sudo tee /etc/apt/sources.list.d/docker.sources &lt;&lt;EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF</pre></div>
+        <div class="expect">넣은 내용이 그대로 다시 나옵니다. <code>Suites:</code> 뒤가 <code>noble</code>(24.04)이나 <code>resolute</code>(26.04)로 바뀌어 있어야 합니다.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>③ 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo apt-get update</pre></div>
+        <div class="code"><pre>sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin</pre></div>
+        <div class="expect">오류 없이 끝납니다. Docker는 바로 켜지고, 앞으로 컴퓨터를 켤 때마다 함께 켜집니다.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h4>④ 되는지 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo docker run --rm docker.io/library/hello-world</pre></div>
+        <div class="expect"><pre>Hello from Docker!
+This message shows that your installation appears to be working correctly.</pre></div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> Hello from Docker! 가 나온다</label>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음) — Podman</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        AIGenEnv는 macOS에서 시험하지 않았습니다. 따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+      <div class="step">
+        <div class="step-head"><h4>① 설치</h4><span class="where w-web">웹 화면</span></div>
+        <p><a href="https://podman.io/downloads">podman.io/downloads</a>에서 macOS용 설치 파일(<code>.pkg</code>)을 받아 실행합니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 전용 Linux 만들고 확인</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>터미널을 새로 열고 한 줄씩 실행합니다.</p>
+        <div class="code"><pre>podman machine init --import-native-ca</pre></div>
+        <div class="code"><pre>podman machine start</pre></div>
+        <div class="code"><pre>podman run --rm docker.io/library/hello-world</pre></div>
+        <div class="expect"><code>Hello from Docker!</code>가 나오면 됩니다.</div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> Hello from Docker! 가 나온다</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정</h2>
+  <p>꼭 해야 하는 설정은 없습니다. 대신 아래 세 가지를 지킵니다.</p>
+
+  <div class="stop" id="agent"><b>① 컨테이너 명령은 사람이 실행합니다</b>
+    에이전트의 명령은 프로젝트 폴더 밖을 건드리지 못하게 막혀 있습니다. 그런데 컨테이너 도구는 PC의 아무 폴더나 상자 안으로 연결할 수 있어서, 에이전트가 쓰게 하면 그 울타리가 뚫립니다. 그래서 에이전트는 <b>명령을 보여 주기만</b> 하고, 사람이 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행한 뒤 결과를 <span class="where w-chat">에이전트 채팅</span>에 붙입니다.
+    <ul>
+      <li>에이전트가 "docker를 격리의 예외로 넣겠다"거나 "샌드박스 밖에서 실행하겠다"고 하면 <b>거절합니다</b>.</li>
+      <li>Linux: 인터넷 글에 자주 나오는 <code>sudo usermod -aG docker $USER</code>를 <b>하지 않습니다</b>. <code>sudo</code>를 안 쳐도 되어 편하지만, 내 계정으로 도는 모든 프로그램이 관리자와 같은 힘을 갖게 됩니다.</li>
+    </ul></div>
+
+  <div class="step">
+    <div class="step-head"><h4>② 다 쓰면 끄기</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span> · macOS <span class="where w-mac">터미널 (Linux·macOS)</span> Podman의 Linux는 켜져 있는 동안 메모리를 씁니다. 쓸 때 켜고(<code>podman machine start</code>) 끝나면 끕니다.</p>
+    <div class="code"><pre>podman machine stop</pre></div>
+    <div class="expect"><pre>Machine "podman-machine-default" stopped successfully</pre>받아 둔 이미지는 그대로 남습니다. PC를 껐다 켜면 꺼진 상태로 시작하므로, 다음에 쓸 때 <code>podman machine start</code>부터 합니다.</div>
+    <p>Linux <span class="where w-term">터미널 (Linux·macOS)</span> Docker는 가벼워서 켜 두어도 됩니다. 컴퓨터를 켤 때 함께 켜지는 것이 싫으면 한 번만 실행합니다. 그 뒤에는 쓰기 전에 <code>sudo systemctl start docker</code>를 합니다.</p>
+    <div class="code"><pre>sudo systemctl disable docker.service docker.socket containerd.service</pre></div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>③ 이미지에 비밀값이 들어가지 않게</h4><span class="where w-chat">에이전트 채팅</span></div>
+    <p>이미지를 만들 때 프로젝트 폴더의 파일이 통째로 복사됩니다. 비밀번호가 든 <code>.env</code>가 들어가면 이미지를 받은 사람 누구나 꺼내 볼 수 있습니다. 복사하지 않을 파일은 <code>.dockerignore</code>에 적습니다. 에이전트가 만들고, 사람은 "<code>.dockerignore</code>에 <code>.env</code>가 있어?"라고 한 번 묻습니다.</p>
+    <table>
+      <tr><th>파일</th><th>누가 읽나</th><th>들어 있어야 할 것</th></tr>
+      <tr><td><code>.dockerignore</code></td><td>Docker·Podman이 이미지를 만들 때</td><td><code>.env*</code>, <code>.git</code>, <code>.venv</code>, <code>node_modules</code></td></tr>
+      <tr><td><code>.gitignore</code></td><td>Git이 커밋할 때</td><td><code>.env</code>, <code>.env.*</code>(예시 파일 <code>.env.example</code>은 올림). 이미지를 파일로 뽑았다면 그 <code>.tar</code> 파일</td></tr>
+    </table>
+    <p><code>Dockerfile</code>과 <code>.dockerignore</code>는 <b>커밋합니다</b>. 이미지는 프로젝트 폴더가 아니라 도구의 보관함에 들어가므로 Git과 상관없습니다. <code>.gitignore</code>의 원리는 <a href="01-git.html#gitignore">매뉴얼 01</a>에 있습니다.</p>
+  </div>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+  <div class="note"><b>명령의 첫 단어만 OS마다 다릅니다</b>
+    이 매뉴얼은 <code>podman</code>으로 적습니다. <b>Linux에서 Docker Engine을 설치했다면 <code>podman</code>을 <code>sudo docker</code>로 바꿔</b> 실행합니다. 반대로 에이전트나 인터넷이 <code>docker …</code>라고 알려 주면 Windows·macOS에서는 <code>podman …</code>으로 바꿉니다. 단, <code>podman machine …</code>은 Windows·macOS에만 있고, <code>docker buildx …</code>는 Podman에서 같지 않으니 에이전트에게 다른 방법을 묻습니다.</div>
+
+  <h3>명령어 사전</h3>
+  <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>입니다.</p>
+  <table class="dict">
+    <tr><th colspan="2">보기 <span class="tag tag-safe">안전</span></th></tr>
+    <tr><td><code>podman ps</code></td><td>켜져 있는 컨테이너 목록. 꺼진 것까지 보려면 <code>podman ps -a</code>.</td></tr>
+    <tr><td><code>podman images</code></td><td>받았거나 만든 이미지 목록과 크기.</td></tr>
+    <tr><td><code>podman logs <span class="ph">&lt;이름&gt;</span></code></td><td>그 컨테이너가 남긴 기록. 앱이 안 켜질 때 가장 먼저 봅니다.</td></tr>
+    <tr><td><code>podman system df</code></td><td>디스크를 얼마나 쓰고 있는지.</td></tr>
+    <tr><th colspan="2">만들고 켜고 끄기</th></tr>
+    <tr><td><code>podman build -t <span class="ph">&lt;이름&gt;</span>:<span class="ph">&lt;표시&gt;</span> .</code></td><td>지금 폴더의 <code>Dockerfile</code>로 이미지를 만듭니다. 끝의 <b>점</b>은 "지금 폴더"라는 뜻이라 빠뜨리면 실패합니다.</td></tr>
+    <tr><td><code>podman run --rm --name <span class="ph">&lt;이름&gt;</span> -p 127.0.0.1:8080:80 <span class="ph">&lt;이미지&gt;</span></code></td><td>이미지를 켭니다. <code>--rm</code>은 끄면 컨테이너를 지우기, <code>--name</code>은 부를 이름, <code>-p</code>는 포트 연결입니다. 이 창은 앱이 차지하며 <code>Ctrl</code>+<code>C</code>로 끕니다.</td></tr>
+    <tr><td><code>podman run -d …</code></td><td>창을 차지하지 않고 뒤에서 켭니다. 끌 때는 아래 명령을 씁니다.</td></tr>
+    <tr><td><code>podman stop <span class="ph">&lt;이름&gt;</span></code></td><td>끕니다. 앱이 10초 안에 스스로 끝나지 않으면 강제로 끕니다.</td></tr>
+    <tr><td><code>podman exec -it <span class="ph">&lt;이름&gt;</span> sh</code></td><td>켜져 있는 컨테이너 안으로 들어가 둘러봅니다. 나올 때는 <code>exit</code>.</td></tr>
+    <tr><th colspan="2">지우기 <span class="tag tag-care">주의</span></th></tr>
+    <tr><td><code>podman rmi <span class="ph">&lt;이미지&gt;</span></code></td><td>이미지 하나를 지웁니다. 다시 받거나 만들 수 있습니다.</td></tr>
+    <tr><td><code>podman system prune</code></td><td>꺼진 컨테이너와 이름 없는 이미지를 정리합니다. 목록을 보고 <code>y</code>.</td></tr>
+    <tr><th colspan="2">멈추고 다시 볼 것 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td><code>podman system prune --volumes</code></td><td>컨테이너의 <b>자료 보관함(볼륨)</b>까지 지웁니다. 안에 데이터베이스가 있었다면 사라집니다.</td></tr>
+    <tr><td><code>podman machine rm</code>, <code>wsl --unregister …</code></td><td>Podman의 Linux를 통째로 지웁니다. 이미지, 컨테이너, 볼륨이 모두 사라집니다.</td></tr>
+    <tr><td><code>-v C:\:/…</code>, <code>-v /:/…</code>, <code>--privileged</code></td><td>PC 전체를 컨테이너에 열어 줍니다. 모르는 이미지에 쓰면 PC를 넘겨주는 것과 같습니다. 인터넷에서 본 명령에 있으면 실행하지 않습니다.</td></tr>
+  </table>
+  <div class="warn"><b>포트 앞에 <code>127.0.0.1:</code>을 꼭 붙입니다</b>
+    <code>-p 8080:80</code>처럼 줄여 쓰면 같은 네트워크의 다른 PC에서도 열 수 있습니다. Linux의 Docker는 방화벽(ufw)으로 막아 둔 포트까지 지나쳐 열어 버립니다. <code>127.0.0.1:</code>을 붙이면 내 PC에서만 열립니다.</div>
+  <p>여러 컨테이너를 한 번에 켜는 <b>Compose</b>라는 도구도 있습니다. 앱 하나에는 필요 없습니다. 에이전트가 쓰자고 하면 왜 필요한지 묻습니다. Linux의 Docker에는 함께 설치되고(<code>sudo docker compose</code>), Podman은 따로 설치해야 합니다.</p>
+
+  <h3 id="practice">작업 흐름: 연습 — 웹 페이지 하나를 상자에 담아 켜기</h3>
+  <p>프로젝트와 상관없이 10분이면 됩니다. Linux는 <code>podman</code>을 <code>sudo docker</code>로 바꿉니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 170" role="img" aria-label="브라우저가 내 PC의 8080번 포트에 접속하면 컨테이너의 80번 포트에 있는 웹 서버가 답하는 그림">
+      <rect class="db" x="10" y="14" width="620" height="144" rx="10"/><text class="dt" x="24" y="38">내 PC</text>
+      <rect class="di" x="28" y="54" width="180" height="80" rx="8"/><text class="dh" x="42" y="84">브라우저</text><text class="dt" x="42" y="110">localhost:8080</text>
+      <path class="da" d="M214 94 H392"/><path class="da" d="M383 87 L394 94 L383 101"/><text class="dh" x="226" y="80">-p 127.0.0.1:8080:80</text>
+      <rect class="di" x="402" y="54" width="210" height="80" rx="8"/><text class="dh" x="416" y="84">컨테이너</text><text class="dt" x="416" y="110">웹 서버가 80번에서 기다림</text>
+    </svg>
+    <figcaption>가운데 숫자 8080이 내 PC의 포트, 뒤의 80이 컨테이너 안의 포트입니다.</figcaption>
+  </figure>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>빈 폴더를 만들고 VS Code로 엽니다. Windows·macOS는 <code>podman machine start</code>도 해 둡니다.
+      <div class="code"><pre>mkdir container-practice</pre></div>
+      <div class="code"><pre>code container-practice</pre></div>
+      <div class="expect">VS Code가 빈 폴더를 엽니다.</div></li>
+    <li><span class="who you">사람</span> VS Code 편집 화면 <span class="where w-gui">Windows 화면</span> (Linux·macOS도 같음)<br>파일 두 개를 만들어 저장합니다. <code>Dockerfile</code>은 확장자가 없습니다.
+      <p>파일 이름 <code>index.html</code></p>
+      <div class="code"><pre>&lt;h1&gt;hello container&lt;/h1&gt;</pre></div>
+      <p>파일 이름 <code>Dockerfile</code> — 첫 줄은 "웹 서버(nginx)가 든 이미지에서 시작", 둘째 줄은 "내 페이지를 그 안에 복사"입니다.</p>
+      <div class="code"><pre>FROM docker.io/library/nginx:alpine
+COPY index.html /usr/share/nginx/html/</pre></div></li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>을 열어 이미지를 만듭니다.
+      <div class="code"><pre>podman build -t practice:1 .</pre></div>
+      <div class="expect">Podman은 <code>Successfully tagged localhost/practice:1</code>, Docker는 <code>naming to docker.io/library/practice:1 done</code>이 끝 무렵에 나옵니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>켭니다.
+      <div class="code"><pre>podman run -d --rm --name practice -p 127.0.0.1:8080:80 practice:1</pre></div>
+      <div class="expect">긴 영문·숫자 한 줄이 나옵니다. 컨테이너의 번호입니다.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-web">웹 화면</span><br><a href="http://localhost:8080">http://localhost:8080</a>을 엽니다. <b>hello container</b>가 보이면 성공입니다. 내 PC에는 웹 서버를 설치하지 않았습니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>끄고 정리합니다. 한 줄씩 실행합니다.
+      <div class="code"><pre>podman stop practice</pre></div>
+      <div class="code"><pre>podman rmi practice:1</pre></div>
+      <div class="expect">첫 줄은 <code>practice</code>, 둘째 줄은 <code>Untagged</code>와 <code>Deleted</code>가 나옵니다. 연습 폴더는 지워도 됩니다.</div>
+      <label class="check"><input type="checkbox" data-check="practice"> 연습을 끝까지 해 봤다</label></li>
+  </ol>
+
+  <h3 id="ci">작업 흐름: 평소 — 이미지는 GitHub이 확인합니다</h3>
+  <p>내 PC에 아무것도 설치하지 않아도 이렇게 돌아갑니다.</p>
+  <ol class="timeline">
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>웹 앱을 만들면서 <code>Dockerfile</code>과, 이미지를 켜서 확인하는 시험을 함께 씁니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>커밋을 GitHub에 올립니다. 비공개 저장소를 무료 계정으로 쓰면 사람이 올립니다(<a href="01-git.html#commands">매뉴얼 01</a>).</li>
+    <li><span class="who">GitHub Actions</span> <span class="where w-auto">자동 실행</span> GitHub의 컴퓨터<br>코드가 올라오면 이미지를 만들고, 켜고, 상태 확인 주소가 답하는지 보고, 10초 안에 잘 꺼지는지 봅니다. 하나라도 틀리면 빨간 ✕가 표시됩니다.</li>
+    <li><span class="who">Render</span> <span class="where w-auto">자동 실행</span> Render의 컴퓨터<br>버전을 배포하면 같은 <code>Dockerfile</code>로 배포용 이미지를 직접 만들어 켭니다. <b>내 PC에서 만든 이미지를 배포에 쓰지 않습니다.</b> 내 PC에만 있는 파일이 섞여 들어갈 수 있기 때문입니다.</li>
+  </ol>
+
+  <h3 id="reproduce">작업 흐름: GitHub에서만 나는 실패를 내 PC에서 보기</h3>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"GitHub의 이미지 시험이 실패했어. 내 PC에서 Podman으로 확인할 명령을 보여 줘. 실행은 내가 할게."라고 합니다. Linux면 Docker라고 합니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>프로젝트에 맞는 명령을 보여 줍니다. 대개 아래 두 줄에, 앱이 요구하는 설정이 <code>-e 이름=값</code>으로 더 붙은 모양입니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>프로젝트 폴더에서 실행합니다.
+      <div class="code"><pre>podman build -t <span class="ph">&lt;앱 이름&gt;</span>:test .</pre></div>
+      <div class="code"><pre>podman run --rm --name <span class="ph">&lt;앱 이름&gt;</span> -e PORT=8000 -p 127.0.0.1:8000:8000 <span class="ph">&lt;앱 이름&gt;</span>:test</pre></div>
+      <div class="expect">앱의 기록이 나오고 창이 멈춥니다. <span class="where w-web">웹 화면</span> <code>http://localhost:8000</code>을 열어 봅니다. 앱이 켜지지 않으면 오류가 나오고 끝납니다. 그 오류가 찾던 것입니다.</div>
+      <div class="stop"><b><code>-e</code> 뒤에 실제 비밀값을 넣지 않습니다</b>
+        시험용 가짜 값을 씁니다. 실제 데이터베이스 주소를 넣으면 앱이 켜지면서 <b>실제 표 구조를 바꿀 수 있습니다</b>.</div></li>
+    <li><span class="who you">사람</span> <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span> · <span class="where w-chat">에이전트 채팅</span><br><code>Ctrl</code>+<code>C</code>로 끄고, 나온 오류를 <span class="where w-chat">에이전트 채팅</span>에 붙입니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>원인을 고칩니다. 고친 뒤 3번을 다시 해서 확인합니다.</li>
+  </ol>
+
+  <h3 id="update">업데이트</h3>
+  <table>
+    <tr><th>OS</th><th>도구</th><th>명령</th></tr>
+    <tr><td rowspan="2">Windows</td><td>Podman</td><td><span class="where w-ps">PowerShell 일반 창</span> <code>podman machine stop</code> 다음 <code>winget upgrade --id Podman.CLI --exact</code></td></tr>
+    <tr><td>WSL</td><td><span class="where w-admin">PowerShell 관리자 창</span> <code>wsl --update</code></td></tr>
+    <tr><td>Linux</td><td>Docker Engine</td><td><span class="where w-term">터미널 (Linux·macOS)</span> <code>sudo apt-get update</code> 다음 <code>sudo apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin</code>. 켜 둔 컨테이너가 잠시 꺼집니다.</td></tr>
+  </table>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다. Linux는 <code>podman</code>을 <code>sudo docker</code>로 바꿉니다.</p>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>명령</th><th>실행 위치</th></tr>
+    <tr><td>버전</td><td><code>podman --version</code> / <code>sudo docker --version</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>WSL의 상태</td><td><code>wsl --status</code></td><td><span class="where w-ps">PowerShell 일반 창</span></td></tr>
+    <tr><td>Podman의 Linux가 켜져 있는지</td><td><code>podman machine list</code> → <code>Currently running</code></td><td><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-mac">터미널 (Linux·macOS)</span></td></tr>
+    <tr><td>Docker가 켜져 있는지</td><td><code>systemctl is-active docker</code> → <code>active</code></td><td><span class="where w-term">터미널 (Linux·macOS)</span></td></tr>
+  </table>
+
+  <h3>설치</h3>
+
+  <details class="trouble"><summary>'podman' 용어가 … 인식되지 않습니다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치하기 전에 연 창입니다.</dd>
+    <dt>해결</dt><dd>창을 새로 엽니다. VS Code 터미널이면 VS Code 전체를 닫고 다시 엽니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>0x80370102 / 가상화를 켜라는 안내가 나온다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>PC의 가상화 기능이 꺼져 있거나, WSL을 켠 뒤 다시 시작하지 않았습니다.</dd>
+    <dt>해결</dt><dd>① PC를 다시 시작합니다. ② <span class="where w-gui">Windows 화면</span> <span class="menu"><span>작업 관리자</span><i>→</i><span>성능</span><i>→</i><span>CPU</span></span>에서 "가상화"가 "사용"인지 봅니다. ③ "사용 안 함"이면 PC의 BIOS 설정에서 켜야 합니다. 들어가는 법은 제조사마다 다르고, 업무 PC는 전산 담당에게 요청합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>기관 정책으로 WSL을 켤 수 없다<span class="os-chip">Windows</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>관리자가 WSL을 막아 두었거나 관리자 권한이 없습니다.</dd>
+    <dt>해결</dt><dd>이 도구 없이 진행합니다. <a href="#ci">5절</a>처럼 GitHub이 대신 확인합니다. 꼭 필요하면 Windows Pro·Enterprise·Education에서는 WSL 대신 Hyper-V로 쓸 수 있습니다. 전산 담당이 Hyper-V를 켠 뒤 <code>podman machine init --provider hyperv --import-native-ca</code>로 만듭니다(시험하지 않음). Home에는 Hyper-V가 없습니다.</dd>
+  </dl></div></details>
+
+  <h3>연결</h3>
+
+  <details class="trouble"><summary>Cannot connect to Podman<span class="os-chip">Windows·macOS</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>Podman의 Linux가 꺼져 있습니다. PC를 다시 켠 뒤에는 늘 꺼져 있습니다.</dd>
+    <dt>해결</dt><dd><code>podman machine start</code>를 합니다. "does not exist"가 나오면 <a href="#install">3절</a> ④부터 합니다. 켜져 있다는데도 같으면 <code>podman machine stop</code> 뒤 다시 켭니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>permission denied while trying to connect to the docker API<span class="os-chip">Linux</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd><code>sudo</code>를 빼고 실행했습니다.</dd>
+    <dt>해결</dt><dd>앞에 <code>sudo</code>를 붙입니다. 내 계정을 docker 그룹에 넣는 방법은 <a href="#agent">4절 ①</a>의 이유로 쓰지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>failed to connect to the docker API … no such file or directory<span class="os-chip">Linux</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>Docker가 켜져 있지 않습니다.</dd>
+    <dt>해결</dt><dd><code>sudo systemctl start docker</code>. 그래도 같으면 <code>sudo journalctl -u docker -n 30</code>의 내용을 <span class="where w-chat">에이전트 채팅</span>에 붙입니다.</dd>
+  </dl></div></details>
+
+  <h3>이미지 받기와 만들기</h3>
+
+  <details class="trouble"><summary>x509: certificate signed by unknown authority (이미지를 받을 때)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>회사나 기관이 인터넷 접속을 검사하느라 바꿔 넣은 인증서를 도구가 모릅니다.</dd>
+    <dt>해결</dt><dd><b>Windows <span class="where w-ps">PowerShell 일반 창</span> · macOS <span class="where w-mac">터미널 (Linux·macOS)</span></b>: 아래 세 줄을 차례로 합니다. <br><b>Linux <span class="where w-term">터미널 (Linux·macOS)</span></b>: 전산 담당에게 받은 인증서(<code>.crt</code>)를 <code>/usr/local/share/ca-certificates/</code>에 넣고 <code>sudo update-ca-certificates</code>, <code>sudo systemctl restart docker</code>를 차례로 합니다. <br>검사를 끄는 옵션(<code>--tls-verify=false</code>, <code>insecure-registries</code>)은 쓰지 않습니다.
+    <div class="code"><pre>podman machine stop</pre></div>
+    <div class="code"><pre>podman machine set --import-native-ca</pre></div>
+    <div class="code"><pre>podman machine start</pre></div></dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>이미지를 만드는 도중에만 certificate 오류가 난다 (uv sync, pnpm install 단계)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>받는 일을 상자 <b>안에서</b> 하고 있는데, 상자 안은 기관의 인증서를 모릅니다. 위의 해결은 여기에 통하지 않습니다.</dd>
+    <dt>해결</dt><dd>기관 인증서를 <code>Dockerfile</code>에 넣지 않습니다. 배포되는 이미지에까지 들어갑니다. 이 PC에서는 만들지 말고 <a href="#ci">GitHub의 결과</a>를 보거나, 검사가 없는 인터넷에서 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>toomanyrequests / You have reached your pull rate limit</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Docker Hub는 로그인하지 않으면 같은 인터넷 주소에서 6시간에 100번까지만 받게 합니다(2026년 12월 기준). 회사나 기관은 모두가 주소 하나를 함께 쓰므로 내가 처음이어도 걸릴 수 있습니다.</dd>
+    <dt>해결</dt><dd>몇 시간 뒤에 다시 합니다. 자주 걸리면 <span class="where w-web">웹 화면</span> <a href="https://hub.docker.com">hub.docker.com</a>에서 무료 계정을 만들고 <code>podman login docker.io</code>로 로그인합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>short-name "…" did not resolve to an alias<span class="os-chip">Podman</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>Podman은 이미지 이름만으로는 어느 저장소의 것인지 추측하지 않습니다. 내가 만든 이미지의 이름을 잘못 쳤거나 지운 뒤에도 나옵니다.</dd>
+    <dt>해결</dt><dd>받으려던 것이면 앞에 <code>docker.io/library/</code>를 붙입니다(예: <code>docker.io/library/nginx:alpine</code>). 만든 사람 이름이 있으면 <code>docker.io/<span class="ph">&lt;이름&gt;</span>/<span class="ph">&lt;이미지&gt;</span></code>. 내가 만든 것이면 <code>podman images</code>에서 이름을 확인합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>pull access denied … repository does not exist<span class="os-chip">Docker</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>그런 이미지가 없습니다. 내가 만든 이미지의 이름이나 표시(<code>:1</code>)를 잘못 친 경우가 많습니다. Docker는 PC에 없으면 인터넷에서 찾습니다.</dd>
+    <dt>해결</dt><dd><code>sudo docker images</code>에서 이름을 확인합니다. 로그인하라는 말이 함께 나오지만 대개 로그인 문제가 아닙니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>Dockerfile을 찾지 못한다 (no such file or directory)</summary><div class="body"><dl>
+    <dt>원인</dt><dd>다른 폴더에서 실행했거나, 파일이 <code>Dockerfile.txt</code>로 저장됐습니다.</dd>
+    <dt>해결</dt><dd>프로젝트 폴더로 옮긴 뒤 다시 합니다. <code>dir</code>(Linux·macOS는 <code>ls</code>)로 이름이 정확히 <code>Dockerfile</code>인지 봅니다.</dd>
+  </dl></div></details>
+
+  <h3>켜기와 끄기</h3>
+
+  <details class="trouble"><summary>port is already allocated / address already in use</summary><div class="body"><dl>
+    <dt>원인</dt><dd>그 포트를 다른 컨테이너나 프로그램이 쓰고 있습니다. 끄지 않은 연습용 컨테이너일 수 있습니다.</dd>
+    <dt>해결</dt><dd><code>podman ps</code>에 있으면 <code>podman stop <span class="ph">&lt;이름&gt;</span></code>. 없으면 앞의 숫자만 바꿉니다(예: <code>127.0.0.1:8081:80</code>). 그러면 주소도 <code>localhost:8081</code>이 됩니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>The container name … is already in use</summary><div class="body"><dl>
+    <dt>원인</dt><dd>같은 이름의 컨테이너가 남아 있습니다. <code>--rm</code>을 빼고 켰던 것은 꺼져도 남습니다.</dd>
+    <dt>해결</dt><dd><code>podman rm -f <span class="ph">&lt;이름&gt;</span></code>으로 지우고 다시 켭니다. 이미지는 지워지지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>켜졌다고 나오는데 브라우저에서 열리지 않는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>앱이 바로 꺼졌거나, 포트 숫자가 어긋났거나, 앱이 상자 안에서만 접속을 받고 있습니다.</dd>
+    <dt>해결</dt><dd>① <code>podman ps</code>에 있는지 봅니다. 없으면 <code>-d</code>와 <code>--rm</code>을 빼고 다시 켜서 오류를 봅니다. ② 있으면 <code>podman logs <span class="ph">&lt;이름&gt;</span></code>에서 앱이 기다리는 포트가 <code>-p</code>의 <b>뒤 숫자</b>와 같은지 봅니다. ③ 기록에 <code>127.0.0.1</code>에서 기다린다고 나오면 앱이 <code>0.0.0.0</code>에서 기다리도록 고쳐야 합니다. <span class="where w-chat">에이전트 채팅</span>에 기록을 붙입니다. ④ 주소가 <code>https</code>가 아니라 <code>http</code>인지 봅니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>끄는 데 늘 10초가 걸린다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>앱이 "꺼 달라"는 신호를 무시해서 도구가 10초를 기다렸다가 강제로 끕니다. 저장하던 자료를 잃을 수 있고, GitHub의 시험도 실패합니다.</dd>
+    <dt>해결</dt><dd><span class="where w-chat">에이전트 채팅</span>에 "컨테이너가 종료 신호를 받지 못해"라고 알립니다. 앱이나 <code>Dockerfile</code>의 시작 명령을 고쳐야 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>PC가 느려졌다 / 디스크가 줄었다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Podman의 Linux가 켜져 있거나, 이미지가 쌓였습니다. Windows에서는 이미지를 지워도 Linux가 차지한 파일 크기가 저절로 줄지 않습니다.</dd>
+    <dt>해결</dt><dd>쓰지 않을 때 <code>podman machine stop</code>. 디스크는 <code>podman system prune</code>으로 정리합니다. Windows에서 그래도 크면, 안에 지켜야 할 자료가 없는지 확인하고 <code>podman machine rm</code> 뒤 <a href="#install">3절</a> ④로 새로 만듭니다.</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <div class="stop"><b>컨테이너 안의 자료가 함께 사라집니다</b>
+    연습과 확인에만 썼다면 잃을 것이 없습니다. 컨테이너로 데이터베이스를 돌렸다면 먼저 백업합니다(<a href="09-postgresql.html#commands">매뉴얼 09</a>). <code>podman volume ls</code>(Linux는 <code>sudo docker volume ls</code>)에 아무것도 없으면 보관된 자료가 없는 것입니다. 배포된 앱과 GitHub에는 영향이 없습니다.</div>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>① Podman의 Linux 지우기</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p>프로그램보다 <b>먼저</b> 지웁니다. 순서를 바꾸면 Linux가 디스크를 차지한 채 남습니다.</p>
+        <div class="code"><pre>podman machine stop</pre></div>
+        <div class="code"><pre>podman machine rm</pre></div>
+        <div class="expect">지울 파일 목록을 보여 줍니다. <code>y</code>를 누릅니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 프로그램 제거</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>winget uninstall --id Podman.CLI --exact</pre></div>
+        <p>winget이 없으면 <span class="where w-gui">Windows 화면</span> <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span><i>→</i><span>"Podman" 검색</span><i>→</i><span>⋯</span><i>→</i><span>제거</span></span>.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 남은 폴더 지우기 (선택)</h4><span class="where w-gui">Windows 화면</span></div>
+        <p>파일 탐색기의 주소 칸에 하나씩 붙여 넣어, 있으면 지웁니다. 없으면 넘어갑니다.</p>
+        <ul>
+          <li><code>%USERPROFILE%\.local\share\containers</code></li>
+          <li><code>%USERPROFILE%\.config\containers</code></li>
+          <li><code>%APPDATA%\containers</code></li>
+        </ul>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>④ WSL 끄기 (다른 곳에서 쓰지 않을 때만)</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-gui">Windows 화면</span></div>
+        <p><span class="where w-ps">PowerShell 일반 창</span> 다른 Linux가 있는지 봅니다.</p>
+        <div class="code"><pre>wsl --list</pre></div>
+        <div class="expect"><b>설치된 배포판이 없다</b>고 나올 때만 이어서 합니다. <code>Ubuntu</code> 같은 이름이 나오면 다른 용도로 쓰는 것이니 여기서 멈춥니다.</div>
+        <p><span class="where w-gui">Windows 화면</span> <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span></span>에서 <b>Linux용 Windows 하위 시스템</b>을 제거합니다. 이어서 <span class="menu"><span>시작</span><i>→</i><span>"Windows 기능 켜기/끄기" 입력</span></span>에서 <b>Linux용 Windows 하위 시스템</b>의 체크를 풀고 다시 시작합니다. 같은 목록의 "가상 머신 플랫폼"은 다른 프로그램이나 Windows 보안 기능이 쓸 수 있으니 그대로 둡니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>where.exe podman</pre></div>
+        <div class="expect">창을 새로 열고 실행합니다. "파일을 찾지 못했습니다"가 나오면 제거된 것입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>① 프로그램 제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo apt-get purge docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras</pre></div>
+        <div class="expect">목록에 Docker와 관련된 것만 있는지 보고 <code>Y</code>.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 이미지와 자료 지우기</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>프로그램을 지워도 이미지와 볼륨은 남습니다. 이 PC의 다른 사람도 Docker를 썼다면 먼저 확인합니다. <b>되돌릴 수 없습니다.</b></p>
+        <div class="code"><pre>sudo rm -rf /var/lib/docker /var/lib/containerd</pre></div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 저장소 등록 지우기</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo rm /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc</pre></div>
+        <div class="expect">아무것도 나오지 않습니다. 새 터미널에서 <code>docker --version</code>이 <code>command not found</code>면 끝입니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>podman machine stop</pre></div>
+        <div class="code"><pre>podman machine rm</pre></div>
+        <div class="code"><pre>sudo rm -rf /opt/podman</pre></div>
+        <div class="expect">두 번째 명령에서 지울 목록을 보고 <code>y</code>. 마지막 줄은 설치 파일(<code>.pkg</code>)로 설치한 프로그램 폴더를 지웁니다.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pager">
+  <a class="prev" href="07-android.html"><small>← 이전</small>07 Android 개발 도구</a>
+  <a class="next" href="09-postgresql.html"><small>다음 →</small>09 PostgreSQL 클라이언트</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>

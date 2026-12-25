@@ -1,0 +1,300 @@
+# The part of the install that Linux and macOS share. linux.sh and macos.sh load it; it is not run by itself.
+# Works with the bash 3.2 that macOS has.
+
+programs=/opt/aigenenv
+record="$programs/installed.txt"
+agents_dir="$programs/agents"
+bin="$programs/bin"
+rows=()      # id|name|version|state(new or have)|why|how|note
+results=()   # id|ok or the reason
+work=""
+
+fail() { echo "오류: $*" >&2; exit 1; }
+has() { command -v "$1" >/dev/null 2>&1; }
+chosen() { case ",$agents," in *",$1,"*) return 0 ;; esac; return 1; }
+tool() { case ",$tools," in *",$1,"*) return 0 ;; esac; return 1; }
+
+# One value of versions.json: version_of uv sha256 linux-x64
+value_of() { python3 -I -c 'import json,sys
+value = json.load(open(sys.argv[1]))
+for name in sys.argv[2:]: value = value[name]
+print(value)' "$work/versions.json" "$@"; }
+
+source_file() {
+  mkdir -p "$(dirname "$work/$1")"
+  if [ -n "$source_dir" ]; then cp "$source_dir/$1" "$work/$1"
+  else curl -fsSL --proto '=https' -o "$work/$1" "https://raw.githubusercontent.com/$repository/$release/$1"; fi
+}
+
+package_version() {
+  python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$agents_dir/lib/node_modules/$1/package.json" 2>/dev/null || true
+}
+
+have_if() { if "$@" >/dev/null 2>&1; then echo have; else echo new; fi; }
+add_row() { rows+=("$1|$2|$3|$4|$5|$6|${7:-}"); }
+
+agent_name() {
+  case "$1" in
+    claude) echo "Claude Code" ;; opencode) echo "OpenCode" ;; codex) echo "Codex CLI" ;;
+    copilot) echo "GitHub Copilot CLI" ;; antigravity) echo "Antigravity CLI" ;;
+  esac
+}
+
+ask_agents() {
+  echo "어떤 코딩 에이전트를 쓸까요?"
+  local names=(claude opencode codex copilot antigravity) i answer number
+  for i in 0 1 2 3 4; do echo "  $((i + 1)). $(agent_name "${names[$i]}")"; done
+  while [ -z "$agents" ]; do
+    read -r -p "번호(여러 개는 1,3처럼): " answer
+    for number in ${answer//,/ }; do
+      case "$number" in [1-5]) chosen "${names[$((number - 1))]}" || agents="$agents${agents:+,}${names[$((number - 1))]}" ;; *) agents=""; break ;; esac
+    done
+    [ -n "$agents" ] || echo "목록에 있는 번호만 쓰세요."
+  done
+}
+
+common_rows() {
+  local node uv agent package version
+  node="$(value_of node version)"
+  add_row node "Node.js" "$node" "$(have_if grep -qx "node|$node" "$record")" "코딩 에이전트와 격리 장치를 실행" "nodejs.org 파일을 받아 확인한 뒤 $programs 에 풀기"
+  uv="$(value_of uv version)"
+  add_row uv "uv, Python, pre-commit" "$uv, $(value_of python), $(value_of preCommit)" "$(have_if grep -qx "uv|$uv|$(value_of python)|$(value_of preCommit)" "$record")" "파이썬과 점검 스크립트 실행" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기" "$path_note"
+  for agent in ${agents//,/ }; do
+    if [ "$agent" = antigravity ]; then
+      add_row antigravity "Antigravity CLI" "최신" "$(have_if test -x "$HOME/.local/bin/agy")" "코딩 에이전트" "antigravity.google의 공식 설치 명령" "시험한 버전은 $(value_of agents antigravity version). 내 계정에만 설치됨"
+      continue
+    fi
+    package="$(value_of agents "$agent" package)"
+    version="$(value_of agents "$agent" version)"
+    add_row "$agent" "$(agent_name "$agent")" "$version" "$(have_if test "$(package_version "$package")" = "$version")" "코딩 에이전트" "npm install $package" "시험을 통과한 버전으로 고정. 자동 업데이트 끔"
+  done
+  if chosen opencode; then
+    version="$(value_of srt version)"
+    add_row srt "격리 장치 srt" "$version" "$(have_if test "$(package_version "$(value_of srt package)")" = "$version")" "OpenCode의 명령이 내 파일을 못 보게 함" "npm install $(value_of srt package)"
+  fi
+  if chosen copilot || chosen codex || { [ -n "$antigravity_policy" ] && chosen antigravity; }; then
+    add_row policy "관리 설정 파일" "$release" new "Codex, Copilot, Antigravity의 격리를 끄고 쓰지 못하게 함" "설정 파일 쓰기" "이 PC의 모든 사용자에게 적용됨"
+  fi
+  if tool pnpm; then
+    version="$(value_of pnpm version)"
+    add_row pnpm "pnpm" "$version" "$(have_if grep -qx "pnpm|$version" "$record")" "웹 화면·Electron·모바일 앱을 만들 때" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
+  fi
+  [ -n "$source_dir" ] || add_row aigenenv "AIGenEnv" "$release" new "룰·스킬·설정 틀" "git clone, $folder/AIGenEnv"
+  add_row skill "project-setup 스킬" "$release" new "프로젝트 준비를 에이전트에게 물어보기" "에이전트마다 플러그인 또는 파일로"
+}
+
+show_plan() {
+  local row id name version state why how note
+  printf '\n설치 전 안내\n'
+  for row in "${rows[@]}"; do
+    IFS='|' read -r id name version state why how note <<<"$row"
+    if [ "$state" = have ]; then echo "- $name [$version]: 이미 있음, 건드리지 않음"; continue; fi
+    echo "- $name [$version]: 설치"
+    echo "    왜: $why"
+    echo "    방법: $how"
+    [ -z "$note" ] || echo "    주의: $note"
+  done
+  printf '\n알아 둘 것\n'
+  echo "- 관리자(sudo) 비밀번호를 물을 수 있습니다."
+  echo "- 관리 설정 때문에 이미 쓰던 Codex, Copilot, Antigravity도 격리를 끌 수 없게 됩니다."
+  echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
+}
+
+confirm() {
+  local answer
+  [ "$yes" = 1 ] && return 0
+  read -r -p "$1 (y/n) " answer
+  [ "$answer" = y ]
+}
+
+add_record() { grep -qxF "$1" "$record" 2>/dev/null || echo "$1" | sudo tee -a "$record" >/dev/null; }
+drop_record() { if [ -f "$record" ]; then sudo sed -i.old "/^$1|/d" "$record" && sudo rm -f "$record.old"; fi; }
+
+# download <address> <sha256>: prints the checked file's path
+download() {
+  local file actual
+  file="$work/$(basename "$1")"
+  curl -fsSL --proto '=https' -o "$file" "$1" || return 1
+  if has sha256sum; then actual="$(sha256sum "$file")"; else actual="$(shasum -a 256 "$file")"; fi
+  if [ "${actual%% *}" != "$2" ]; then echo "받은 파일의 해시가 공개된 값과 다릅니다: $1" >&2; return 1; fi
+  echo "$file"
+}
+
+install_node() {
+  local version archive ext=tar.gz
+  version="$(value_of node version)"
+  [ "$os" = linux ] && ext=tar.xz
+  archive="$(download "https://nodejs.org/dist/v$version/node-v$version-$os-$cpu.$ext" "$(value_of node sha256 "$os-$cpu")")" || return 1
+  sudo rm -rf "$programs/node" || return 1
+  sudo mkdir -p "$programs/node" || return 1
+  sudo tar -xf "$archive" -C "$programs/node" --strip-components=1 --no-same-owner || return 1
+  # A hard link, not a symbolic one: a sandbox may refuse to follow a link out of the folder.
+  sudo ln -f "$programs/node/bin/node" "$bin/node" || return 1
+  drop_record node; add_record "node|$version"
+}
+
+install_uv() {
+  local version target archive
+  version="$(value_of uv version)"
+  target="$uv_target"
+  archive="$(download "https://github.com/astral-sh/uv/releases/download/$version/uv-$target.tar.gz" "$(value_of uv sha256 "$os-$cpu")")" || return 1
+  sudo tar -xf "$archive" -C "$bin" --strip-components=1 --no-same-owner || return 1
+  sudo env "${uv_places[@]}" UV_CACHE_DIR="$programs/install-cache" UV_SYSTEM_CERTS=true ${SSL_CERT_FILE:+SSL_CERT_FILE="$SSL_CERT_FILE"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
+    bash -c '"$0/uv" python install --no-bin "$1" && "$0/uv" tool install --force --link-mode copy --python "$1" "pre-commit==$2"' "$bin" "$(value_of python)" "$(value_of preCommit)" || return 1
+  sudo rm -rf "$programs/install-cache"
+  set_path || return 1
+  drop_record uv; add_record "uv|$version|$(value_of python)|$(value_of preCommit)"
+}
+
+install_pnpm() {
+  local version archive
+  version="$(value_of pnpm version)"
+  archive="$(download "https://github.com/pnpm/pnpm/releases/download/v$version/pnpm-$os-$cpu.tar.gz" "$(value_of pnpm sha256 "$os-$cpu")")" || return 1
+  sudo rm -rf "$programs/pnpm" "$bin/dist" "$bin/pnpm" || return 1
+  # pnpm finds its dist folder beside itself.
+  sudo tar -xf "$archive" -C "$bin" --no-same-owner || return 1
+  drop_record pnpm; add_record "pnpm|$version"
+}
+
+install_package() {
+  # npm 12 runs no package install script unless it is named here; these two need theirs.
+  sudo env PATH="$programs/node/bin:$PATH" NODE_OPTIONS=--use-system-ca ${NODE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$NODE_EXTRA_CA_CERTS"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
+    npm install --global --prefix "$agents_dir" --allow-scripts=@anthropic-ai/claude-code,@opencode/cli --no-fund --no-audit "$1"
+}
+
+write_managed() {
+  local from="$1" to="$2"
+  if [ -e "$to" ] && ! grep -qxF "policy|$to" "$record" && ! cmp -s "$work/$from" "$to"; then
+    echo "다른 곳에서 만든 관리 설정이 이미 있어 고치지 않았습니다. PC 관리자와 확인하세요: $to" >&2
+    return 1
+  fi
+  sudo mkdir -p "$(dirname "$to")" && sudo install -m 644 "$work/$from" "$to" && add_record "policy|$to"
+}
+
+install_policy() {
+  if chosen copilot; then write_managed hosts/copilot/managed-settings.json "$copilot_policy" || return 1; fi
+  if chosen codex; then
+    write_managed hosts/codex/requirements.toml /etc/codex/requirements.toml || return 1
+    # The file above allows only this profile, and Codex does not start where the name is unknown.
+    write_managed hosts/codex/user-config.toml /etc/codex/config.toml || return 1
+  fi
+  if chosen antigravity && [ -n "$antigravity_policy" ]; then write_managed hosts/antigravity/admin_settings.json "$antigravity_policy" || return 1; fi
+}
+
+install_aigenenv() {
+  local target="$folder/AIGenEnv"
+  if [ -d "$target/.git" ]; then
+    git -C "$target" fetch --quiet --tags origin && git -C "$target" checkout --quiet "$release"
+  else
+    mkdir -p "$folder" && git clone --quiet --config advice.detachedHead=false --branch "$release" "https://github.com/$repository.git" "$target"
+  fi
+}
+
+install_antigravity() {
+  # Google's own installer; there is no npm package.
+  curl -fsSL --proto '=https' -o "$work/antigravity.sh" https://antigravity.google/cli/install.sh && bash "$work/antigravity.sh"
+}
+
+install_skill() {
+  local agent here="$1" place
+  for agent in ${agents//,/ }; do
+    case "$agent" in
+      claude | copilot | codex)
+        "$agents_dir/bin/$agent" plugin marketplace add "$here" || echo "이미 등록되어 있으면 그대로 씁니다."
+        if [ "$agent" = codex ]; then "$agents_dir/bin/codex" plugin add aigenenv@aigenenv || return 1
+        else "$agents_dir/bin/$agent" plugin install aigenenv@aigenenv || return 1; fi ;;
+      *)
+        place="$HOME/.agents/skills"
+        [ "$agent" = antigravity ] && place="$HOME/.gemini/config/skills"
+        mkdir -p "$place/project-setup" && cp "$here/skills/project-setup/SKILL.md" "$place/project-setup/" || return 1 ;;
+    esac
+  done
+}
+
+install_row() {
+  case "$1" in
+    node) install_node ;; uv) install_uv ;; pnpm) install_pnpm ;; policy) install_policy ;;
+    aigenenv) install_aigenenv ;; antigravity) install_antigravity ;; skill) install_skill "$here" ;;
+    srt) install_package "$(value_of srt package)@$(value_of srt version)" ;;
+    claude | opencode | codex | copilot) install_package "$(value_of agents "$1" package)@$(value_of agents "$1" version)" ;;
+    *) install_os_row "$1" ;;
+  esac
+}
+
+show_results() {
+  local row id name version state rest result failed=0 lines=() log
+  for row in "${rows[@]}"; do
+    IFS='|' read -r id name version state rest <<<"$row"
+    result=ok
+    for result_row in "${results[@]}"; do [ "${result_row%%|*}" = "$id" ] && result="${result_row#*|}"; done
+    if [ "$state" = have ]; then lines+=("- $name [$version]: 이미 있음")
+    elif [ "$result" = ok ]; then lines+=("- $name [$version]: 설치함")
+    else lines+=("- $name [$version]: 실패"); warnings+=("$name: $result"); failed=1; fi
+  done
+  if [ "${#warnings[@]}" -gt 0 ]; then printf '\n먼저 볼 것\n'; printf -- '- %s\n' "${warnings[@]}"; fi
+  printf '\n설치 결과\n'; printf '%s\n' "${lines[@]}"
+  mkdir -p "$HOME/.aigenenv"
+  log="$HOME/.aigenenv/install-$(date +%Y-%m-%d).log"
+  { echo "$(date +%Y-%m-%dT%H:%M:%S) install $os $release agents=$agents"; [ "${#warnings[@]}" -eq 0 ] || printf '! %s\n' "${warnings[@]}"; printf '%s\n' "${lines[@]}"; } >>"$log"
+  if [ "$failed" = 1 ]; then printf '\n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다.\n'; return 1; fi
+  printf '\n다음에 할 일\n'
+  echo "1. 터미널을 닫고 새로 엽니다(Linux에서는 로그아웃했다가 다시 로그인)."
+  echo "2. 아래에서 my-app을 만들 프로젝트 이름으로 바꿔 붙여 넣습니다."
+  echo "   uv run --no-project \"$here/hosts/set_up_project.py\" \"$folder/my-app\" --agent ${agents%%,*}"
+  echo "3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다."
+}
+
+uninstall() {
+  [ -f "$record" ] || fail "AIGenEnv가 설치한 기록이 없습니다: $record"
+  echo "지울 것: $programs, 그리고"
+  grep '^policy|' "$record" | cut -d'|' -f2 | sed 's/^/  /'
+  echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 내 계정의 에이전트 설정과 로그인, 운영체제 꾸러미"
+  confirm "지울까요?" || return 0
+  grep '^policy|' "$record" | cut -d'|' -f2 | while IFS= read -r file; do sudo rm -f "$file"; done
+  sudo rm -rf "$programs"
+  echo "지웠습니다. 에이전트 설정을 되돌리려면 이름 끝이 .before-aigenenv인 파일을 원래 이름으로 바꾸세요."
+}
+
+main() {
+  agents="" tools="" folder="$HOME/projects" source_dir="" yes=0
+  warnings=()
+  local step=install row id
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --agents) agents="$2"; shift ;;
+      --tools) tools="$2"; shift ;;
+      --folder) folder="$2"; shift ;;
+      --source) source_dir="$(cd "$2" && pwd)"; shift ;;
+      --yes) yes=1 ;;
+      --uninstall) step=uninstall ;;
+      *) fail "모르는 옵션입니다: $1" ;;
+    esac
+    shift
+  done
+  [ "$(id -u)" != 0 ] || fail "일반 사용자로 실행하세요. 관리자 권한은 필요할 때 묻습니다."
+  if [ "$step" = uninstall ]; then uninstall; return; fi
+  for id in ${agents//,/ }; do [ -n "$(agent_name "$id")" ] || fail "모르는 에이전트입니다: $id"; done
+  check_pc
+  [ -n "$agents" ] || ask_agents
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  for id in install/versions.json hosts/copilot/managed-settings.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/antigravity/admin_settings.json; do
+    source_file "$id" || fail "AIGenEnv의 파일을 받지 못했습니다: $id"
+  done
+  mv "$work/install/versions.json" "$work/versions.json"
+  here="${source_dir:-$folder/AIGenEnv}"
+  os_rows
+  common_rows
+  show_plan
+  confirm "이대로 설치할까요?" || { echo "아무것도 설치하지 않았습니다."; return 0; }
+  sudo mkdir -p "$bin" "$agents_dir" && sudo touch "$record" || fail "관리자 권한을 받지 못했습니다."
+  for row in "${rows[@]}"; do
+    case "$row" in *"|have|"*) continue ;; esac
+    id="${row%%|*}"
+    echo "== $id"
+    if install_row "$id" 2>"$work/error" ; then results+=("$id|ok"); else results+=("$id|$(tail -n 1 "$work/error" | tr '|' ' ')"); cat "$work/error" >&2; fi
+  done
+  sudo chmod -R a+rX "$programs"
+  after_install
+  show_results
+}

@@ -1,0 +1,13 @@
+{
+  "name": "aigenenv",
+  "description": "Rules, skills and a fence for building software with a coding agent.",
+  "owner": { "name": "AIGenEnv" },
+  "plugins": [
+    {
+      "name": "aigenenv",
+      "source": "./skills/project-setup",
+      "strict": false,
+      "description": "Sets up a project for a coding agent: which rules and skills it gets, and the fence its commands run in."
+    }
+  ]
+}

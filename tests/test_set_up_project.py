@@ -1,0 +1,146 @@
+"""Runs set_up_project against temporary folders. The fence itself is tested on a real PC (test/)."""
+
+import json
+import subprocess
+
+import fence
+import pc
+import pytest
+import set_up_project as setup
+
+AGENTS = list(setup.HOSTS)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    folder = tmp_path / "users" / "home"  # Windows refuses a project beside a user folder
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(pc, "HOME", folder)
+    monkeypatch.setattr(pc, "PRIVATE", folder / ".aigenenv")
+    monkeypatch.setattr(pc, "COMMAND_LOG", folder / ".aigenenv" / "logs")
+    monkeypatch.setattr(fence, "problem", lambda agent: "")
+    for name, value in {"user.name": "Tester", "user.email": "tester@example.invalid"}.items():
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{name == 'user.email':d}", name)
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{name == 'user.email':d}", value)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "2")
+    return folder
+
+
+@pytest.fixture
+def repo(tmp_path, home):
+    return tmp_path / "projects" / "app"
+
+
+def set_up(repo, *arguments):
+    setup.run(setup.parse([str(repo), "--yes", "--no-shortcut", *arguments]))
+
+
+def status(repo):
+    return subprocess.run(["git", "-C", repo, "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
+
+
+def files_of(repo):
+    return {path.relative_to(repo).as_posix() for path in repo.rglob("*") if path.is_file() and ".git" not in path.parts}
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent, capsys):
+    set_up(repo, "--agent", agent, "--archetype", "web-python", "--modules", "ai-api")
+    assert status(repo) == ""
+    head = setup.git(repo, "rev-parse", "HEAD")
+    set_up(repo)
+    assert setup.git(repo, "rev-parse", "HEAD") == head
+    assert json.loads((repo / setup.RECORD).read_text())["rules"] == [
+        "GLOBAL_RULES.md", "rules/web-python.md", "rules/module-ai-api.md", "rules/module-deployment.md",
+    ]
+    assert 'exclude-newer = "7 days"' in (repo / "pyproject.toml").read_text()
+
+
+@pytest.mark.parametrize("previous", AGENTS)
+@pytest.mark.parametrize("agent", AGENTS)
+def test_switching_leaves_only_the_new_agents_files(tmp_path, home, previous, agent):
+    switched, fresh = tmp_path / "a" / "app", tmp_path / "b" / "app"
+    set_up(switched, "--agent", previous)
+    set_up(switched, "--agent", agent)
+    set_up(fresh, "--agent", agent)
+    assert files_of(switched) == files_of(fresh)
+    assert status(switched) == ""
+
+
+def test_a_file_of_the_humans_own_is_not_overwritten(repo):
+    subprocess.run(["git", "init", "--quiet", repo], check=True)
+    (repo / "CLAUDE.md").write_text("mine")
+    with pytest.raises(pc.SetupError, match="CLAUDE.md"):
+        set_up(repo, "--agent", "claude")
+    assert (repo / "CLAUDE.md").read_text() == "mine"
+
+
+def test_uncommitted_change_stops_the_run(repo):
+    set_up(repo, "--agent", "claude")
+    (repo / "GLOBAL_RULES.md").write_text("changed")
+    with pytest.raises(pc.SetupError, match="커밋하지 않은"):
+        set_up(repo, "--agent", "codex")
+
+
+def test_the_humans_settings_are_kept_and_copied(repo, home):
+    settings = home / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_text('{"theme": "dark", "sandbox": {"network": {"allowedDomains": ["mine.example"]}}}')
+    set_up(repo, "--agent", "claude")
+    after = json.loads(settings.read_text())
+    assert after["theme"] == "dark"
+    assert after["disableAutoMode"] == "disable"
+    assert "mine.example" in after["sandbox"]["network"]["allowedDomains"]
+    assert "dark" in (settings.parent / "settings.json.before-aigenenv").read_text()
+
+
+def test_a_model_in_the_tier_table_gets_its_own_definition(repo):
+    set_up(repo, "--agent", "codex")
+    with (repo / setup.TIERS).open("a") as table:
+        table.write("deep: some-model\n")
+    set_up(repo)
+    text = (repo / ".codex/agents/planner-deep.toml").read_text()
+    assert 'model = "some-model"' in text
+    assert status(repo) == ""
+
+
+def test_no_fence_stops_unless_the_human_chose_that(repo, monkeypatch):
+    monkeypatch.setattr(fence, "problem", lambda agent: "no fence here")
+    with pytest.raises(pc.SetupError, match="no fence here"):
+        set_up(repo, "--agent", "claude")
+    set_up(repo, "--agent", "claude", "--not-isolated")
+    settings = json.loads((repo / ".claude/settings.json").read_text())
+    assert "sandbox" not in settings and settings["permissions"]["ask"] == ["Bash"]
+    assert setup.load_project(repo).isolated is False
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_windows_settings_are_made(repo, home, tmp_path, monkeypatch, agent):
+    monkeypatch.setattr(pc, "WINDOWS", True)
+    monkeypatch.setattr(pc, "SYSTEM_PROGRAMS", [tmp_path / "Program Files"])
+    project = pc.Project(repo, agent, "web-ts")
+    host = setup.HOSTS[agent]
+    text = "".join(setup.as_text(value) for value in [*host.files(project).values(), *host.private_files(project).values(), *host.user_files(project).values()])
+    expected = {"claude": "allowLocalBinding", "opencode": str(pc.WRAPPER), "codex": 'sandbox = "mxc"', "copilot": "readwritePaths", "antigravity": "enableTerminalSandbox"}
+    assert expected[agent] in text
+
+
+def test_text_after_our_part_of_gitignore_is_kept(repo):
+    set_up(repo, "--agent", "claude")
+    with (repo / ".gitignore").open("a") as file:
+        file.write("*.secret\n")
+    subprocess.run(["git", "-C", repo, "commit", "-qam", "x"], check=True)
+    set_up(repo, "--agent", "codex")
+    lines = (repo / ".gitignore").read_text().splitlines()
+    assert "*.secret" in lines and "/.codex/config.toml" in lines and "/.claude/settings.json" not in lines
+
+
+def test_reference_for_an_own_rule_goes_away_with_an_archetype(repo):
+    set_up(repo, "--agent", "claude")
+    reference = repo / setup.REFERENCE
+    assert {"project-rule.md", "TECH_STACK.md", "web-python.md"} <= {file.name for file in reference.iterdir()}
+    assert "set_up_project.py" in (repo / setup.COMMAND).read_text()
+    assert status(repo) == ""
+    set_up(repo, "--archetype", "web-python")
+    assert not reference.exists()
+    assert status(repo) == ""

@@ -25,9 +25,9 @@ verified on its installed version, its subagents have been shown to load skills 
 with the tools and model they are given, and the human has confirmed that the machine
 agents run on holds no production credentials (§3). Agents run in **isolated mode**: shell
 commands run inside OS-level isolation that meets the agent-isolation requirement in
-`TECH_STACK.md` — writes only to the repository, its task worktrees, and a temporary
+`TECH_STACK.md` — writes only to the repository, its task copies, and a temporary
 directory; no reads of personal credential files; network only to allowlisted hosts; a
-command that cannot be isolated is not run. Task worktrees sit outside the main checkout, so
+command that cannot be isolated is not run. Task copies sit outside the main checkout, so
 their root is one of the allowed write paths. Worktrees and the git checks here do not
 provide this isolation. On a PC where the isolation cannot be installed, the project runs in
 **non-isolated mode** (§10.6) instead of not at all: every shell command waits for the
@@ -66,8 +66,8 @@ Three subagents, three main-session skills. Nothing else is an agent.
 | `discover` | Skill, in an interactive session with the human | Discover | The request, existing `PRD.md`, code only to answer a factual question | `PRD.md`; its approval record in `state.md` | Writes code or `PLAN.md`; leaves an open question in `PRD.md` |
 | `orchestrate` | Skill, in the main session | Plan → acceptance review | `PRD.md`, `PLAN.md`, `state.md`, `.aigenenv/model-tiers.local.md`, subagent return messages | `state.md`, `known-issues.md` | Edits code, tests, `PRD.md`, `PLAN.md`; forwards a builder's message to the reviewer; merges; raises a tier on its own |
 | `planner` | Subagent | Plan | `PRD.md`, `PLAN.md` when amending, the code it needs to size tasks | `PLAN.md` | Writes code; adds a task with no requirement behind it; names a model |
-| `builder` | Subagent, in a task worktree | Build | One `PLAN.md` task, its requirement, the code in scope | Code, tests, `DECISIONS.md`, `README.md`, `.env.example` — on its task branch | Touches `state.md`; widens scope; starts another task |
-| `reviewer` | Subagent, in a detached worktree at the commit under review | Verify, and the acceptance review | The task text or `PRD.md`'s requirements, the diff range, the check commands, the repository at that commit | Nothing in the repository | Reads `state.md` or `known-issues.md`; fixes what it finds |
+| `builder` | Subagent, in a task copy (§7) | Build | One `PLAN.md` task, its requirement, the code in scope | Code, tests, `DECISIONS.md`, `README.md`, `.env.example` — on its task branch | Touches `state.md`; widens scope; starts another task |
+| `reviewer` | Subagent, in a copy at the commit under review | Verify, and the acceptance review | The task text or `PRD.md`'s requirements, the diff range, the check commands, the repository at that commit | Nothing in the repository | Reads `state.md` or `known-issues.md`; fixes what it finds |
 | `try-it` | Skill, in an interactive session with the human | Accept | `PRD.md`, `PLAN.md`, `state.md`, the entry file's `## Run` | `## Acceptance` and `## Next` in `state.md`; `known-issues.md` for what the human defers; a copy of the reviewed commit, removed at the end | Edits code, tests, `PRD.md`, `PLAN.md`; says for the human whether something works |
 
 Supporting skills, loaded only when used: `handoff` (closing a session into `state.md`),
@@ -121,13 +121,13 @@ human ──▶ [discover session] ──▶ PRD.md ──▶ human approves
 [orchestrate] ──spawn──▶ planner ──▶ PLAN.md ──▶ human approves
      │
      ├─ per task, in PLAN.md order (parallel only for tasks that name each other under parallel with):
-     │     record task as spawned (branch, worktree, base commit) in state.md
-     │     create worktree + branch task/<id> at the base commit
+     │     record task as spawned (branch, copy, base commit) in state.md
+     │     make a copy of the repository, on branch task/<id> at the base commit
      │     spawn builder ──▶ commits on task/<id>, returns status
-     │     verify the return against git, record it in state.md
-     │     create detached worktree at the returned commit
+     │     bring the commits back, verify the return against git, record it in state.md
+     │     make a review copy at the returned commit
      │     spawn reviewer (mode by task) ──▶ returns verdict
-     │     verify nothing outside the review worktree changed, record verdict
+     │     verify nothing outside the review copy changed, record verdict
      │       approved            → human merges task/<id>, then the merge check (below)
      │       changes required    → findings into state.md, spawn a fresh builder
      │       unverified          → human decides
@@ -172,7 +172,7 @@ time only when each names the other under `parallel with` in `PLAN.md`. The plan
 two tasks only when neither blocks the other, directly or through other tasks, and their
 file scopes share no file — a directory in a scope counts as every file under it. The human
 approves this with the plan; the orchestrator never decides it on its own. Both modes use the same procedure —
-a worktree and a `task/<id>` branch per task — so switching between them changes nothing
+a copy and a `task/<id>` branch per task — so switching between them changes nothing
 else.
 
 **Reviewer mode.** `adversarial` when the task is in the Always-Standard list or changes a
@@ -247,7 +247,7 @@ recorded by the orchestrator. No agent writes `Approved:` into `PRD.md` or
 exists, it stops and asks.
 
 **Rework is always a fresh builder.** A builder that received `changes required` does not
-continue its old session. A `DONE` return already guarantees a clean worktree (§5), so the
+continue its old session. A `DONE` return already guarantees a clean copy (§5), so the
 new builder starts from the committed HEAD of `task/<id>`. It gets the task, `BASE`, that
 HEAD, the first `BASELINE` recorded for the task, and the findings from `state.md` — not the
 previous builder's reasoning — and its first step is to read `BASE..HEAD` against the
@@ -260,7 +260,7 @@ builder that receives no `BASELINE` while HEAD is past `BASE` returns `BLOCKED`.
 
 **After STRUCK_OUT or BLOCKED.** The attempts stay in `state.md` under the task and cause,
 and the count does not reset with a new session; only a human direction recorded after
-them starts a new count. The worktree is kept. If it has uncommitted
+them starts a new count. The copy is kept. If it has uncommitted
 changes, the human decides whether they are committed or discarded; no agent discards them.
 A builder is respawned only with the human's answer or new direction recorded in `state.md`,
 and receives that answer, the earlier attempts, and the recorded `BASELINE`.
@@ -315,13 +315,13 @@ ending the session would end a subagent still working in it.
 
 | From | To | When | Human |
 |---|---|---|---|
-| `planned` | `spawned` | The plan is `approved`; worktree created and verified | — |
+| `planned` | `spawned` | The plan is `approved`; copy made | — |
 | `spawned` | `built` | Builder `DONE`, verified against git | — |
 | `spawned` | `blocked` | Builder `BLOCKED`, or a malformed or unverifiable builder return | — |
 | `spawned` | `struck out` | Builder `STRUCK_OUT` | — |
 | `blocked`, `struck out` | `spawned` | The human's answer is recorded | Yes |
 | `blocked` | `planned` | The human decides the task must change; it is `planned` again once the amended plan is `approved` | Yes |
-| `built` | `reviewing` | Review worktree created | — |
+| `built` | `reviewing` | Review copy made | — |
 | `reviewing` | `approved` / `changes required` / `unverified` | Reviewer verdict, verified | — |
 | `changes required` | `spawned` | Fresh builder for rework | — |
 | `unverified` | `reviewing` or `blocked` | The human decides: review again, or treat as blocked | Yes |
@@ -336,7 +336,7 @@ ending the session would end a subagent still working in it.
 | From | To | When | Human |
 |---|---|---|---|
 | — | `pending` | The plan is first approved; `Base` recorded | — |
-| `pending` | `reviewing` | Every `PLAN.md` task `done`; acceptance review worktree created | — |
+| `pending` | `reviewing` | Every `PLAN.md` task `done`; acceptance review copy made | — |
 | `reviewing` | `review approved` / `changes required` / `unverified` | Reviewer verdict, verified | — |
 | `changes required`, `unverified` | `pending` | Fix tasks added by an approved plan amendment | Yes |
 | `unverified` | `reviewing` | The human decides to review again | Yes |
@@ -350,7 +350,7 @@ review, and nothing is reverted automatically: undoing a merge is the human's ac
 
 **Resuming.** A new orchestrator session compares `state.md` with git before spawning
 anything. For a task left `spawned` or `reviewing`, it inspects both the branch and the
-worktree. No commits past the last recorded one and a clean worktree: the step is redone.
+copy. No commits past the last recorded one and a clean copy: the step is redone.
 Anything else — new commits, or uncommitted changes — goes to the human, who decides what is
 kept. No agent resets, discards, or force-removes to make resuming possible. A `try-it`
 session left `trying` continues from the items not yet answered.
@@ -367,7 +367,7 @@ One writer per file at any moment. This is what makes parallel builders mergeabl
 | `PLAN.md` | `planner` | Each task names: its requirement (identifier, or heading verbatim), what blocks it, file scope, files to delete, seams under test, done condition, review mode with its reason, effort with its reason, `parallel with`. Live checks sit in their own section, each marked `human-run` when it can cost money or message a real person. The planner has no `Bash`; the orchestrator commits the file before asking the human to approve it |
 | Code, tests | `builder`, on `task/<id>` only | |
 | `DECISIONS.md`, `README.md`, `.env.example` | `builder`, in the commit that caused the change, when the task's file scope includes the file | See "Shared records" below |
-| The entry file; the copied rules, skills, scripts (`.aigenenv/scripts/`) and agent definitions; `rules/<project>.md`; the coding agent's settings and plugin files (§10); `.aigenenv/agent` | `project-setup` session | Also writes the ADR for the archetype choice or a stack replacement. No subagent and no orchestrator changes these files, and the protection settings (§10.5) stop a shell command from doing so |
+| The entry file; the copied rules, skills, scripts (`.aigenenv/scripts/`) and agent definitions; `rules/<project>.md`; the coding agent's settings and plugin files (§10); `.aigenenv/project.json`; `.aigenenv/entry.md` | `project-setup`: the human runs `set_up_project.py` for the files, the session writes the choices into `.aigenenv/entry.md` | Also writes the ADR for the archetype choice or a stack replacement. No subagent and no orchestrator changes these files, and the protection settings (§10.5) stop a shell command from doing so |
 | `.aigenenv/model-tiers.local.md` | `project-setup` session copies it; the human edits it | Git-ignored, never committed: the mapping is per machine. Read only by the orchestrator |
 | `incidents.md` | The session or builder that ran `diagnose`, appending one line (§8 diagnose) | Exists only when `PRD.md`'s Constraints record both `Security level: production` and `institution adoption is possible`. A builder writes it only when its task's file scope includes it |
 | `state.md` | `orchestrate`; when no orchestrator is running, the single session that is — including the `discover` session recording the PRD approval and the `try-it` session recording `## Acceptance` | Committed only on the branch tasks merge into, at every transition. Task branches never change it |
@@ -377,8 +377,8 @@ One writer per file at any moment. This is what makes parallel builders mergeabl
 **A file outside scope.** A builder that needs to change a file outside its task's scope —
 shared test setup, project metadata — returns `BLOCKED` naming the file. The orchestrator
 does not widen scope; the plan is amended. Pairing two tasks under `parallel with` does not
-grant either of them the shared file. Before each commit the builder checks that every staged path is inside
-the scope, so a stray edit is caught by the builder and not first by the reviewer.
+grant either of them the shared file. Before each commit the builder runs `check_scope.py`, which compares every
+changed, new and deleted file with the scope, so a stray edit is caught by the builder and not first by the reviewer.
 
 **Shared records.** `README.md`, `.env.example`, and `DECISIONS.md` are in a task's file
 scope only when the planner expects that task to change them — a new setup step, a new
@@ -418,8 +418,8 @@ the spawn, not in the prompt (§3 Model tiers).
 | Role | Always | When it applies |
 |---|---|---|
 | `planner` | — (`PRD.md` is read from the repository root) | Amending: the task ids to amend and the reason. Fix tasks for acceptance: each item's requirement id and what was seen. Respawn after `BLOCKED`: the human's recorded answer |
-| `builder` | The task text from `PLAN.md`, the requirement it traces to, the file scope, the absolute worktree path, the check commands, `BASE` | Rework: the HEAD of `task/<id>` to start from and the reviewer's findings. Any respawn: the first recorded `BASELINE`. Respawn after `BLOCKED` or `STRUCK_OUT`: the human's recorded answer and every earlier attempt |
-| `reviewer` | The task text, the base and head commits, the mode, the check commands, the absolute review worktree path | Acceptance review: that it is one, and `PRD.md`'s whole `## Requirements` section quoted as written in place of the task text |
+| `builder` | The task text from `PLAN.md`, the requirement it traces to, the file scope, the copy's absolute path, the check commands, `BASE` | Rework: the HEAD of `task/<id>` to start from and the reviewer's findings. Any respawn: the first recorded `BASELINE`. Respawn after `BLOCKED` or `STRUCK_OUT`: the human's recorded answer and every earlier attempt |
+| `reviewer` | The task text, the base and head commits, the mode, the check commands, the review copy's absolute path | Acceptance review: that it is one, and `PRD.md`'s whole `## Requirements` section quoted as written in place of the task text |
 
 Any role that runs checks also receives the live checks the human approved for this run.
 A live check not named there is `not run`. The check commands are the ones the project's
@@ -453,7 +453,7 @@ ATTEMPTS: <cause / change / observation>                required when STRUCK_OUT
 VERDICT:  approved | changes required | unverified
 TASK:     <PLAN.md task id, or acceptance>
 COMMIT:   <SHA at start> <SHA at end>
-TREE:     clean | dirty (<changed paths>)               review worktree at the end
+TREE:     clean | dirty (<changed paths>)               review copy at the end
 CHECKS:   <command> → exit <code> | n/a | not run (<reason>)
 NOT REACHED: <paths neither the checks nor the reproduction covered, or none>
 FINDINGS: <severity> <file:line> <what, how reproduced> <smallest fix> [pre-existing], or none
@@ -462,15 +462,15 @@ FINDINGS: <severity> <file:line> <what, how reproduced> <smallest fix> [pre-exis
 **Malformed or unverifiable returns are never filled in.** A builder or planner message
 missing a required field is `BLOCKED`. A reviewer message missing a field is `unverified`.
 
-**The orchestrator checks every return against git before recording it.** Builder: `COMMIT`
-exists and is the HEAD of `task/<id>`, `BASE` matches the recorded base, on a respawn
-`BASELINE` matches the recorded one, and on `DONE` the task worktree is clean. Reviewer: both
+**The orchestrator checks every return against git before recording it.** Builder: its commits
+are brought back first (§7), `COMMIT` is then the HEAD of `task/<id>`, `BASE` matches the recorded base, on a respawn
+`BASELINE` matches the recorded one, and on `DONE` the task copy is clean. Reviewer: both
 commits equal the one it was given and `TREE` is clean. Planner: `PLAN.md` is the only
 changed file in the checkout. After a reviewer or planner returns, the main checkout and
-every task worktree have the HEAD and status they had before the spawn. Any mismatch makes
+every other copy have the HEAD and status they had before the spawn. Any mismatch makes
 the return `unverified` (reviewer) or `BLOCKED` (others) and goes to the human.
 
-This check detects changes to files inside the repository and its worktrees. It does not see
+This check detects changes to files inside the repository and its copies. It does not see
 files outside the repository or effects on external systems; those are controlled by the
 check-environment rule in §3, not detected.
 
@@ -499,7 +499,7 @@ Body sections, in this order: **Role** (one paragraph) / **Inputs** / **Outputs*
 | `model` in a committed definition | Prohibited — pins a vendor and a price into a shared file; the orchestrator passes a tier's model per spawn from the machine's tier table. Where a coding agent cannot take a model per spawn, §10.3 says how the tier reaches it |
 | A tier table committed to the repository, or a model named in `PLAN.md` or `state.md` instructions | Prohibited — the mapping is per machine; a committed one pins a vendor into every clone |
 | `skills:` preloading, `memory:`, `color`, `maxTurns` | Prohibited — tool-specific, and preloading is how plugin bundles occupy context |
-| `isolation: worktree` | Prohibited — the orchestrator creates worktrees with `git worktree`, which works under any CLI and makes the path explicit |
+| `isolation: worktree` | Prohibited — the orchestrator makes the copies (§7), the same way under every coding agent |
 | Restating `GLOBAL_RULES.md` or archetype rules in a definition | Prohibited — they arrive via the entry file; a copy drifts |
 | Citing section numbers of other documents | Prohibited — section numbers change in step 3 |
 
@@ -507,7 +507,7 @@ Body sections, in this order: **Role** (one paragraph) / **Inputs** / **Outputs*
 needs `Bash` to run checks, and `Bash` can write anywhere. `planner` gets `Write` and `Edit`
 for `PLAN.md` — `Edit` so an amendment changes only the named tasks — and no `Bash`, but both
 take any path. Neither is read-only by
-configuration. What holds instead: the reviewer works in a disposable worktree that is never
+configuration. What holds instead: the reviewer works in a disposable copy that is never
 merged, and the orchestrator's after-return check in §5 detects repository changes outside
 it and any planner write other than `PLAN.md`, within the limits stated there.
 
@@ -523,20 +523,34 @@ instead.
 
 ---
 
-## 7. Worktrees
+## 7. Task copies
 
-- The orchestrator creates every worktree: `task/<id>` branch for a builder, detached at
-  the commit under review for a reviewer. Paths are absolute and outside the main checkout.
-- Before creating one, it checks that the branch and path do not exist. If they do and
-  `state.md` records them, the resume rule in §3 applies; if `state.md` does not, the human
-  decides.
-- After creating one, it confirms the path, the branch, and that HEAD is the recorded base
-  commit.
-- A builder works only in its worktree. A reviewer never enters the builder's worktree.
-- The orchestrator removes a worktree it created only when `git status` there is clean. It
-  never force-removes, resets, or deletes a branch to clear a failure; it records the state
-  and hands it to the human.
-- The `try-it` copy, `try-<short SHA>` in the same folder, is not a worktree: a plain copy
+Each builder and reviewer works in a **copy**: a whole repository of its own, with its own
+commit history, beside the main checkout in `../<repo>.worktrees/`. A git worktree was the
+first choice and does not work everywhere: its commits are written into the main repository's
+`.git/worktrees`, which Claude Code's Linux sandbox keeps read-only. One way for every coding
+agent also keeps a switch (§10.7) free of surprises.
+
+| Step | What `copy_repo.py` does |
+|---|---|
+| `make` | Creates the copy at a commit: on a new branch `task/<id>` for a builder, on no branch for a reviewer. The repository's own git settings and hooks go with it; remotes do not, so nothing can be pushed from a copy |
+| `list` | Name, branch, commit, and clean or dirty, for every copy |
+| `bring` | Takes the commits of `task/<id>` into the main repository, right after the builder returns. It only adds: a copy whose history lost the base or an earlier commit is refused |
+| `remove` | Deletes a copy that is clean and whose commits are all in the main repository. Anything else is refused |
+
+- The orchestrator is the only one that runs it. A path, a branch or a copy that `state.md`
+  does not record is the human's to decide.
+- A builder works only in its copy. A reviewer never enters the builder's copy.
+- **What the fence does not cover.** It keeps commands from changing the main repository's
+  `.git/config` and hooks, but a copy's are writable, and either can start a program when git
+  runs there. `list`, `bring` and `remove` first compare both with the main repository's,
+  reading them as plain files, and stop on any difference before git runs in the copy. Only
+  commits cross over; settings and hooks never do.
+- Commits travel in a bundle file, not by a fetch from the folder: on Windows the fence is
+  another account, and git refuses to read a repository that another account owns.
+- The orchestrator never resets, or deletes a branch or a copy, to clear a failure; it records
+  the state and hands it to the human.
+- The `try-it` copy, `try-<short SHA>` in the same folder, is a different thing: plain files
   from `git archive`, with no `.git`, which its session removes, with the human's yes,
   when it ends.
 - Procedure: skill `orchestrate`.
@@ -596,10 +610,13 @@ section, never by editing someone else's text.
   passes; checks that already failed at `BASE` stay recorded, not counted against it. It is
   never mixed into the commit of a behaviour change.
 - Stages paths by name, never everything at once, and before each commit reads the staged
-  diff and confirms every staged path is inside the file scope. Its own stray edit is
-  undone; a file the task truly needs is `BLOCKED`.
+  diff and runs `check_scope.py` (every changed file is inside the file scope) and
+  `check_repo.py` (no personal data, no settings that run by themselves). It commits only when
+  both print `OK`. Synthetic data that must look real is `BLOCKED` once: the human confirms that
+  it is synthetic, and the next builder lists the file in `.aigenenv/allowed-data.txt`. Its own stray edit is undone; a file the task truly needs, or a finding that
+  was there at `BASE`, is `BLOCKED`.
 - Deletes only the files the task names for deletion.
-- Returns `DONE` only with every change committed and the worktree clean, and with `CHECKS`
+- Returns `DONE` only with every change committed and the copy clean, and with `CHECKS`
   run at that committed HEAD.
 - Earlier attempts count toward three strikes only when they were at the same cause, and
   until a human direction recorded after them.
@@ -698,7 +715,7 @@ section, never by editing someone else's text.
   `known-issues.md` changed after it, the project's settings keep the isolation on with no
   way out of it — or the project is in non-isolated mode and the human approves the start
   command — and no `.env` file is committed at that commit.
-- Runs the app from a copy of that commit, never from the main checkout or a worktree,
+- Runs the app from a copy of that commit, never from the main checkout or a task copy,
   with the test configuration the project documents and its home folders inside the copy,
   in a session of its own whose group id the app writes itself. Every way the session
   ends — finished, failed start, stopped early — stops that group and removes the copy,
@@ -766,42 +783,48 @@ section, never by editing someone else's text.
 `GLOBAL_RULES.md` (step 7-2, done):
 
 - Session start: in an orchestrated run, a subagent reads what its spawn prompt names
-  instead of `state.md`; only the orchestrator reads and reconciles it. A task worktree's
-  copy of `state.md` is the one at `BASE` and is stale by construction.
+  instead of `state.md`; only the orchestrator reads and reconciles it. The `state.md` in a
+  task copy is the one at `BASE` and is stale by construction.
 
 `rules/module-deployment.md` (done with the acceptance step): a version is proposed only
 while `state.md`'s `## Acceptance` is `passed`, for its `Try-it` commit or one after it.
 
-Entry file template (`hosts/<agent>/entry.md`): MUST bring `GLOBAL_RULES.md` and the
-archetype rule — or the project's own `rules/<project>.md` — and any module rules into
-context, because that is the only way subagents receive them; how depends on the coding
-agent (§10.2). It MUST also list the project's check commands, which the orchestrator passes
-to builders and reviewers, each stack replacement with its ADR number, the AIGenEnv commit
-the rules, skills and scripts were copied from, and a `## Run` section for `try-it`: `Setup`
-(install from the lockfiles, with test configuration), `Start` (start the app), `Open` (a
-local URL, or "a window opens"). Everything but the rule delivery is the same text under
-every coding agent, so a switch (§10.7) changes only that part.
+Entry file template (`hosts/entry.md`): one text for every coding agent, copied to
+`.aigenenv/entry.md`, which is the file that is edited. `.aigenenv/scripts/build_entry.py`
+makes the entry file from it and the rule files, in the form the coding agent needs (§10.2).
+The result MUST bring `GLOBAL_RULES.md` and the archetype rule — or the project's own
+`rules/<project>.md` — and any module rules into context, because that is the only way
+subagents receive them. `.aigenenv/entry.md` lists the project's check commands, which the
+orchestrator passes to builders and reviewers, each stack replacement with its ADR number, and
+a `## Run` section for `try-it`: `Setup` (install from the lockfiles, with test
+configuration), `Start` (start the app), `Open` (a local URL, or "a window opens"). A switch
+(§10.7) does not touch it. The AIGenEnv commit that the rules, skills and scripts were copied
+from is in `.aigenenv/project.json`.
 
 Skills to draft (step 7): `orchestrate`, `discover`, `handoff` (including the `state.md`
 template), `diagnose`, `adr`, `lockfile-conflict`, `try-it`. An agent definition that names a skill is not deployed until that
 skill exists.
 
 Skill for setting up a project (step 9-1): `project-setup`, with `project-rule.md` in its
-folder and the `hosts/` templates it reads. It also:
+folder. It has two halves. The skill decides with the human: coding agent, archetype,
+modules, hosting, and what to do when a stack entry does not fit. `hosts/set_up_project.py`
+writes the files. The human runs it in a terminal, because it writes the settings that hold
+the fence up; it shows every change, asks once, and does the same job for a new project, a
+chosen archetype, a switch and an update. The script:
 
-- asks which coding agent the project uses, detects the OS (Windows, Linux, macOS; inside
-  WSL it says Linux under WSL is not supported and may continue), and writes that coding
-  agent's files (§10.1);
+- writes the chosen coding agent's files for this OS (§10.1);
 - copies `hosts/<agent>/model-tiers.md` into the project as
   `.aigenenv/model-tiers.local.md` and adds that path to `.gitignore`;
 - adds the archetype's package registries and runtime download hosts to the isolation's
   network allowlist, so that `Setup` and the builders' checks can install inside it;
 - copies `scripts/` to `.aigenenv/scripts/` (§13);
 - writes the commit author into `.git/config` (§10.5);
-- writes the `## Run` section of the entry file for the archetype;
+- puts every rule, `TECH_STACK.md` and `project-rule.md` in `.aigenenv/cache/reference/`
+  (git-ignored) while the project has no archetype: a fenced session cannot read AIGenEnv's
+  own folder, and writing a project's own rule needs them;
 - switches the project to another coding agent (§10.7).
 
-Its re-test in the test project adds: dependencies install in a task worktree with that
+Its re-test in the test project adds: dependencies install in a task copy with that
 allowlist while a host not on it is still refused; a `try-it` copy can be written to and
 removed from the worktrees folder; with `HOME` and the `XDG_*` folders (on Windows
 `USERPROFILE`, `APPDATA` and `LOCALAPPDATA`) moved into the copy, `Setup` installs and the app
@@ -828,22 +851,29 @@ Rules, skills, scripts and the role definitions in `agents/` are one set. Only w
 coding agent itself reads differs, and it lives in `hosts/<agent>/` in this repository:
 
 ```
-hosts/<agent>/
-  entry.md            entry file template; only the rule-delivery part differs (§10.2)
-  agent-format.md     how agents/<name>.md becomes this coding agent's file (§10.3)
-  settings/<os>/      isolation, permission and protection settings for linux, windows, macos (§10.4, §10.5)
-  non-isolated/<os>/  the same settings for non-isolated mode (§10.6)
-  start/<os>          the shortcut's start command (§10.8)
-  model-tiers.md      tier → this coding agent's model names
-hosts/opencode/plugin/   the shell-wrapping plugin (§10.4)
-hosts/windows-shell/     source of the Windows shell wrapper shared by Claude Code and OpenCode (§11)
+hosts/
+  set_up_project.py   makes a project, switches its coding agent, updates its rules
+  start.py            what the shortcut runs: checks the fence, then starts the coding agent
+  pc.py fence.py definitions.py shortcut.py entry.md     shared by the two
+  <agent>/host.py     this coding agent's files, settings, protection and start command, for
+                      every OS and for non-isolated mode (§10.3–§10.6, §10.8)
+  <agent>/model-tiers.md     tier → this coding agent's model names
+  <agent>/…           files copied as they are: a hook, a plugin, a managed settings file
+  windows-shell/      source of the Windows shell wrapper shared by Claude Code and OpenCode (§11)
 ```
 
-`project-setup` writes these into the project; the human writes none of them. One coding
+`set_up_project.py` writes these into the project; the human writes none of them. One coding
 agent at a time: the project holds only the current coding agent's files, never every
 coding agent's — Copilot reads both `CLAUDE.md` and `AGENTS.md`, so two entry files would
-load the rules twice. `.aigenenv/agent` holds one line, the current coding agent's name;
-it is how a switch is noticed (§10.7).
+load the rules twice.
+
+| Kind | Where | Committed |
+|---|---|---|
+| The choices: coding agent, archetype, modules, AIGenEnv commit, and the SHA-256 of each copied file, which shows a later hand edit | `.aigenenv/project.json` | Yes |
+| Rules, skills, scripts, role definitions without a model name, the entry file and its source | The project | Yes |
+| Settings that hold this PC's paths, per-tier definitions, the tier table, the set-up command | The project, git-ignored | No: `set_up_project.py` writes them again on each PC |
+| Fence settings no command may read | `~/.aigenenv/projects/<key>/` | — |
+| What a coding agent reads only from the user's own settings | The user's settings file, merged; the first version is kept as `<file>.before-aigenenv` | — |
 
 ### 10.2 Rule delivery
 
@@ -852,13 +882,13 @@ it is how a switch is noticed (§10.7).
 | Claude Code | `CLAUDE.md` | `@GLOBAL_RULES.md`, `@rules/<archetype>.md` (and module rules) lines | Verified on 2.1.332 |
 | Copilot | `AGENTS.md`; no `CLAUDE.md` is written | The same `@` lines in `AGENTS.md`; every agent definition has `include-custom-instructions: true`, without which a Copilot subagent gets no repository instructions | Rule marker reaches a subagent; rules not loaded twice |
 | OpenCode | `AGENTS.md` | `opencode.json` `"instructions": ["GLOBAL_RULES.md", "rules/<archetype>.md", …]`; OpenCode has no `@` | Rule marker reaches a subagent |
-| Codex | `AGENTS.md`, generated | `project-setup` writes `AGENTS.md` as the project part followed by the full text of `GLOBAL_RULES.md`, the archetype rule and module rules, and sets `project_doc_max_bytes` in the project's `.codex/config.toml` above the file's size. Codex has no `@`, and its default limit (32 KiB) would cut the rules: `GLOBAL_RULES.md` alone is about 31 KB. The file is regenerated whenever a rule file is updated, and never edited by hand | The raised limit is read from the project config; rule marker at the end of the archetype rule reaches a subagent |
+| Codex | `AGENTS.md`, generated | `build_entry.py` writes `AGENTS.md` as the project part followed by the full text of `GLOBAL_RULES.md`, the archetype rule and module rules, and sets `project_doc_max_bytes` in the project's `.codex/config.toml` above the file's size. Codex has no `@`, and its default limit (32 KiB) would cut the rules: `GLOBAL_RULES.md` alone is about 31 KB. The file is regenerated whenever a rule file is updated, and never edited by hand | The raised limit is read from the project config; rule marker at the end of the archetype rule reaches a subagent |
 | Antigravity | `AGENTS.md` | The rule files placed in `.agents/rules/`, without frontmatter. Every agent definition also lists them in `rules:` (`"//.agents/rules/<file>.md"`), without which a subagent gets no rules | Rule marker reaches a subagent (passed); rule marker reaches the main session |
 
 Subagents are spawned from the main session, whose working folder is the main checkout, so
-they receive the rules from the main checkout's entry file — not from the copy in a task
-worktree, which is the one at `BASE`. The rule-delivery test spawns the subagent into a
-worktree to show this; if a coding agent reads the worktree's copy instead, a switch with a
+they receive the rules from the main checkout's entry file — not from the one in a task
+copy, which is the one at `BASE`. The rule-delivery test spawns the subagent into a
+task copy to show this; if a coding agent reads that one instead, a switch with a
 task in flight (§10.7) needs another step, decided then.
 
 Restating the rules in an agent definition stays prohibited (§6) under every coding agent.
@@ -870,7 +900,7 @@ Restating the rules in an agent definition stays prohibited (§6) under every co
 | Claude Code | `.claude/agents/<name>.md`, unchanged | `tools` as written | Passed with the spawn | — |
 | Copilot | `.github/agents/<name>.agent.md` | Mapped to `read`, `edit`, `search`, `execute`, `agent`; `[]` for none. Adds `include-custom-instructions: true` | `model` is a definition field: `project-setup` writes one file per role and tier the role uses (`builder-light`, `builder-standard`, `builder-deep`, …), git-ignored, from the local tier table; the orchestrator spawns by name | — |
 | OpenCode | `.opencode/agents/<name>.md`, `mode: subagent` | `permissions` list mapped from `tools` (`shell`, `edit`, `subagent` …: allow or deny) | As Copilot | — |
-| Codex | `.codex/agents/<name>.toml` (`name`, `description`, `developer_instructions` = the body) | No tool allowlist: `planner` gets `features.shell_tool = false`; `reviewer` keeps the shell and has no way to drop file edits | `model` in the file, file value wins: per-tier files as Copilot | The §5 after-return check, as for `reviewer` under Claude Code |
+| Codex | `.codex/agents/<name>.toml` (`name`, `description`, `developer_instructions` = the body) | No tool allowlist, and no file-reading tool apart from the shell: `planner` and `reviewer` both keep the shell, and neither can have file edits taken away | `model` in the file, file value wins: per-tier files as Copilot | The §5 after-return check, as for `reviewer` under Claude Code |
 | Antigravity | `.agents/agents/<name>/agent.md` | `tools` list, always written out: without it the subagent has no write or command tool. Mapped to `read_file`, `edit_file`, `write_file`, `run_command`, `send_message`; a wrong name can stop the subagent | Only `inherit`, `flash`, `pro` | — |
 
 Per-tier generated files hold a model name, so they are git-ignored like the tier table; the
@@ -929,7 +959,7 @@ checks both (§10.8). It cannot tell that the sandbox itself is off.
 Tests: with auto mode on, a command that asks to leave the sandbox is refused; a plain `agy`
 starts with the sandbox on; the panel passes the same blocking tests.
 
-**OpenCode plugin.** `hosts/opencode/plugin/` is copied to `.opencode/plugins/`, which
+**OpenCode plugin.** `hosts/opencode/fence.js` is copied to `.opencode/plugins/`, which
 OpenCode loads at start.
 
 - `ctx.shell.hook("create.before")` rewrites every shell command to run inside the fence:
@@ -967,8 +997,8 @@ permissions deny writes, and the fence denies shell writes, to:
 (`srt` on Windows runs as a separate account that cannot open the user folder, so
 `~/.gitconfig` is out of reach), and a commit made inside the fence would lack the author or
 fail. `project-setup`, run outside the fence, copies `user.name` and `user.email` from the
-human's git settings into the repository's `.git/config`, which every worktree shares and
-which the fence keeps read-only. It does so under every coding agent and OS, so commits look
+human's git settings into the repository's `.git/config`, which the
+fence keeps read-only and which every task copy gets. It does so under every coding agent and OS, so commits look
 the same everywhere, and asks for the two values when the human has none.
 
 Codex on Windows runs commands as the human's own account, so git looks for `~/.gitconfig`,
@@ -984,7 +1014,8 @@ outside the fence.
 
 When the fence cannot be installed or cannot start — no administrator rights or secondary
 logon for `srt`, Windows too old for MXC, Home edition where it fails — `project-setup` does not
-stop. It warns, then writes `hosts/<agent>/non-isolated/<os>/`:
+stop. It says why and what `--not-isolated` means; with that option it writes the settings for
+non-isolated mode:
 
 - every shell command asks the human; AI-judged auto approval (Claude Code auto mode, Codex
   `auto_review`) and approval skipping are off;
@@ -1008,28 +1039,29 @@ stop. It warns, then writes `hosts/<agent>/non-isolated/<os>/`:
 
 ### 10.7 Switching coding agents
 
-The human closes the previous coding agent, opens the new one in the project and says
-"이어서 하자". The new coding agent's `project-setup` notices that `.aigenenv/agent` names
-another coding agent and:
+The human closes the previous coding agent and runs the set-up line with `--agent <name>` in a
+terminal. The line is in `.aigenenv/setup-command.local.md`, so any session can show it.
+`set_up_project.py` then:
 
-1. Asks once whether the previous coding agent's window is closed; two coding agents in one
-   project touch the same files.
-2. Checks that the new coding agent's fence is installed; if not, shows the install line
-   (§12) and stops.
-3. Shows one table of what it will change — entry file, agent definitions, settings and
-   protection, plugin, tier table, shortcut, `.aigenenv/agent` — and asks once.
-4. Writes the new files, removes the previous coding agent's, commits on the branch tasks
-   merge into with a message naming both coding agents, and recreates the shortcut.
-5. Continues from `state.md`'s `## Next` with the resume rules every session already uses
-   (handoff "when state.md and git disagree", orchestrate Recovery). Those rules compare git
-   with `state.md` and do not care why the last session ended.
+1. Checks that the new coding agent's fence works on this PC; if not, it says what is missing,
+   names the coding agents that would work, and changes nothing.
+2. Stops if a file it manages has an uncommitted change.
+3. Shows one table of what it will change, reminds the human to close the previous coding
+   agent, because two of them in one project touch the same files, and asks once.
+4. Writes the new files, removes the previous coding agent's, commits with a message naming
+   both, and remakes the shortcut.
+
+The human opens the project with the shortcut and says "이어서 하자". The new session continues
+from `state.md`'s `## Next` with the resume rules every session already uses (handoff "when
+state.md and git disagree", orchestrate Recovery). Those rules compare git with `state.md` and
+do not care why the last session ended.
 
 What a switch in the middle of work meets, and what happens:
 
 - **Discover:** an uncommitted `PRD.md` is the human's to keep or drop, as after any session
   that ended without handoff; kept, discover continues from the draft's `## Open questions`.
 - **Builder:** the subagent ended with the window. New commits or uncommitted changes in the
-  worktree go to the human, who decides what is kept; the tier recorded in `state.md` stays,
+  copy go to the human, who decides what is kept; the tier recorded in `state.md` stays,
   and the new coding agent's tier table supplies the model.
 - **Reviewer:** a reviewer writes nothing, so the review is redone; a verdict already recorded
   is not recorded twice.
@@ -1040,11 +1072,16 @@ A pair of coding agents is called switchable only after the switch tests pass fo
 
 ### 10.8 Start
 
-The shortcut on the desktop runs `hosts/<agent>/start/<os>`: it checks the fence (or shows
+The shortcut on the desktop runs `hosts/start.py`: it checks the fence (or shows
 the non-isolated warning), sets the environment the fence needs, and starts the coding agent
 by its `.cmd` or executable on Windows — scripts npm creates (`.ps1`) are blocked by the
 execution policy. A coding agent started by hand in the VS Code terminal skips this check;
 the settings in §10.4 are what still hold there.
+
+Inside the session, `uv run .aigenenv/scripts/check_fence.py` tries what the fence must refuse
+(reading the private records, writing outside the project, changing the protected files,
+reaching a site that is not allowed) and what work needs, and prints `OK` or each difference.
+It is the same check under every coding agent.
 
 For Antigravity the check also confirms that Node runs and that `.agents/fence.mjs` is present
 and unchanged.
@@ -1069,6 +1106,7 @@ needed.
 | Denied writes | §10.5 |
 | Environment | Variables whose names contain `TOKEN`, `SECRET`, `PASSWORD`, `KEY` or `CREDENTIAL` are not passed inside. `srt` builds a new environment, so the wrapper passes on the variables a command needs (the `UV_` ones of §13 among them) and puts Git's `bin` first in `PATH`. |
 | Processes | The command runs in a Windows Job Object; when it ends or is interrupted (Esc), every process it started ends too |
+| Which project | The fence settings are found from the folder the command starts in, going up until one has settings under `~/.aigenenv/projects/`; a task folder belongs to the project beside it. In a folder that is no AIGenEnv project the command is refused: the user settings that name the wrapper apply to every folder |
 | Log | One line per command (§12) |
 | Interactive programs | Not wrapped: `srt` on Windows attaches no console |
 
@@ -1092,7 +1130,8 @@ Three records, each with one job:
 **Install notice.** The install script, `project-setup` and an agent adding a dependency all
 use the same two tables, in the human's language.
 
-Before, one approval for the whole table:
+Before, one approval for the whole table. A terminal window is too narrow for six columns, so
+the install scripts print each row as a short block with the same six facts:
 
 | 무엇을 | 버전 | 왜 | 실행할 명령 | 관리자 권한 | 주의 |
 |---|---|---|---|---|---|
@@ -1124,10 +1163,10 @@ into PowerShell is not relied on: a check translated wrongly can pass when it sh
 | Item | Decision |
 |---|---|
 | Location | `scripts/<name>.py` in this repository; `.aigenenv/scripts/<name>.py` in a project, the same path under every coding agent and OS (skill folders differ per coding agent) |
-| Copy | `project-setup` copies them with the skills and records the source commit in the entry file; an update shows the diff and waits for approval |
-| Name | Lowercase words joined by `_`, verb first (`check_task_worktree.py`), so a test can import it |
+| Copy | `project-setup` copies them with the skills and records the source commit in `.aigenenv/project.json`; an update shows the diff and waits for approval |
+| Name | Lowercase words joined by `_`, verb first (`check_scope.py`), so a test can import it |
 | Code | Standard library only, no network, Python as `uv` provides it |
-| Output | One line, `OK` or `DIFF: <what differs>` (or `ERROR: <why it could not check>`), and the exit code: 0 for OK, 1 for a difference, 2 for an error |
+| Output | `OK`, or one `DIFF: <what differs>` line for each difference, or `ERROR: <why it could not check>`, and the exit code: 0 for OK, 1 for a difference, 2 for an error |
 | Tests | Each script has tests run by GitHub Actions on Windows, Ubuntu and macOS in this repository |
 
 **Python and the uv cache under the fence** (default until the test that checks it):
@@ -1136,7 +1175,7 @@ into PowerShell is not relied on: a check translated wrongly can pass when it sh
   (`UV_PYTHON_INSTALL_DIR` set to a folder under the PC-wide install location), and a command
   inside the fence never downloads one (`UV_PYTHON_DOWNLOADS=never`).
 - The uv cache is `.aigenenv/cache/uv` in the repository (`UV_CACHE_DIR`, git-ignored), a path
-  every fence already lets commands write; task worktrees point at the main checkout's.
+  every fence already lets commands write; task copies point at the main checkout's.
 - Both variables are set in the coding agent's settings `env` or the start command. If the
   test shows that a fenced `uv run` still cannot work this way, this section changes before
   9-1 ships.

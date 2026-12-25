@@ -1,0 +1,208 @@
+---
+name: project-setup
+description: Set up or change an AIGenEnv project. Use when the human wants to start a new project and the folder has no `.aigenenv/project.json`; when `PRD.md` is approved and the entry file brings in no archetype rule; when `state.md` `## Next` says to run project-setup; when `BLOCKED` names a stack entry the rule does not allow; when `## Checks` or `## Run` of the entry file is missing or wrong; when the human wants another coding agent, says "이어서 하자" after changing it, or asks to update the rules and skills; or when the shortcut says the fence cannot start. Never inside an orchestrator session.
+---
+
+# project-setup
+
+Three things happen in three places. This session decides and explains; the human runs one
+command in a terminal; the next session works under the result. The command is never run
+from here: it writes the files that hold the fence up, so it runs only outside the fence.
+
+Entry file: `CLAUDE.md` under Claude Code, `AGENTS.md` under the others. It is generated.
+Its source is `.aigenenv/entry.md`, and that is the file to edit.
+
+## 1. Which case
+
+Read `.aigenenv/project.json`, then `state.md` if there is one.
+
+| What is there | Go to |
+|---|---|
+| No `.aigenenv/project.json` | §2 |
+| `archetype` and `own_rule` both empty, `PRD.md` approved | §3 |
+| `archetype` and `own_rule` both empty, no approved `PRD.md` | Skill `discover` comes first. Stop |
+| `PRD.md` approved again after its use, users, place, network, code visibility, AI or institution line changed | §3, comparing with the entry recorded in `DECISIONS.md` |
+| `state.md` or the human names a stack entry that does not fit | §6 |
+| `## Checks` or `## Run` missing or wrong | §4 |
+| Another coding agent, "이어서 하자", an update, the fence does not start | §7 |
+
+A project is ready for work when `project.json` names an archetype or an own rule, and
+`uv run .aigenenv/scripts/build_entry.py --check` prints `OK`.
+
+## 2. A new project
+
+1. Ask, one question at a time: the folder, and the coding agent. On Windows the folder is
+   beside AIGenEnv, such as `C:\projects\<name>`, never under `C:\Users`: the fence's account
+   cannot open the user's folder.
+2. Ask where AIGenEnv is. If the human does not have it, or a tool is missing, they run the
+   install script first; its line is in the README of the AIGenEnv repository. Install
+   nothing from here.
+3. Show the command for a terminal window, with the paths filled in:
+   `uv run --no-project "<AIGenEnv>/hosts/set_up_project.py" "<folder>" --agent <claude | opencode | codex | copilot | antigravity>`
+4. Say what follows: it lists every file it will write and asks once; it makes a shortcut
+   on the desktop; the human opens the project with that shortcut and says what they want to
+   build, which starts skill `discover`.
+
+## 3. Archetype, modules and hosting
+
+Use only facts in `PRD.md`. A fact that is missing there is not guessed: it goes back to
+`discover`.
+
+**Archetype.** Take the first row that is true.
+
+| The PRD says | Archetype |
+|---|---|
+| It is installed into an AI coding tool: skills, agents, an MCP server | `agent-plugin` |
+| It must be an installed phone app: camera, notifications, offline use, a store | `mobile` |
+| One person uses it on one PC, with a window, with data on that PC | `pc-app-python`. When its screen must be HTML, or be shared with a web app, and nothing needs Python: `pc-app-electron` |
+| Opened in a browser, and nothing happens on a server: no login, no form that must arrive, no shared data, no secret | `web-static` |
+| Opened in a browser, an internal tool, dashboard, data app or trial, with ordinary screens | `web-python`. Every user known by name: Track A. Anonymous visitors, the app's own accounts, or a designed screen: Track B |
+| Opened in a browser, a designed screen that keeps state, and nothing needs a Python library | `web-ts` |
+| The same, and the server needs a Python library | `web-api` |
+| None of these: no window, another language, another way of deploying | None. Go to §5 |
+
+Data shared between two people always means a web archetype, however few they are.
+
+**Modules.** `module-deployment` is always added. The others:
+
+| The PRD says | `--modules` |
+|---|---|
+| An `AI:` line, and the model answers over HTTP: a model app on the same PC, an institution's server, or an outside service | `ai-api` |
+| An `AI:` line, and it searches documents or answers from them, in `pc-app-python`, `web-python` or `web-api` | `rag` (brings `ai-api` with it) |
+| The app's own job is to download models and serve them to other programs on the PC | `ai-local` (brings `model-fetch` with it) |
+| No `AI:` line | none |
+
+**Hosting**, for a web archetype. The use decides, not the archetype:
+
+| Use | `web-static` | `web-ts` | `web-python`, `web-api` |
+|---|---|---|---|
+| personal, code may be public | GitHub Pages | Vercel Hobby + Neon | Render + Neon |
+| personal, code private | Cloudflare Workers | Vercel Hobby + Neon | Render + Neon |
+| work or revenue | Cloudflare Workers | Render + Neon | Render + Neon |
+
+Neon only when the app keeps data. When the use is work, the security level is production
+and the host is an outside cloud, put this warning above the proposal, whether or not
+`institution adoption is possible` is there: real work data or personal data would leave the
+institution, and a public institution may use an outside cloud only after its security review,
+so the human asks their security officer before the first deploy. Record the answer, or that
+it is still open, in the ADR.
+
+**Propose.** One message in the human's language, in plain words:
+
+- what it is and why, naming the PRD line behind it;
+- each other archetype that came close, and the fact that ruled it out;
+- the modules, the hosting and its free limits, and the warning if there is one;
+- what the human must have on this PC, with the manual's number: every archetype 01 (Git),
+  02 (GitHub), 03 (VS Code), 04 (uv); an archetype that uses pnpm 05; `pc-app-python`
+  and `pc-app-electron` 06; `mobile` 07; a web app with a database 09, and 10 when its
+  backups are kept; calling a model on this PC 11; hosting 12.
+
+After an unconditional yes, write the ADR (skill `adr`), then go to §4.
+
+## 4. Checks and Run
+
+Edit `.aigenenv/entry.md`. Every command is one line that works in Git Bash and in
+PowerShell: one of `git`, `gh`, `uv`, `uvx`, `pnpm`, `node`, with no `|`, `&&`, `>` or
+variable. `<app>` is the package name.
+
+`## Checks`, in this order. Drop a line whose folder this project will never have.
+
+| Archetype | Commands |
+|---|---|
+| `pc-app-python` | `uv run ruff check` · `uv run ruff format --check` · `uv run mypy` · `uv run pytest` |
+| `web-python` | the same four · `uv run alembic check`, when it keeps data |
+| `mobile` | `pnpm exec biome ci .` · `pnpm exec tsc --noEmit` · `pnpm test` |
+| `web-static` | `pnpm exec biome ci .` · `pnpm build`, which also checks the types · `pnpm test` |
+| `web-ts`, `pc-app-electron` | the same three · `pnpm exec playwright test` |
+| `web-api` | the `web-python` commands · the `web-ts` four with `--dir frontend`: `pnpm --dir frontend build` |
+| `agent-plugin` | `uv run scripts/check_bundle.py` · with an executable, the commands of its language above |
+| own rule | the commands its §5 and §6 name |
+
+Every archetype ends with `uv run .aigenenv/scripts/check_repo.py`.
+
+`## Run`:
+
+| Archetype | Setup | Start | Open |
+|---|---|---|---|
+| `pc-app-python` | `uv sync --locked` | `uv run <app>` | a window opens |
+| `web-python` Track A | `uv sync --locked` | `uv run streamlit run src/<app>/streamlit_app.py` | `http://localhost:8501` |
+| `web-python` Track B | `uv sync --locked` | `uv run uvicorn <app>.main:create_app --factory` | `http://localhost:8000` |
+| `web-static` | `pnpm install --frozen-lockfile` | `pnpm dev` | `http://localhost:5173` |
+| `web-ts` | `pnpm install --frozen-lockfile` | `pnpm dev` | `http://localhost:3000` |
+| `web-api` | `uv sync --locked` · `pnpm --dir frontend install --frozen-lockfile` · `pnpm --dir frontend build` | the Track B line: the server also serves the built pages | `http://localhost:8000` |
+| `pc-app-electron` | `pnpm install --frozen-lockfile` | `pnpm dev` | a window opens |
+| `mobile` | `pnpm install --frozen-lockfile` | `pnpm expo run:android` | the app opens in the emulator |
+| `agent-plugin` | none | the host's command that loads a plugin from a folder | the skill appears in the host |
+
+Where the archetype rule names a different path or command, the rule wins. These commands
+fail until the first task has made the project's configuration files; the first task's
+`Done when` includes all of them passing.
+
+Then `uv run .aigenenv/scripts/build_entry.py`, and commit `.aigenenv/entry.md`, the entry
+file and `DECISIONS.md` together: `docs(decisions): add ADR-NNNN <archetype>`.
+
+Set `state.md` `## Next` with skill `handoff` to `Start orchestrate in a new session`, with
+`Waiting on: the human runs the set-up command`. Then show the human the command: the line
+in `.aigenenv/setup-command.local.md`, with `--archetype <name>` and, if any,
+`--modules <a,b>` added. For an own rule, `--own-rule <project>` instead of both. Say:
+
+1. Close this coding agent.
+2. Paste the line in a terminal window: PowerShell on Windows, Terminal elsewhere.
+3. Read its table and answer `y`.
+4. Open the project with its shortcut and say "이어서 하자".
+
+## 5. No archetype fits
+
+Read `.aigenenv/cache/reference/project-rule.md` and follow it. The rules it names and
+`TECH_STACK.md` are in the same folder, for reading only: nothing from it is committed or
+referred to. After its §4 approval, continue with §4 here.
+
+If that folder is missing, the human runs the set-up line with nothing added and it is
+written again.
+
+## 6. A stack entry that does not fit
+
+1. State the `PRD.md` requirement, the rule's entry, and why its Default and each Alternative
+   fail. If one of them works after all, say so: nothing changes.
+2. Check a replacement at its source: licence, free for this use, last release, installable
+   inside the fence. Propose one, with what the old entry guarded against and what does that
+   now.
+3. After an unconditional yes: the ADR, and one line under `## Stack replacements` in
+   `.aigenenv/entry.md` — `<category>: <new choice> instead of <old> (ADR-NNNN)`. Rebuild the
+   entry file and commit all of it together. The rule file is not edited.
+4. In a project with its own rule, follow `project-rule.md` §5 instead (§5 above).
+
+## 7. Another agent, an update, a fence that does not start
+
+All three are the same line from `.aigenenv/setup-command.local.md`, run by the human after
+closing the coding agent:
+
+| The human wants | Added to the line |
+|---|---|
+| Another coding agent | `--agent <name>` |
+| The newest rules and skills | nothing; first, in the AIGenEnv folder, `git pull --ff-only` |
+| The settings of this PC written again, on a new PC too | nothing |
+| To work on a PC where the fence cannot run | `--not-isolated`, only after they read that every shell command will then need their yes |
+
+It refuses while files it manages have uncommitted changes, shows what it changes, and keeps
+the human's own files. The rules of an update are read by the next session, not this one.
+
+**"이어서 하자" after a change of agent.** Confirm that the previous agent's window is closed,
+that `build_entry.py --check` prints `OK` and `git status --porcelain` shows nothing
+unexplained. Uncommitted work is the human's to keep or drop. Then do what `state.md`
+`## Next` says; with no `state.md`, ask what to do.
+
+## 8. After the command
+
+In the session that starts after it, before any other work:
+
+1. `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`, and the archetype's rule is
+   in this session's context: name its first heading.
+2. `uv run --no-project .aigenenv/scripts/check_fence.py` prints `OK`. On a `DIFF` line, show
+   it to the human and stop: the fence does not hold, or it blocks what work needs. In
+   non-isolated mode, skip this.
+3. For a Python archetype whose `uv sync` fails, or leaves `.venv` without `pyvenv.cfg`:
+   remove `.venv` and run it once more. If it fails again, show the human the first error line
+   and stop.
+4. Tell the human what was set up, in their language: warnings first, then the archetype,
+   the modules, the hosting, the coding agent, and the next step in `state.md`.

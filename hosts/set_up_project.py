@@ -1,0 +1,471 @@
+"""Makes a folder an AIGenEnv project, changes its coding agent, or brings its rules up to date.
+
+The human runs this in a terminal, outside every fence: it writes the files that hold the fence up.
+
+    uv run --no-project <AIGenEnv>/hosts/set_up_project.py <project folder> --agent claude
+    uv run --no-project <AIGenEnv>/hosts/set_up_project.py <project folder> --archetype web-python --modules ai-api
+
+What is left out stays as it was. It shows every change and asks once before writing.
+"""
+
+import argparse
+import difflib
+import hashlib
+import importlib
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import fence
+import pc
+import shortcut
+from build_entry import entry_files
+from definitions import per_tier, read_definition, read_tiers
+
+HOSTS = {name: importlib.import_module(f"{name}.host") for name in ("claude", "opencode", "codex", "copilot", "antigravity")}
+COMMON_SKILLS = ("adr", "ci-setup", "diagnose", "discover", "handoff", "lockfile-conflict", "orchestrate", "try-it")
+SKILLS_FOR = {
+    "pc-app-python": ("pyside-release",),
+    "pc-app-electron": ("electron-release",),
+    "web-static": ("static-site-release",),
+    "web-python": ("python-web-release",),
+    "web-ts": ("next-web-release",),
+    "web-api": ("web-api-release",),
+    "mobile": ("expo-android-release",),
+    "agent-plugin": ("agent-plugin-release",),
+    "rag": ("rag-setup", "rag-eval"),
+}
+ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api"}
+PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
+RECORD = ".aigenenv/project.json"
+TIERS = ".aigenenv/model-tiers.local.md"
+COMMAND = ".aigenenv/setup-command.local.md"
+REFERENCE = ".aigenenv/cache/reference"
+IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/"]
+IGNORE_START, IGNORE_END = "# AIGenEnv: made on each PC", "# AIGenEnv: end"
+
+
+def git(repo: Path, *arguments: str, check: bool = True) -> str:
+    result = subprocess.run(["git", "-C", str(repo), *arguments], capture_output=True, text=True, encoding="utf-8", check=False)
+    if check and result.returncode != 0:
+        raise pc.SetupError(f"git {' '.join(arguments)}\n{result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def read_json(file: Path) -> dict:
+    if not file.is_file():
+        return {}
+    try:
+        return json.loads(file.read_text(encoding="utf-8") or "{}")
+    except ValueError as error:
+        raise pc.SetupError(f"JSON으로 읽을 수 없어 고치지 않았습니다: {file}\n{error}") from error
+
+
+def load_project(repo: Path) -> pc.Project:
+    record = read_json(repo / RECORD)
+    if not record:
+        raise pc.SetupError(f"AIGenEnv 프로젝트가 아닙니다: {repo}")
+    project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
+    here = read_json(project.private / "here.json")
+    return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule, here.get("isolated", True))
+
+
+def check_folder(repo: Path) -> None:
+    if pc.WINDOWS and repo.is_relative_to(pc.HOME.parent):
+        raise pc.SetupError(f"Windows에서는 사용자 폴더 아래에 프로젝트를 둘 수 없습니다. C:\\projects\\{repo.name} 처럼 정해 주세요.")
+    if repo == pc.AIGENENV or repo.is_relative_to(pc.AIGENENV) or pc.AIGENENV.is_relative_to(repo):
+        raise pc.SetupError("AIGenEnv 폴더 안이나 위가 아니라 그 옆에 두세요.")
+    if repo.is_dir() and any(repo.iterdir()) and not (repo / ".git").exists():
+        raise pc.SetupError(f"비어 있지 않은데 git 저장소가 아닙니다. 새 폴더를 쓰거나 먼저 git으로 관리하세요: {repo}")
+    if (repo / ".git").is_file():
+        raise pc.SetupError(f"작업용 폴더입니다. 원래 저장소에서 실행하세요: {repo}")
+
+
+def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
+    """The project as it will be, and the coding agent it had."""
+    record = read_json(repo / RECORD)
+    agent = arguments.agent or record.get("agent")
+    if not agent:
+        raise pc.SetupError(f"코딩 에이전트를 정해 주세요: --agent {' / '.join(HOSTS)}")
+    archetype = arguments.archetype or record.get("archetype", "")
+    own_rule = arguments.own_rule or record.get("own_rule", "")
+    if arguments.archetype:
+        own_rule = ""
+    if arguments.own_rule:
+        archetype = ""
+        if not (repo / "rules" / f"{own_rule}.md").is_file():
+            raise pc.SetupError(f"프로젝트의 룰 파일이 없습니다: rules/{own_rule}.md")
+    modules = record.get("modules", [])
+    if arguments.modules is not None:
+        modules = [f"module-{name.removeprefix('module-')}" for name in arguments.modules.split(",") if name]
+    for module in list(modules):
+        partner = ALWAYS_WITH.get(module.removeprefix("module-"))
+        if partner and f"module-{partner}" not in modules:
+            modules.append(f"module-{partner}")
+    if (archetype or own_rule) and "module-deployment" not in modules:
+        modules.append("module-deployment")
+    for name in [*([archetype] if archetype else []), *modules]:
+        if not (pc.AIGENENV / "rules" / f"{name}.md").is_file():
+            raise pc.SetupError(f"그런 룰이 없습니다: {name}")
+    reason = fence.problem(agent)
+    if reason and not arguments.not_isolated:
+        others = [HOSTS[name].NAME for name in HOSTS if not fence.problem(name)]
+        raise pc.SetupError(
+            f"이 PC에서 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}\n"
+            f"설치 스크립트를 실행해 고치거나, 명령마다 직접 승인하는 비격리 모드로 쓰려면 --not-isolated 를 붙이세요.\n"
+            f"이 PC에서 격리 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
+        )
+    project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
+    return project, record.get("agent", "")
+
+
+def as_text(value: object) -> str:
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
+def tier_table(project: pc.Project, previous: str) -> str:
+    kept = project.repo / TIERS
+    if project.agent == previous and kept.is_file():
+        return kept.read_text(encoding="utf-8")
+    return (pc.AIGENENV / "hosts" / project.agent / "model-tiers.md").read_text(encoding="utf-8")
+
+
+def copied_files(project: pc.Project) -> dict[str, str]:
+    """Rules, skills and scripts, as they are in AIGenEnv."""
+    host = HOSTS[project.agent]
+    names = [*COMMON_SKILLS, *SKILLS_FOR.get(project.archetype, ())]
+    for module in project.modules:
+        names += SKILLS_FOR.get(module.removeprefix("module-"), ())
+    sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
+               for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*")) if file.is_file()}
+    sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))}
+    sources |= {rule: pc.AIGENENV / rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"}
+    return {name: file.read_text(encoding="utf-8") for name, file in sources.items()}
+
+
+def command_file(project: pc.Project) -> str:
+    """The skill project-setup shows this to the human; a fenced session cannot find AIGenEnv by itself."""
+    script = Path(__file__).resolve().as_posix()
+    return f'uv run --no-project "{script}" "{project.repo.as_posix()}"\n'
+
+
+def reference_files(project: pc.Project) -> dict[str, str]:
+    """What writing the project's own rule needs, until an archetype makes it unnecessary."""
+    if project.archetype:
+        return {}
+    sources = [*sorted((pc.AIGENENV / "rules").glob("*.md")), pc.AIGENENV / "TECH_STACK.md",
+               pc.AIGENENV / "skills" / "project-setup" / "project-rule.md"]
+    return {f"{REFERENCE}/{file.name}": file.read_text(encoding="utf-8") for file in sources}
+
+
+def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
+    """Files that hold this PC's paths or models. Not committed."""
+    host = HOSTS[project.agent]
+    files = {TIERS: tiers, COMMAND: command_file(project), **reference_files(project)}
+    files |= {name: as_text(value) for name, value in host.files(project).items()}
+    if host.MODEL_PER_FILE:
+        for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
+            for definition in per_tier(read_definition(source), read_tiers(tiers)):
+                name, text = host.agent_file(definition, project)
+                files[name] = text
+    return files
+
+
+def ignore_file(repo: Path, local: list[str]) -> str:
+    file = repo / ".gitignore"
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    before, _, rest = text.partition(f"{IGNORE_START}\n")
+    after = rest.partition(f"{IGNORE_END}\n")[2]
+    present = {*before.splitlines(), *after.splitlines()}
+    lines = [line for line in [*IGNORED, *(f"/{name}" for name in local if not name.startswith((TIERS, COMMAND, REFERENCE)))] if line not in present]
+    if before and not before.endswith("\n"):
+        before += "\n"
+    return before + "\n".join([IGNORE_START, *lines, IGNORE_END]) + "\n" + after
+
+
+def package_settings(project: pc.Project) -> dict[str, str]:
+    """A newly published package version waits 7 days before a project uses it."""
+    files = {}
+    repo = project.repo
+    if project.archetype in PNPM:
+        file = repo / "pnpm-workspace.yaml"
+        text = file.read_text(encoding="utf-8") if file.is_file() else ""
+        if not re.search(r"^minimumReleaseAge:", text, flags=re.MULTILINE):
+            files[file.name] = f"{text.rstrip()}\nminimumReleaseAge: 10080 # minutes, 7 days\n".lstrip()
+    if project.archetype in ("pc-app-python", "web-python"):
+        file = repo / "pyproject.toml"
+        if not file.is_file():
+            name = re.sub(r"[^a-z0-9]+", "-", repo.name.lower()).strip("-") or "app"
+            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\nexclude-newer = "7 days"\n'
+        else:
+            text = file.read_text(encoding="utf-8")
+            if "exclude-newer" not in text:
+                line = '[tool.uv]\nexclude-newer = "7 days"\n'
+                files[file.name] = text.replace("[tool.uv]\n", line, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{line}"
+    return files
+
+
+def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
+    repo, host = project.repo, HOSTS[project.agent]
+    files = copied_files(project)
+    entry = repo / ".aigenenv" / "entry.md"
+    files[".aigenenv/entry.md"] = (
+        entry.read_text(encoding="utf-8") if entry.is_file()
+        else (pc.AIGENENV / "hosts" / "entry.md").read_text(encoding="utf-8").replace("{name}", repo.name)
+    )
+    for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
+        name, text = host.agent_file(read_definition(source), project)
+        files[name] = text
+    files |= package_settings(project)
+    files[".gitignore"] = ignore_file(repo, local)
+    return files
+
+
+def with_entry_and_record(project: pc.Project, files: dict[str, str]) -> dict[str, str]:
+    own = project.repo / "rules" / f"{project.own_rule}.md"
+    texts = files | ({f"rules/{project.own_rule}.md": own.read_text(encoding="utf-8")} if project.own_rule else {})
+    entry = entry_files(texts, project.agent, project.rules)
+    files = files | entry
+    record = {
+        "agent": project.agent, "archetype": project.archetype, "modules": list(project.modules),
+        "own_rule": project.own_rule, "rules": project.rules,
+        "aigenenv_commit": git(pc.AIGENENV, "rev-parse", "HEAD", check=False) or "unknown",
+        "files": {name: digest(text) for name, text in sorted(files.items()) if name not in NOT_OURS and name not in entry},
+        "made_from_entry": sorted(entry),
+    }
+    return files | {RECORD: as_text(record)}
+
+
+# The project's own files, to which only a few lines are added.
+NOT_OURS = (".gitignore", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def on_disk(file: Path) -> str | None:
+    return file.read_text(encoding="utf-8") if file.is_file() else None
+
+
+def merge(own: object, ours: object) -> object:
+    """Ours is added to what the human had: lists grow, other values of ours win."""
+    if isinstance(own, dict) and isinstance(ours, dict):
+        return own | {name: merge(own.get(name), value) for name, value in ours.items()}
+    if isinstance(own, list) and isinstance(ours, list):
+        return own + [value for value in ours if value not in own]
+    return ours
+
+
+def outside_files(project: pc.Project) -> dict[Path, str]:
+    """This person's settings and this project's private files, neither in the repository."""
+    host = HOSTS[project.agent]
+    files = {path: as_text(value) for path, value in host.private_files(project).items()}
+    files[project.private / "here.json"] = as_text({"repo": str(project.repo), "isolated": project.isolated})
+    for path, ours in host.user_files(project).items():
+        files[path] = as_text(merge(read_json(path), ours))
+    if project.agent == "codex":
+        path, text = host.user_text(project, on_disk(pc.HOME / ".codex" / "config.toml") or "")
+        files[path] = text
+    return files
+
+
+class Plan:
+    """Every file this run writes or removes, compared with what is there now."""
+
+    def __init__(self, project: pc.Project, previous: str) -> None:
+        self.project = project
+        repo = project.repo
+        tiers = tier_table(project, previous)
+        self.local = local_files(project, tiers)
+        self.committed = with_entry_and_record(project, committed_files(project, list(self.local)))
+        self.outside = outside_files(project)
+        record = read_json(repo / RECORD)
+        self.known = record.get("files", {})
+        self.ours = [*self.known, *record.get("made_from_entry", [])]
+        old_local = local_files(load_project(repo), on_disk(repo / TIERS) or "") if record else {}
+        wanted = {**self.committed, **self.local}
+        self.removed = [name for name in [*self.ours, *old_local] if name not in wanted and (repo / name).is_file()]
+        self.changed = {name: text for name, text in wanted.items() if on_disk(repo / name) != text}
+        self.changed_outside = {path: text for path, text in self.outside.items() if on_disk(path) != text}
+
+    def edited_by_hand(self) -> list[str]:
+        names = [name for name in [*self.changed, *self.removed] if name in self.known]
+        texts = {name: on_disk(self.project.repo / name) for name in names}
+        return [name for name, text in texts.items() if text is not None and digest(text) != self.known[name]]
+
+    def in_the_way(self) -> list[str]:
+        """Files of the human's own at a path we need: never overwritten."""
+        repo = self.project.repo
+        return [name for name in self.changed
+                if name not in self.ours and name not in NOT_OURS and name not in self.local and name != RECORD and (repo / name).is_file()]
+
+    def show(self) -> None:
+        repo, project = self.project.repo, self.project
+        print(f"프로젝트: {repo}")
+        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '비격리 모드: 명령마다 직접 승인'})")
+        print(f"룰: {', '.join(project.rules)}")
+        print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
+        rows: dict[tuple[str, str], int] = {}
+        for name in self.changed:
+            action = "고침" if (repo / name).is_file() else "새로 만듦"
+            rows[group(name), action] = rows.get((group(name), action), 0) + 1
+        for name in self.removed:
+            rows[group(name), "지움"] = rows.get((group(name), "지움"), 0) + 1
+        for (kind, action), count in rows.items():
+            print(f"  {action:<6} {count:>3}개  {kind}")
+        for path in self.changed_outside:
+            print(f"  {'고침' if path.is_file() else '새로 만듦':<6}   PC  {path}")
+        edited = self.edited_by_hand()
+        if edited:
+            print("\n주의: 아래 파일은 준비 뒤에 고친 흔적이 있고, AIGenEnv의 내용으로 바뀝니다. 고친 내용은 git 기록에 남아 있습니다.")
+            print("".join(f"  {name}\n" for name in edited), end="")
+
+    def show_differences(self) -> None:
+        for name, text in self.changed.items():
+            before = on_disk(self.project.repo / name) or ""
+            print("".join(difflib.unified_diff(before.splitlines(True), text.splitlines(True), name, name)))
+
+    def write(self) -> None:
+        repo = self.project.repo
+        for name in self.removed:
+            (repo / name).unlink()
+            remove_empty_folders((repo / name).parent, repo)
+        for name, text in self.changed.items():
+            write_file(repo / name, text)
+        for path, text in self.changed_outside.items():
+            backup = path.with_name(f"{path.name}.before-aigenenv")
+            if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
+                backup.write_bytes(path.read_bytes())
+            write_file(path, text)
+        for folder in (self.project.temporary, pc.COMMAND_LOG):
+            folder.mkdir(parents=True, exist_ok=True)
+
+
+def group(name: str) -> str:
+    if name.endswith("SKILL.md") or "/skills/" in name:
+        return "스킬"
+    if "/agents/" in name:
+        return "역할별 에이전트 정의"
+    if name == "GLOBAL_RULES.md" or "rules/" in name:
+        return "룰"
+    if name.startswith(".aigenenv/scripts/"):
+        return "점검 스크립트"
+    if name.startswith(REFERENCE):
+        return "프로젝트 룰을 쓸 때 보는 자료"
+    return name
+
+
+def write_file(file: Path, text: str) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8", newline="\n")
+
+
+def remove_empty_folders(folder: Path, repo: Path) -> None:
+    while folder != repo and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent
+
+
+def set_author(repo: Path) -> None:
+    """A fenced command may be unable to read the human's own git settings, so the author goes in the repository."""
+    for name, question in (("user.name", "커밋에 적을 이름"), ("user.email", "커밋에 적을 이메일")):
+        if git(repo, "config", "--local", name, check=False):
+            continue
+        value = git(repo, "config", name, check=False) or input(f"{question}: ").strip()
+        if not value:
+            raise pc.SetupError(f"{question}이(가) 필요합니다.")
+        git(repo, "config", "--local", name, value)
+
+
+def commit(plan: Plan, previous: str) -> None:
+    repo, project = plan.project.repo, plan.project
+    names = [name for name in [*plan.changed, *plan.removed] if name in plan.committed or name in plan.ours]
+    if not names:
+        return
+    git(repo, "add", "--all", "--", *names)
+    if not git(repo, "diff", "--cached", "--name-only", "--", *names):
+        return
+    if previous and previous != project.agent:
+        message = f"chore: switch coding agent from {previous} to {project.agent}"
+    elif previous:
+        message = "chore: update AIGenEnv rules, skills and scripts"
+    else:
+        message = "chore: set up AIGenEnv"
+    git(repo, "commit", "--quiet", "-m", message, "--", *names)
+    print(f"커밋함: {git(repo, 'log', '-1', '--format=%h %s')}")
+
+
+def log(plan: Plan) -> None:
+    now = datetime.now().astimezone()
+    lines = [f"{now.isoformat(timespec='seconds')} set_up_project {plan.project.repo} agent={plan.project.agent} isolated={plan.project.isolated}"]
+    lines += [f"  written {name}" for name in plan.changed] + [f"  removed {name}" for name in plan.removed]
+    lines += [f"  written {path}" for path in plan.changed_outside]
+    pc.PRIVATE.mkdir(exist_ok=True)
+    with (pc.PRIVATE / f"install-{now:%Y-%m-%d}.log").open("a", encoding="utf-8") as file:
+        file.write("\n".join(lines) + "\n")
+
+
+def confirm(plan: Plan) -> bool:
+    while True:
+        answer = input("\n이대로 바꿀까요? (y: 예 / n: 아니오 / d: 바뀌는 내용 보기) ").strip().lower()
+        if answer == "d":
+            plan.show_differences()
+        elif answer in ("y", "n"):
+            return answer == "y"
+
+
+def run(arguments: argparse.Namespace) -> None:
+    repo = Path(arguments.project).expanduser().resolve()
+    check_folder(repo)
+    project, previous = choose(arguments, repo)
+    plan = Plan(project, previous)
+    in_the_way = plan.in_the_way()
+    if in_the_way:
+        raise pc.SetupError("이미 있는 파일과 겹쳐서 아무것도 바꾸지 않았습니다. 옮기거나 이름을 바꾼 뒤 다시 하세요: " + ", ".join(in_the_way))
+    if (repo / ".git").exists():
+        dirty = git(repo, "status", "--porcelain", "--", *plan.ours, *NOT_OURS)
+        if dirty:
+            raise pc.SetupError(f"커밋하지 않은 변경이 있습니다. 먼저 커밋하거나 되돌리세요.\n{dirty}")
+    plan.show()
+    if previous and previous != project.agent:
+        print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
+    if not arguments.yes and not confirm(plan):
+        print("아무것도 바꾸지 않았습니다.")
+        return
+    repo.mkdir(parents=True, exist_ok=True)
+    if not (repo / ".git").exists():
+        git(repo, "init", "--quiet", "--initial-branch=main")
+    set_author(repo)
+    plan.write()
+    commit(plan, previous)
+    log(plan)
+    if not arguments.no_shortcut:
+        print(f"바로가기: {shortcut.make(project)}")
+    print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
+
+
+def parse(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("project")
+    parser.add_argument("--agent", choices=list(HOSTS))
+    chosen = parser.add_mutually_exclusive_group()
+    chosen.add_argument("--archetype")
+    chosen.add_argument("--own-rule", help="a project with no archetype: the name of its rules/<name>.md")
+    parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
+    parser.add_argument("--not-isolated", action="store_true", help="a PC that cannot run the fence: the human approves every command")
+    parser.add_argument("--yes", action="store_true", help="write without asking")
+    parser.add_argument("--no-shortcut", action="store_true")
+    return parser.parse_args(arguments)
+
+
+if __name__ == "__main__":
+    try:
+        run(parse(sys.argv[1:]))
+    except pc.SetupError as error:
+        sys.exit(f"오류: {error}")

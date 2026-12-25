@@ -621,7 +621,7 @@ x64</pre>숫자는 달라도 됩니다. <code>Command 'code' not found</code>가
     <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>끝낼 때는 에이전트를 먼저 끄고(끄는 법은 매뉴얼 00) VS Code를 닫습니다. VS Code를 닫으면 그 안의 터미널과 에이전트도 함께 꺼집니다.</li>
   </ol>
   <div class="note"><b>작업 갈래의 변경은 여기 안 보일 수 있습니다</b>
-    에이전트는 프로젝트 옆의 작업 폴더(<code>&lt;프로젝트&gt;.worktrees</code>)에서 일합니다. 그래서 병합하기 전에는 프로젝트 폴더의 소스 제어에 아무것도 안 보이는 것이 정상입니다. 병합 전에 바뀐 파일을 보려면 터미널에서 <code>git diff --stat main task/<span class="ph">&lt;번호&gt;</span></code>를 씁니다(<a href="01-git.html#commands">매뉴얼 01</a>).</div>
+    에이전트는 프로젝트 옆의 작업 폴더(<code>&lt;프로젝트&gt;.worktrees</code>)에서 일합니다. 그래서 병합하기 전에는 프로젝트 폴더의 소스 제어에 아무것도 안 보이는 것이 정상입니다. builder가 일을 마친 뒤 병합 전에 바뀐 파일을 보려면 터미널에서 <code>git diff --stat main task/<span class="ph">&lt;번호&gt;</span></code>를 씁니다(<a href="01-git.html#commands">매뉴얼 01</a>).</div>
   <label class="check"><input type="checkbox" data-check="flow-read"> 문서 미리 보기와 터미널 하나 더 열기를 해 봤다</label>
 
   <h3>업데이트</h3>

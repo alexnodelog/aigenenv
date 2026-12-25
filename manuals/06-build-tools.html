@@ -296,8 +296,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <h3 id="who">프로젝트별로 필요한지</h3>
   <table>
     <tr><th>만드는 것</th><th>C 컴파일러</th><th>포장 도구</th></tr>
-    <tr><td>PC 앱 (파이썬)</td><td>필요 없음</td><td><b>필요</b></td></tr>
-    <tr><td>PC 앱 (파이썬) + AI 모델을 앱 안에서 직접 실행</td><td><b>개발 첫날부터 필요</b>. 모델 실행 부품(llama-cpp-python)을 설치할 때 컴파일합니다.</td><td><b>필요</b></td></tr>
+    <tr><td>PC 앱 (파이썬)</td><td>필요 없음. AI를 쓰는 앱도 같습니다. AI 모델은 앱이 아니라 모델 앱이나 서버가 돌립니다.</td><td><b>필요</b></td></tr>
     <tr><td>PC 앱 (Electron)</td><td>보통 필요 없음. 데이터베이스 부품(better-sqlite3)의 완성본이 내 PC용으로 없을 때만</td><td>필요 없음. 프로젝트가 스스로 받습니다.</td></tr>
     <tr><td>웹, 모바일, 에이전트 플러그인</td><td>필요 없음</td><td>필요 없음</td></tr>
   </table>
@@ -310,7 +309,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <ol>
     <li><b>받는 사람이 아무것도 설치하지 않게.</b> 파이썬, uv, 패키지 없이 <code>setup.exe</code>만 실행하면 앱이 켜집니다.</li>
     <li><b>설치·제거를 Windows 방식대로.</b> 압축 파일로 주면 받는 사람이 풀 위치를 정하고 바로가기를 만들어야 합니다. Inno Setup은 시작 메뉴 등록과 제거까지 만들어 줍니다.</li>
-    <li><b>C 컴파일러는 부품 때문에.</b> AI 모델을 앱 안에서 직접 돌리는 부품은 완성본이 아니라 소스로 받아 내 PC에서 컴파일합니다. 이 부품을 쓰지 않으면 컴파일러도 필요 없습니다.</li>
+    <li><b>C 컴파일러는 부품 때문에.</b> 쓰려는 부품의 완성본이 내 PC용으로 없으면 소스로 받아 내 PC에서 컴파일해야 합니다. 이런 일은 드물고, 에이전트가 필요하다고 할 때만 설치합니다.</li>
   </ol>
   <div class="note"><b>만든 앱의 코드는 꺼내 볼 수 있습니다</b>
     PyInstaller는 코드를 숨겨 주지 않습니다. 앱을 받은 사람이 마음먹으면 코드를 볼 수 있으므로 <b>암호나 키를 코드에 넣지 않습니다</b>. 코드를 꼭 숨겨야 하는 앱이라면 시작할 때 <span class="where w-chat">에이전트 채팅</span>에 말합니다. 다른 빌드 도구(Nuitka)를 검토합니다.</div>
@@ -318,7 +317,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <h3 id="license">Windows: 설치하기 전에 사용 조건을 확인합니다</h3>
   <p>두 도구 모두 돈을 내지 않고 내려받을 수 있지만, 누구나 조건 없이 쓸 수 있는 것은 아닙니다. (2026년 12월 확인)</p>
   <div class="note"><b>Visual Studio Build Tools (C 컴파일러)</b>
-    마이크로소프트의 <a href="https://visualstudio.microsoft.com/downloads/">내려받기 화면</a>에는 "내 프로젝트에 쓰는 <b>오픈소스 부품을 빌드할 때를 빼고</b>, 유효한 Visual Studio 라이선스가 필요하다"고 적혀 있습니다. AIGenEnv에서는 이 도구로 <b>오픈소스 부품만</b>(llama-cpp-python, better-sqlite3) 컴파일하므로 라이선스 없이 쓸 수 있습니다. 회사나 기관이어도 같습니다. 직접 짠 C·C++ 코드를 컴파일하는 데 쓰려면 라이선스를 따로 확인합니다.</div>
+    마이크로소프트의 <a href="https://visualstudio.microsoft.com/downloads/">내려받기 화면</a>에는 "내 프로젝트에 쓰는 <b>오픈소스 부품을 빌드할 때를 빼고</b>, 유효한 Visual Studio 라이선스가 필요하다"고 적혀 있습니다. AIGenEnv에서는 이 도구로 <b>오픈소스 부품만</b>(예: better-sqlite3) 컴파일하므로 라이선스 없이 쓸 수 있습니다. 회사나 기관이어도 같습니다. 직접 짠 C·C++ 코드를 컴파일하는 데 쓰려면 라이선스를 따로 확인합니다.</div>
   <div class="note"><b>Inno Setup</b>
     만든 곳은 영리 목적 사용자(연 매출 5천 달러를 넘는 회사와 프리랜서)에게 라이선스 구입을 <b>요청</b>하면서, "엄격한 의무는 아니다"라고 적고 있습니다. 비영리 사용자에게는 요청하지 않습니다. 기관은 따로 적혀 있지 않습니다. <a href="https://jrsoftware.org/isorder.php">구입 안내(영문)</a></div>
   <p>PyInstaller와 Linux의 도구들은 업무용이나 판매용 앱을 만들 때도 무료입니다.</p>
@@ -350,8 +349,8 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 
       <div class="step">
         <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-ps">PowerShell 일반 창</span></div>
-        <p>프로젝트가 파이썬 PC 앱으로 정해지면 project-setup이 한 줄 명령을 보여 줍니다. 그것을 붙여 넣으면 내 앱에 필요한 도구만 설치됩니다. 설치 전 안내 표를 보고 승인합니다.</p>
-        <p>C 컴파일러까지 설치하면 몇 GB를 내려받습니다. 끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다. VS Code 터미널이라면 VS Code 전체를 닫고 다시 엽니다.</p>
+        <p>프로젝트가 파이썬 PC 앱으로 정해지면 project-setup이 한 줄 명령을 보여 줍니다. 그것을 붙여 넣으면 Inno Setup이 설치됩니다. 설치 전 안내 표를 보고 승인합니다. C 컴파일러는 이 스크립트가 설치하지 않습니다.</p>
+        <p>끝나면 <b>PowerShell 창을 닫고 새로 연 뒤</b> ①을 다시 합니다. VS Code 터미널이라면 VS Code 전체를 닫고 다시 엽니다.</p>
       </div>
 
       <div class="step">
@@ -369,7 +368,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
       </div>
 
       <div class="step">
-        <div class="step-head"><h4>④ C 컴파일러 직접 설치 (필요한 앱이고, 스크립트가 실패했을 때만)</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="step-head"><h4>④ C 컴파일러 직접 설치 (에이전트가 필요하다고 할 때만)</h4><span class="where w-ps">PowerShell 일반 창</span></div>
         <p>C 드라이브에 <b>20GB</b>쯤 비어 있는지 먼저 봅니다. 한 줄 전체를 붙여 넣습니다.</p>
         <div class="code"><pre>winget install --id Microsoft.VisualStudio.BuildTools --exact --source winget --override "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --addProductLang En-us"</pre></div>
         <div class="expect">관리자 승인 창이 뜨면 "예"를 누릅니다. 내려받기·설치 막대가 있는 창이 열리고 저절로 닫힙니다. 인터넷 속도에 따라 수십 분 걸릴 수 있습니다. 그동안 PowerShell 창은 멈춘 것처럼 보이지만 정상입니다.</div>
@@ -432,7 +431,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 
       <div class="step">
         <div class="step-head"><h4>② 설치 스크립트로 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
-        <p>프로젝트가 파이썬 PC 앱으로 정해지면 project-setup이 보여 주는 한 줄을 붙여 넣습니다. 끝나면 ①을 다시 합니다.</p>
+        <p>프로젝트가 파이썬 PC 앱으로 정해지면 project-setup이 보여 주는 한 줄을 붙여 넣습니다. <code>binutils</code>와 Qt 라이브러리가 설치됩니다. 끝나면 ①을 다시 합니다.</p>
       </div>
 
       <div class="step">
@@ -543,7 +542,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
   <ol class="timeline">
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"설치 파일을 만들어 줘"라고 합니다. 프로젝트의 첫 작업이면 에이전트가 먼저 제안합니다.</li>
     <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>3절 ①과 같은 방법으로 도구가 있는지 봅니다. 없으면 무엇이 없는지 말하고 멈춥니다. 사람이 이 매뉴얼로 설치한 뒤 "설치했어"라고 하면 이어 갑니다.</li>
-    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>빌드합니다. 작은 앱은 1분 안에 끝나고, AI 부품이 든 앱은 더 걸립니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>빌드합니다. 작은 앱은 1분 안에 끝나고, 문서 검색처럼 큰 부품이 든 앱은 더 걸립니다.</li>
     <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>만든 앱을 스스로 시험하게 하고, 통과하면 설치 파일로 묶습니다. 결과는 <code>dist</code> 폴더에 생깁니다.
       <div class="expect">Windows는 <code><span class="ph">&lt;앱&gt;</span>-<span class="ph">&lt;버전&gt;</span>-setup.exe</code>, Linux는 <code><span class="ph">&lt;앱&gt;</span>-<span class="ph">&lt;버전&gt;</span>-x86_64.AppImage</code>, macOS는 <code><span class="ph">&lt;앱&gt;</span>-<span class="ph">&lt;버전&gt;</span>-macos.zip</code></div></li>
     <li><span class="who you">사람</span> <span class="where w-gui">Windows 화면</span><br>파일 탐색기에서 <code>dist</code> 폴더의 <code>setup.exe</code>를 더블클릭해 <b>직접 설치하고 켜 봅니다</b>. 개발 중에 켜 본 것과 다를 수 있어서입니다(아이콘이나 자료 파일이 빠지는 일이 흔합니다). 파란 "Windows의 PC 보호" 창이 뜨면 <a href="#t-smart">트러블슈팅</a>을 봅니다. Linux는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 <code>./dist/<span class="ph">&lt;파일 이름&gt;</span>.AppImage</code>로 켭니다.</li>
@@ -652,9 +651,9 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 
   <h3>패키지를 설치하다가 컴파일러가 필요하다고 할 때</h3>
 
-  <details class="trouble"><summary>uv sync 중 CMAKE_C_COMPILER not set / Failed building llama-cpp-python</summary><div class="body"><dl>
-    <dt>원인</dt><dd>AI 모델 실행 부품은 내 PC에서 컴파일해 설치합니다. 컴파일러가 없거나, Windows SDK 없이 컴파일러만 있습니다.</dd>
-    <dt>해결</dt><dd><a href="#install">3절</a> ①의 C 컴파일러 확인을 통과하는지, 위 표의 Windows SDK가 있는지 보고, 창과 에이전트를 새로 연 뒤 다시 합니다. 처음에는 몇 분 걸립니다. 인터넷에서 이미 컴파일된 파일을 찾아 넣지 않습니다. 룰에서 금지입니다.</dd>
+  <details class="trouble"><summary>uv sync 중 CMAKE_C_COMPILER not set / Failed building wheel / Microsoft Visual C++ 14.0 or greater is required</summary><div class="body"><dl>
+    <dt>원인</dt><dd>설치하려는 부품의 완성본이 이 PC나 이 파이썬 버전용으로 없어서 소스를 컴파일하려는 것입니다. AIGenEnv가 기본으로 쓰는 부품에서는 나오지 않아야 합니다.</dd>
+    <dt>해결</dt><dd>컴파일러부터 설치하지 말고 <span class="where w-chat">에이전트 채팅</span>에 "이 부품의 완성본이 이 PC와 파이썬 버전용으로 있는지 확인해 줘. 없으면 다른 부품이 있는지도 봐 줘"라고 합니다. 꼭 그 부품이어야 할 때만 <a href="#install">3절</a>의 C 컴파일러를 설치합니다. 인터넷에서 출처를 모르는 완성본을 찾아 넣지 않습니다.</dd>
   </dl></div></details>
 
   <details class="trouble"><summary>Electron 앱에서 node-gyp … Could not find any Visual Studio installation to use<span class="os-chip">Windows</span></summary><div class="body"><dl>
@@ -673,7 +672,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
       <tr><td><code>jrsoftware.org</code>, <code>github.com</code></td><td>Inno Setup</td></tr>
       <tr><td><code>archive.ubuntu.com</code>, <code>security.ubuntu.com</code></td><td>Linux 도구</td></tr>
     </table>
-    Inno Setup을 설치할 수 없다면 설치 파일은 GitHub의 컴퓨터에서만 만듭니다. <span class="where w-chat">에이전트 채팅</span>에 "내 PC에는 포장 도구를 설치할 수 없어. 설치 파일은 GitHub Actions에서만 만들자"라고 합니다. C 컴파일러를 설치할 수 없으면 AI 모델을 앱 안에서 돌리는 앱은 이 PC에서 개발할 수 없습니다.</dd>
+    Inno Setup을 설치할 수 없다면 설치 파일은 GitHub의 컴퓨터에서만 만듭니다. <span class="where w-chat">에이전트 채팅</span>에 "내 PC에는 포장 도구를 설치할 수 없어. 설치 파일은 GitHub Actions에서만 만들자"라고 합니다.</dd>
   </dl></div></details>
 </section>
 
@@ -681,7 +680,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
 <section class="card" id="remove">
   <h2><span class="num">7</span>제거</h2>
   <div class="note"><b>지워도 되는 때</b>
-    코딩 에이전트와 격리 장치는 이 도구들을 쓰지 않으므로 지워도 멈추지 않습니다. PC 앱을 더 만들지 않거나 용량이 모자랄 때 지웁니다. 이미 만들어 나눠 준 앱도 그대로 동작합니다. 단, <b>AI 모델을 직접 실행하는 프로젝트</b>는 부품을 다시 설치할 때 컴파일러가 또 필요합니다.</div>
+    코딩 에이전트와 격리 장치는 이 도구들을 쓰지 않으므로 지워도 멈추지 않습니다. PC 앱을 더 만들지 않거나 용량이 모자랄 때 지웁니다. 이미 만들어 나눠 준 앱도 그대로 동작합니다. 단, C 컴파일러로 부품을 설치한 프로젝트는 그 부품을 다시 설치할 때 컴파일러가 또 필요합니다.</div>
 
   <div class="tabs" data-tabs>
     <div class="tab-bar" role="tablist"></div>

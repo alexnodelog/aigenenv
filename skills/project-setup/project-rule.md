@@ -15,7 +15,8 @@ MUST hold everything an agent needs, with no reference to files the project does
 2. Web search must be available: every fact in the rule is checked at its source. If it is
    not, tell the human that nothing in the rule can be checked, and ask whether to write it
    with every fact marked unverified in the ADR, or to stop.
-3. **Structure:** `rules/pc-app-python.md` in the AIGenEnv repository. Every archetype rule
+3. **Structure:** `pc-app-python.md` in `.aigenenv/cache/reference/`, where every rule and
+   `TECH_STACK.md` are for reading. Every archetype rule
    follows its section structure, and it alone decides section numbers, titles and order.
    §2 below lists what to answer in each of those sections; it is not a second structure.
 4. **Content example:** the one archetype rule nearest to the project — first the same way
@@ -94,7 +95,7 @@ produced them, and edits nothing.
      deploys, reaches an outside service, uses a credential, costs money or sends a message
      is not run: it is `not checked`, and the human decides;
    - a reference: a named file exists in the project, and a named skill is at
-     `.claude/skills/<name>/SKILL.md`. Any reference to AIGenEnv or `TECH_STACK.md` is wrong.
+     the coding agent's skills folder (`.claude/skills/<name>/SKILL.md` under Claude Code). Any reference to AIGenEnv or `TECH_STACK.md` is wrong.
 3. **Check the rule as a whole:** no two entries contradict each other — the same tool both
    Default and Prohibited, a runtime rule the build cannot satisfy, a layout the tests cannot
    reach — and every section of the structure is present, in order, empty ones with a reason.
@@ -121,7 +122,8 @@ commit.
    checked commit, the approved commit and the commit holding both files are the same SHA;
    otherwise it is not an approval. Record it with skill `handoff`. A change after that
    commit needs a new check and a new approval.
-3. Then `project-setup` adds `@rules/<project>.md` to `CLAUDE.md`.
+3. Then `project-setup` §4 continues: the human runs the set-up line with `--own-rule <project>`,
+   which brings the rule into the entry file.
 
 ## 5. A new entry later
 

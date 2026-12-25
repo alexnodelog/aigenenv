@@ -1,0 +1,2 @@
+[permissions.aigenenv.filesystem]
+":minimal" = "read"
