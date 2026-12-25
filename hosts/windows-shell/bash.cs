@@ -114,15 +114,7 @@ static class FenceShell
         string line = Environment.CommandLine.TrimStart();
         int end = line.StartsWith("\"") ? line.IndexOf('"', 1) + 1 : (line + " ").IndexOf(' ');
         var start = new ProcessStartInfo(Path.Combine(git, "bash.exe"), line.Substring(end).TrimStart());
-        start.UseShellExecute = false; // same window, input and output
-        try
-        {
-            using (var process = Process.Start(start))
-            {
-                process.WaitForExit();
-                return process.ExitCode;
-            }
-        }
+        try { return Relay(start, true); }
         catch (System.ComponentModel.Win32Exception error) { return Refuse(error.Message); }
     }
 
@@ -130,17 +122,24 @@ static class FenceShell
     {
         string unixFile = "/" + Char.ToLowerInvariant(file[0]) + file.Substring(2).Replace('\\', '/');
         var start = new ProcessStartInfo(srt, "--settings \"" + settings + "\" bash " + (login ? "-l " : "") + unixFile);
+        start.WorkingDirectory = Environment.CurrentDirectory;
+        // With WSL installed, System32\bash.exe would be found first.
+        start.EnvironmentVariables["PATH"] = git + ";" + Environment.GetEnvironmentVariable("PATH");
+        return Relay(start, false);
+    }
+
+    static int Relay(ProcessStartInfo start, bool withInput)
+    {
         start.UseShellExecute = false;
         start.CreateNoWindow = true; // the VS Code panel has no console, and a black window would flash up
         start.RedirectStandardInput = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;
-        start.WorkingDirectory = Environment.CurrentDirectory;
-        // With WSL installed, System32\bash.exe would be found first.
-        start.EnvironmentVariables["PATH"] = git + ";" + Environment.GetEnvironmentVariable("PATH");
         using (var process = Process.Start(start))
         {
-            process.StandardInput.Close();
+            Stream input = process.StandardInput.BaseStream;
+            if (withInput) Console.OpenStandardInput().CopyToAsync(input).ContinueWith(copied => { var seen = copied.Exception; try { input.Close(); } catch (IOException) { } });
+            else input.Close();
             Task output = process.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
             Task errors = process.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError());
             process.WaitForExit();

@@ -51,7 +51,9 @@ def settings(project: pc.Project) -> dict[str, object]:
             "autoAllowBashIfSandboxed": True,
             "allowUnsandboxedCommands": False,
             "filesystem": {
-                "denyRead": [str(pc.HOME)],
+                # On macOS a folder closed here stays closed, the project in it too. There
+                # blockReadsOutsideWorkingDirectories alone closes the home folder.
+                **({} if pc.MACOS else {"denyRead": [str(pc.HOME)]}),
                 "allowRead": [str(project.repo), str(project.worktrees)],
                 "allowWrite": [str(project.worktrees)],
                 "denyWrite": [str(project.repo / path) for path in guarded],
