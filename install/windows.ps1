@@ -149,7 +149,7 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
     if ($wrapped) {
         $srt = ((Get-PackageVersion $Versions.srt.package) -eq $Versions.srt.version) -and (Test-SandboxAccount) -and ((Test-Path "$Programs\localhost-open") -ne [bool]$CloseLocalhost)
         $rows.Add((New-Row 'srt' '격리 장치 srt' $Versions.srt.version '에이전트의 명령이 내 파일을 못 보게 함' 'npm install, srt windows-install' $srt 'Windows 계정 srt-sandbox와 방화벽 규칙을 만듦. 격리 안에서 이 PC의 localhost에 접속할 수 있음'))
-        $rows.Add((New-Row 'wrapper' '셸 감싸기 프로그램' $Release '에이전트의 명령을 격리 장치로 넘김' '이 PC에서 컴파일' $false '이 PC의 에이전트는 AIGenEnv 프로젝트 폴더에서만 명령을 실행함(아래 주의)'))
+        $rows.Add((New-Row 'wrapper' '셸 감싸기 프로그램' $Release '에이전트의 명령을 격리 장치로 넘김' '이 PC에서 컴파일' $false 'AIGenEnv 프로젝트 폴더에서만 격리를 걺(아래 주의)'))
     }
     if ('copilot' -in $Chosen) {
         $have = (Test-Path "$Programs\pwsh\pwsh.exe") -and (Get-Content -LiteralPath $Record -ErrorAction SilentlyContinue) -contains "powershell|$($Versions.powershell.version)"
@@ -188,11 +188,10 @@ function Show-Cautions([string[]]$Chosen) {
     Write-Host ''
     Write-Host '알아 둘 것' -ForegroundColor Yellow
     if ('claude' -in $Chosen) {
-        Write-Host '- 프로젝트를 준비하면 이 계정의 Claude Code는 AIGenEnv 프로젝트 폴더에서만 셸 명령을 실행합니다. 다른 폴더에서는 명령이 거부됩니다.'
-        Write-Host '  지금 다른 일에 Claude Code를 쓰고 있다면 먼저 확인하세요.'
+        Write-Host '- Claude Code의 격리는 AIGenEnv로 준비한 프로젝트 폴더에만 걸립니다. 다른 폴더에서는 설치 전처럼 명령마다 승인을 묻고 격리 없이 실행합니다.'
     }
     if ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' }) {
-        Write-Host '- 관리 설정 때문에 이미 쓰던 Codex, Copilot, Antigravity도 격리를 끌 수 없게 됩니다.'
+        Write-Host '- Codex, Copilot, Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다.'
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
@@ -434,11 +433,13 @@ function Add-CodexProfile([string]$Home_) {
     # The managed file allows only this profile, and Codex does not start where the name is unknown.
     $file = Join-Path $env:USERPROFILE '.codex\config.toml'
     $now = if (Test-Path $file) { [IO.File]::ReadAllText($file) } else { '' }
-    if ($now.Contains('[permissions.aigenenv.filesystem]')) { return }
+    if ($now.Contains('[permissions.elsewhere]')) { return }
     if ($now -and -not (Test-Path "$file.before-aigenenv")) { Copy-Item -LiteralPath $file -Destination "$file.before-aigenenv" }
     New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
-    $ours = [IO.File]::ReadAllText((Join-Path $Home_ 'hosts\codex\user-config.toml'))
-    [IO.File]::WriteAllText($file, ("$($now.TrimEnd())`n`n$ours").TrimStart(), $Utf8)
+    # In TOML what belongs to no table comes first, so our first line goes above the person's own settings.
+    $default, $profiles = [IO.File]::ReadAllText((Join-Path $Home_ 'hosts\codex\user-config.toml')).Replace("`r`n", "`n") -split "`n`n", 2
+    if ($now -match '(?m)^\s*default_permissions') { $default = '' }
+    [IO.File]::WriteAllText($file, "$default`n`n$($now.Trim())`n`n$profiles".TrimStart(), $Utf8)
 }
 
 function Install-Skill([string[]]$Chosen, [string]$Home_) {

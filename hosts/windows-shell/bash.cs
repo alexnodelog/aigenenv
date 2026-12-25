@@ -1,5 +1,6 @@
 // AIGenEnv Windows shell wrapper. It stands where a coding agent expects Git Bash and runs each
-// command inside srt. If the fence cannot run, the command does not run.
+// command inside srt. If the fence cannot run, the command does not run. Only a session that has nothing to
+// do with an AIGenEnv project gets the real Git Bash: the setting that names this program applies to every folder.
 // Compiled by install/windows.ps1 with PowerShell 5.1 Add-Type, so the language is C# 5.
 using System;
 using System.Collections;
@@ -25,6 +26,10 @@ static class FenceShell
 
     static int Main(string[] args)
     {
+        string git = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "bin");
+        string repo = FindProject(Environment.CurrentDirectory);
+        // A project's session has the variable, so a command that left the project's folder is refused below.
+        if (repo == null && String.IsNullOrEmpty(Environment.GetEnvironmentVariable("AIGENENV_AGENT"))) return RunGitBash(git);
         if (args.Length == 1 && args[0] == "--version") args = new[] { "-c", "bash --version" };
         bool hasCommand = false, login = false;
         for (int i = 0; i < args.Length - 1; i++)
@@ -39,8 +44,6 @@ static class FenceShell
 
         string programs = Directory.GetParent(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\')).FullName;
         string srt = Path.Combine(programs, "agents", "srt.cmd");
-        string repo = FindProject(Environment.CurrentDirectory);
-        string git = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "bin");
         if (!File.Exists(srt)) return Refuse("srt is not installed: " + srt);
         if (repo == null) return Refuse("not a folder of an AIGenEnv project set up on this PC: " + Environment.CurrentDirectory);
         string settings = FenceSettings(repo);
@@ -104,6 +107,23 @@ static class FenceShell
     {
         Console.Error.WriteLine("aigenenv: command not run, the fence is not available (" + why + ")");
         return Refused;
+    }
+
+    static int RunGitBash(string git)
+    {
+        string line = Environment.CommandLine.TrimStart();
+        int end = line.StartsWith("\"") ? line.IndexOf('"', 1) + 1 : (line + " ").IndexOf(' ');
+        var start = new ProcessStartInfo(Path.Combine(git, "bash.exe"), line.Substring(end).TrimStart());
+        start.UseShellExecute = false; // same window, input and output
+        try
+        {
+            using (var process = Process.Start(start))
+            {
+                process.WaitForExit();
+                return process.ExitCode;
+            }
+        }
+        catch (System.ComponentModel.Win32Exception error) { return Refuse(error.Message); }
     }
 
     static int Run(string srt, string settings, string git, string file, bool login)

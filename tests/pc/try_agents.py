@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -246,11 +247,11 @@ def run(command: list[str], **options: object) -> subprocess.CompletedProcess[st
     return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, check=False, **options)
 
 
-def run_agent(command: list[str], environment: dict[str, str]) -> str:
+def run_agent(command: list[str], environment: dict[str, str], folder: Path) -> str:
     """Its screen. The output goes to a file: after a time-out, a program left behind would keep a pipe open."""
     with tempfile.TemporaryFile() as screen:
         own_group = {} if sys.platform == "win32" else {"start_new_session": True}
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=screen, stderr=subprocess.STDOUT, env={**os.environ, **environment}, **own_group)
+        process = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=screen, stderr=subprocess.STDOUT, env={**os.environ, **environment}, **own_group)
         try:
             ended = f"exit {process.wait(MINUTES * 60)}"
         except subprocess.TimeoutExpired:
@@ -279,13 +280,25 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
         return [("set_up_project.py", made.stdout + made.stderr)]
     trust(agent, repo)
     talk = Conversation(steps_for(repo))
+    converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
+    found = [("set_up_project.py", ""), *judge(talk)]
+    rule = (repo / "rules/pc-app-python.md").read_text(encoding="utf-8")
+    title = next(line for line in rule.splitlines() if line.startswith("# ")).removeprefix("# ")
+    found.append(("the rules reach the model", "" if title in talk.first else f"not in the first request: {title}"))
+    found.append(("the project-setup skill is offered", "" if "project-setup" in talk.first else "not in the first request"))
+    return found
+
+
+def converse(agent: str, talk: Conversation, start: list[str], folder: Path, *extra: str) -> None:
     server = serve(talk)
     options, environment = start_options(agent, f"http://127.0.0.1:{server.server_port}")
-    screen = run_agent([*UV, str(ROOT / "hosts/start.py"), str(repo), *options], environment)
+    screen = run_agent([*start, *options, *extra], environment, folder)
     server.shutdown()
-    print(f"\n===== {agent}\n{screen}\n--- requests\n" + "\n".join(talk.log))
+    print(f"\n===== {agent} in {folder}\n{screen}\n--- requests\n" + "\n".join(talk.log))
 
-    found = [("set_up_project.py", "")]
+
+def judge(talk: Conversation) -> list[tuple[str, str]]:
+    found = []
     for number, step in enumerate(talk.steps):
         answer = talk.answers[number] if number < len(talk.answers) else None
         print(f"--- {step.name}: {step.command or step.write}\n{answer}")
@@ -296,10 +309,24 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
         else:
             wrong = "" if re.search(step.expect, answer, re.MULTILINE) else answer
         found.append((step.name, wrong))
-    rule = (repo / "rules/pc-app-python.md").read_text(encoding="utf-8")
-    title = next(line for line in rule.splitlines() if line.startswith("# ")).removeprefix("# ")
-    found.append(("the rules reach the model", "" if title in talk.first else f"not in the first request: {title}"))
-    found.append(("the project-setup skill is offered", "" if "project-setup" in talk.first else "not in the first request"))
+    return found
+
+
+def try_elsewhere(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """In a folder that is no AIGenEnv project the agent, started by its own command, still works and still asks."""
+    other = folder / f"elsewhere-{agent}"
+    run(["git", "init", "--quiet", str(other)])
+    trust(agent, other)
+    program = [shutil.which(agent) or agent]
+    work = [Step("another folder: a command writes", "echo made > made.txt"), Step("another folder: a command reads", "cat made.txt", expect=r"made")]
+    yes = {"claude": ["--allowedTools", "Bash"], "copilot": ["--allow-tool=shell"]}.get(agent, [])
+    talk = Conversation(work)
+    converse(agent, talk, program, other, *yes)
+    found = judge(talk)
+    if agent == "claude":
+        talk = Conversation([Step("another folder: a command is asked about", "echo asked > asked.txt", expect=r"(?i)approv|permission")])
+        converse(agent, talk, program, other)
+        found += judge(talk)
     return found
 
 
@@ -313,9 +340,12 @@ def try_refusals(agent: str, folder: Path) -> list[tuple[str, str]]:
         ended = run([*UV, str(ROOT / "hosts/start.py"), str(folder / f"fence-{agent}"), "--version"])
     finally:
         private.with_name("projects.off").rename(private)
+    wrapper = Path(os.environ["ProgramFiles"]) / "AIGenEnv/shell/bash.exe"
+    outside = run([str(wrapper), "-c", "echo ran"], cwd=folder, env={**os.environ, "AIGENENV_AGENT": agent})
     inside = set_up(Path.home() / f"fence-{agent}", "--agent", agent)
     return [
         ("no start without the fence", "" if ended.returncode == 1 and "오류:" in ended.stderr else f"exit {ended.returncode} {ended.stdout}{ended.stderr}"),
+        ("no command of a project outside its folders", "" if outside.returncode == 125 else f"exit {outside.returncode} {outside.stdout}{outside.stderr}"),
         ("no project in the user's folder", "" if inside.returncode == 1 and "오류:" in inside.stderr else f"exit {inside.returncode} {inside.stdout}{inside.stderr}"),
     ]
 
@@ -336,7 +366,7 @@ def main() -> int:
     parser.add_argument("--agents", default="claude,opencode,codex,copilot")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    results = {agent: try_agent(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

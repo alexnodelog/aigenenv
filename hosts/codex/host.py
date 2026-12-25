@@ -12,8 +12,8 @@ MODEL_PER_FILE = True
 GUARDED = [".codex", ".agents/skills"]
 RULES_LIMIT = 512 * 1024  # bytes of AGENTS.md; Codex's own limit of 32 KiB would cut the rules
 
-# The managed requirements file (install script) allows only the profile aigenenv, and Codex does not start
-# where that name is undefined: before the folder is trusted, and in every other folder.
+# The managed requirements file (install script) allows only the profiles aigenenv and elsewhere, and Codex does not
+# start where those names are undefined: before the folder is trusted, and in every other folder.
 USER_PROFILE = Path(__file__).with_name("user-config.toml").read_text(encoding="utf-8")
 USER_WINDOWS = '[windows]\nsandbox = "mxc"\n'
 
@@ -89,8 +89,11 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
     """Adds what is missing to the user's config.toml, which Codex itself also writes to."""
     parts = [own.rstrip()]
     if project.isolated:
-        if "[permissions.aigenenv.filesystem]" not in own:
-            parts.append(USER_PROFILE.rstrip())
+        default, profiles = USER_PROFILE.split("\n\n", 1)
+        if "default_permissions" not in own:
+            parts.insert(0, default)  # in TOML what belongs to no table comes first
+        if "[permissions.elsewhere]" not in own:
+            parts.append(profiles.rstrip())
         if pc.WINDOWS and "[windows]" not in own:
             parts.append(USER_WINDOWS.rstrip())
     return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
