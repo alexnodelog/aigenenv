@@ -121,11 +121,27 @@ def anthropic_events(talk: Conversation, request: dict) -> list[dict]:
     ]
 
 
+def still_running(answer: str) -> int:
+    """Codex answers after 30 seconds at the latest, and then gives a number to ask again with. 0 when it is done."""
+    found = re.search(r"Process running with session ID (\d+)", answer)
+    return int(found[1]) if found else 0
+
+
 def openai_events(talk: Conversation, request: dict) -> list[dict]:
-    answers = [plain(item.get("output", "")) for item in request["input"] if item.get("type", "").endswith("_call_output")]
-    call = next_call(talk, request, answers)
+    outputs = [plain(item.get("output", "")) for item in request["input"] if item.get("type", "").endswith("_call_output")]
+    answers: list[str] = []
+    for number, output in enumerate(outputs):
+        if number and still_running(outputs[number - 1]):
+            answers[-1] += f"\n{output}"
+        else:
+            answers.append(output)
+    session = still_running(outputs[-1]) if outputs else 0
+    call = None if session else next_call(talk, request, answers)
     number = time.time_ns()
-    if not call:
+    if session:
+        item = {"type": "function_call", "id": f"fc_{number}", "call_id": f"call_{number}", "name": "write_stdin",
+                "arguments": json.dumps({"session_id": session, "chars": "", "yield_time_ms": 30_000}), "status": "completed"}
+    elif not call:
         item = {"type": "message", "id": f"msg_{number}", "role": "assistant", "status": "completed",
                 "content": [{"type": "output_text", "text": "done", "annotations": []}]}
     elif call[0].get("type") == "custom":

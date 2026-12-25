@@ -22,7 +22,7 @@ case "$(uname -s)" in
   Darwin)
     system=darwin script=macos.sh tools=pnpm,age
     # What a person has after xcode-select --install. GitHub's PC has the whole of Xcode, whose git is slow in a fence.
-    [ ! -d /Library/Developer/CommandLineTools ] || sudo xcode-select --switch /Library/Developer/CommandLineTools ;;
+    [ ! -x /Library/Developer/CommandLineTools/usr/bin/xcrun ] || sudo xcode-select --switch /Library/Developer/CommandLineTools ;;
   *) system=linux script=linux.sh tools=pnpm,pyside,postgresql,age ;;
 esac
 say "## $(uname -sr)"
