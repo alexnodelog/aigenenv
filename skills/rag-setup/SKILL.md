@@ -1,6 +1,6 @@
 ---
 name: rag-setup
-description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch and check the shipped OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the permission-filtered vector query, read HWP and HWPX files with their tables, notes and pictures, convert HWP 3 and distribution files, run parsers in watched child processes, install the network guard, and put all of it into the PyInstaller build, --self-check and CI. Use when the first document-search task of a project starts (stage S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
+description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch the OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the vector query, read HWP and HWPX files with their tables, notes and pictures, convert HWP 3 and distribution files, run parsers in watched child processes, install the network guard, and put it into the build, --self-check and CI. Use before a document-search project is planned, or when the planner returns BLOCKED for a missing "Evaluation:" or "Advanced:" line; when its first task starts (S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
 ---
 
 # rag-setup
@@ -13,7 +13,7 @@ project; this file names none.
 The code below was run on Linux with Python 3.12. On another OS the self-check (§9) is what
 shows that it works.
 
-At the start of stage S0 do §11 first.
+At the start of a project do §11 first.
 
 ## 1. Add the dependencies
 
@@ -597,13 +597,63 @@ In the archetype's `--self-check` (or smoke test), in its temporary directory:
 
 ## 11. Start of the project (S0)
 
-Before the first line of search code:
+Steps 1 and 2 come before the plan is written, because the answers decide its tasks; the orchestrator asks. Steps 3
+and 4 come before the first line of search code:
 
 1. Ask whether answer quality is to be measured, with the explanation in skill `rag-eval` §7, and write
-   `Evaluation: yes` or `Evaluation: none` into `DECISIONS.md`.
-2. Copy this table into `DECISIONS.md`, whatever the answer was. Fill in "The project's" now, or at the stage in the
+   `Evaluation: yes` or `Evaluation: none` into `DECISIONS.md`. On `none`: `rag_eval/` and its documents are not
+   made; what rule §4 states is built as stated; the chosen advanced techniques are built, and on once
+   their tests pass; agentic search runs only when the user switches it on; training is not started;
+   `README.md` and the app's information screen say that answer quality was not measured. Measuring can
+   start at any later time.
+2. Ask which advanced techniques the app gets, in the human's language, and write `Advanced: all` or the chosen names
+   into `DECISIONS.md`:
+
+   ```
+   Basic search is always built: search by word and by meaning (hybrid search), ranking (reranking),
+   answers with sources.
+   Which of these shall be added? They are built after the basic search, one after another.
+
+   1. Contextual Retrieval, RAPTOR: a short note on every passage so that it is found more easily, and
+      summaries for questions about a whole subject
+   2. OCR, layout analysis: reads scanned documents and pages in columns
+   3. Vision model descriptions: puts pictures and charts into words so that they can be found
+   4. Knowledge graph, GraphRAG: questions about how people, projects and rules are connected
+   5. Table query: totals and statistics from tables, calculated by code
+   6. CAG (whole document): reads one chosen document from start to end instead of pieces of it
+   7. Agentic search: for hard questions the AI searches several times by itself
+   8. SPLADE, ColBERT, ColPali: further search methods that find what the basic one misses
+   9. Code search (syntax tree): finds functions and who calls them; only when the app is meant for it
+
+   Extras. A does not include them; name their numbers if you want them:
+   10. CRAG web search: when the documents do not hold the answer, searches the internet. Your question is
+       sent outside; you see it and confirm each time
+   11. Docling: a tool that reads many file formats. Good at tables and layout, but makes the app much larger, and
+       does not read HWP. It can also be used only while building, to compare with
+   12. RAGAS: a tool that scores answers during development. Not part of the finished app
+   13. Replicas, partitions, sharding: spreads a server app over several machines for very many documents or users
+   14. KV cache on disk: with number 6, a long document is not read again after the model app was closed. The
+       contents of the document then stay on the disk until it is deleted
+
+   A. All of 1 to 9 that fit this app (recommended). Building takes longer. On a PC without a graphics card some
+      are slow, so the app shows the expected time first, and each can be switched off.
+   B. Only some of them. You can answer with the numbers alone, for example "1, 2, 5".
+   C. Basic search first. Any of them can be added later.
+   ```
+
+   Numbers alone mean B. B without numbers: ask once more, only for the numbers. "All except 8" is understood too.
+   Every S7 and S10 technique of rule §4.14 belongs to a number: late chunking to 1; a document-reading model to 2;
+   community summaries and graph query to 4; the others stand in the list by name.
+   Show 10 only when `PRD.md` lets questions leave, 12 only with `Evaluation: yes`, 13 only for a server app, 14 only together with 6; keep the numbers.
+   "A and 12" is a valid answer. An extra is adopted by its ADR (skill `adr`).
+   Repeat in one line, before writing it down, what is built and what is not. With A, name whatever `PRD.md` has no
+   use for (code search in an app without source code) and write it as `Advanced: all except <names>`.
+   Scanned documents named in `PRD.md` always add number 2. Parent and child passages and the check of
+   passage quality (S7) are part of the basic search. A technique not chosen keeps its port.
+   Training a model (RAFT, Self-RAG, Search-R1; stage S13) is not on this list: it needs evaluation results first.
+3. Copy this table into `DECISIONS.md`, whatever the answers were. Fill in "The project's" now, or at the stage in the
    last column, before code of that stage uses it.
-3. Write `config.py` from it, and the test of rule §6 that compares the two.
+4. Write `config.py` from it, and the test of rule §6 that compares the two.
 
 | Setting | Start | Tuned at |
 |---|---|---|
@@ -628,5 +678,6 @@ Before the first line of search code:
 | Disk reserve; hardware profile | The project's | S11 |
 | Condition for a new default; pass marks | The project's, before the run | S0 |
 
-"Tuned at" is where an evaluation may change the value. Without evaluation the start value stays. `PRD.md` or the
+"Tuned at" is where an evaluation may change the value. Without evaluation the start value stays. With a graphics card or on a
+server, candidate counts, token budget and rounds are tuned again. `PRD.md` or the
 human can set any of them at any time.

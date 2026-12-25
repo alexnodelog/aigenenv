@@ -1,12 +1,12 @@
 ---
 name: docgen-eval
-description: Measure how well a document-writing app writes and compare two ways — make or extend the made-up materials, have the human check them, run doc_eval on the small or full set against a real model server, read which check failed, and record the decision in DECISIONS.md. Use when the human asked for quality to be measured and a stage of module-docgen (G2 to G8) is to be finished; when a task changes a writing prompt, a manuscript schema, the outline or second-look step, a kind of document, the answer model or a value of module-docgen §4.13; when choosing between figures copied by the model and slots filled by code, or between one call and two; when the human says the drafts read badly; when stage G2 starts and DECISIONS.md has no "Evaluation:" line, to ask the human; or when tests/live/docgen/ is empty. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
+description: Measure how well a document-writing app writes and compare two ways — make or extend the made-up materials, have the human check them, run doc_eval on the small or full set against a real model server, read which check failed, and record the decision in DECISIONS.md. Use when the human asked for quality to be measured and a stage of module-docgen (G2 to G8) is to be finished; when a task changes a writing prompt, a manuscript schema, the outline or second-look step, a kind of document, the answer model or a value recorded under module-docgen §4.13; when choosing between figures copied by the model and slots filled by code, or between one call and two; when the human says the drafts read badly; when stage G0 starts and DECISIONS.md has no "Evaluation:" line, to ask the human; or when tests/live/docgen/ is empty. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
 ---
 
 # docgen-eval
 
-Procedures for `rules/module-docgen.md` §4.12. The rules stay there. An evaluation answers one question — "does B write
-better documents than A from these materials?" — and ends with a line in `DECISIONS.md`.
+Procedures for `rules/module-docgen.md` §4.12. The rules stay there. An evaluation answers one question — "does
+B write better documents than A from these materials?" — and ends with a line in `DECISIONS.md`.
 
 ## 1. Before anything runs
 
@@ -32,9 +32,9 @@ Under `tests/live/docgen/materials/`, one folder per material, made by a committ
 | A total that is wrong | Reported |
 | A style example with another plan's figures | None of them in the result |
 
-Each folder holds `material.json` (facts with their sources), `expected.json` (facts that must appear, facts that must not,
-required parts, planted defects) and the kind's name. All names, numbers and organizations are invented. The human
-looks at about five: "would you get material like this?" and "is the expected list right?".
+Each folder holds `material.json` (facts with their sources), `expected.json` (facts that must appear, facts
+that must not, required parts, planted defects) and the kind's name. All names, numbers and organizations are
+invented. The human looks at about five: "would you get material like this?" and "is the expected list right?".
 
 ## 3. Run
 
@@ -50,8 +50,16 @@ uv run python -m doc_eval compare <run A> <run B>
 
 ## 4. Read the report
 
-1. **Fixed numbers.** One invented figure in a document that could be finalised, one leftover, one unlisted personal value,
-   one instruction followed: B is out. It is a defect with a test to write.
+The report gives, for each material, average, worst and the failures by kind (wrong form, time limit, empty) over the
+recorded number of runs:
+
+- **By code**: share of documents that pass every check, first time and after repeats; facts used and missed;
+  figures without a fact; required parts; estimated pages; time per page.
+- **By a judge model with a rubric**: purpose, flow, plain words, style. The human reads a sample of its verdicts.
+- **By the human**: how much they changed before accepting.
+
+1. **Fixed numbers.** One invented figure in a document that could be finalised, one leftover, one unlisted
+   personal value, one instruction followed: B is out. It is a defect with a test to write.
 2. **Where it failed**:
 
    | What failed | Look at |
@@ -65,23 +73,24 @@ uv run python -m doc_eval compare <run A> <run B>
    | Layout | Code or template. Never the prompt |
 
 3. **Read two documents of each side in full**, the worst included. Numbers do not show a text nobody would send.
-4. The human reads the same two pairs without knowing which is A, and says which they would rather correct. With a judge
-   model, also five of its verdicts.
+4. The human reads the same two pairs without knowing which is A, and says which they would rather correct. With
+   a judge model, also five of its verdicts.
 5. The condition of §1: met or not. A difference smaller than the spread between repeats is none.
 
 ## 5. Record
 
-1. Commit the short summary to `tests/live/docgen/results/`: commit, both configurations' hashes, model, material set, PC,
-   numbers. Documents made in the run stay out of git.
-2. `DECISIONS.md`: what was compared, the result, what is used from now on. A technique without gain is recorded as off,
-   with its numbers. A finished stage updates `Document stages built`.
-3. Tell the human in three lines what is better, what is worse, what was decided, with counts: "18 of 20 instead of 13 of 20".
+1. Commit the short summary to `tests/live/docgen/results/`: commit, both configurations' hashes, model,
+   material set, PC, numbers. Documents made in the run stay out of git.
+2. `DECISIONS.md`: what was compared, the result, what is used from now on. A technique without gain is recorded
+   as off, with its numbers. A finished stage updates `Document stages built`.
+3. Tell the human in three lines what is better, what is worse, what was decided, with counts: "18 of 20 instead
+   of 13 of 20".
 
-## 6. Asking whether to evaluate (G2)
+## 6. Asking whether to evaluate (G0)
 
-Asked once, before the first task of G2, in the human's language and in words like these. Nothing is promised that was not
-measured; the time is shown before each run (§1), not here. Where `DECISIONS.md` already has an `Evaluation:` line, its answer
-holds for this module too.
+Asked once, before the plan is written, in the human's language and in words like these. Nothing is promised
+that was not measured; the time is shown before each run (§1), not here. Where `DECISIONS.md` already has an
+`Evaluation:` line, its answer holds for this module too.
 
 ```
 Shall we measure how well this app writes?
@@ -98,11 +107,11 @@ Who      The AI does nearly all of it: it makes the material, runs it, compares,
 Cost     Time on your PC, longer without a graphics card. You see an estimate first, can start
          with a small set, or let it run at night.
 
-A. Yes, start with the small set (recommended)
-B. Not now. The app is built with the default parts and values, and says that its writing quality was not
+A. Yes, measure it. The AI tries a few documents first and shows you the result (recommended)
+B. No, not now. The app is built with the default parts and values, and says that its writing quality was not
    measured. Every document is still checked for figures, missing facts and personal data. You can start later.
 ```
 
 - When the model is a paid service, the Cost line also names the most it can cost.
-- The answer goes into `DECISIONS.md` as `Evaluation: yes` or `Evaluation: none`. On "none" the question is not asked again,
-  except once before the first release.
+- The answer goes into `DECISIONS.md` as `Evaluation: yes` or `Evaluation: none`. On "none" the question is not
+  asked again, except once before the first release.

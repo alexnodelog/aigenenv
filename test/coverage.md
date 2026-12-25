@@ -1,6 +1,6 @@
 # 시험 항목과 절차 대조표
 
-`REMAINING_WORK.md` 4절의 항목을 어디서 시험하는지. 9-1 뒤의 재시험은 GitHub의 자동 시험(`.github/workflows/pc.yml`)이 하고, 사람이 할 것은 [업무 PC에서 사람이 확인할 것](installed.md)에 있다. **지금**은 손으로 만든 설정으로 순서 4에서, **9-1 뒤**는 설치
+`REMAINING_WORK.md` 4절의 항목을 어디서 시험하는지. 9-1 뒤의 재시험은 GitHub의 자동 시험(`.github/workflows/pc.yml`)이 하고, 사람이 할 것은 [내 PC에서 사람이 확인할 것](installed.md)에 있다. **지금**은 손으로 만든 설정으로 순서 4에서, **9-1 뒤**는 설치
 스크립트·project-setup이 있어야 할 수 있어 재시험 때 한다.
 
 ## A. 공통

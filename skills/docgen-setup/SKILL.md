@@ -1,17 +1,80 @@
 ---
 name: docgen-setup
-description: Add document writing to a project under module-docgen — install and pin python-hwpx and python-docx with the update check off, prepare and check an organization's HWPX template with slots and sample paragraphs, write the HWPX writer adapter, dates, money and particles in Korean form, safe saving, the preview, and the PyInstaller build and --self-check lines. Use when the first document-writing task of a project starts (stage G0); when a template or form is added or changed; when python-hwpx, python-docx or rhwp-python is added or upgraded; when editing adapters/hwpx_writer.py, template_intake.py, preview_rhwp.py or docgen/forms.py; or when Hangul says a produced file is damaged, a table runs off the page, a slot stays unfilled, or the preview shows blanks instead of Korean.
+description: Add document writing to a project under module-docgen — install and pin python-hwpx and python-docx with the update check off, prepare and check an organization's HWPX template with slots and sample paragraphs, write the HWPX writer adapter, dates, money and particles in Korean form, safe saving, the preview, and the PyInstaller build and --self-check lines. Use when a project that writes documents starts (stage G0), before its plan, to ask about evaluation and extra jobs and to copy the starting values; when the planner returns BLOCKED for a missing "Evaluation:" or "Advanced documents:" line; when a template or form is added or changed; when python-hwpx, python-docx or rhwp-python is added or upgraded; when editing adapters/hwpx_writer.py, template_intake.py, preview_rhwp.py or docgen/forms.py; or when Hangul says a produced file is damaged, a table runs off the page, a slot stays unfilled, or the preview shows blanks instead of Korean.
 ---
 
 # docgen-setup
 
-Procedures for `rules/module-docgen.md` §2, §4.2, §4.6, §4.9 and §5. The rules stay there; this file says how. Pin every
-version exactly in the project; this file names none.
+Procedures for `rules/module-docgen.md` §2, §4.2, §4.6, §4.9, §4.13 and §5. The rules stay there; this file says
+how. Pin every version exactly in the project; this file names none.
 
-The code below was run on Linux with python-hwpx 7.4.0. No result was opened in Hangul there: §7 is what shows
+The code below was run on Linux with python-hwpx 7.4.0. No result was opened in Hangul there: §8 is what shows
 that it works for this project.
 
-## 1. Add the dependencies
+## 1. Start of the project (G0)
+
+Steps 1 and 2 come before the plan is written, because the answers decide its tasks; the orchestrator asks. Step
+3 comes before the first line of code.
+
+1. Unless `DECISIONS.md` has an `Evaluation:` line: ask whether writing quality is to be measured, with the
+   explanation in skill `docgen-eval` §6, and write `Evaluation: yes` or `Evaluation: none`.
+2. Ask what the app gets beyond the basics, in the human's language, each line as "term: plain words", and write
+   `Advanced documents: all` or the chosen names. `all` means
+   every line of the first list. What the app leaves out of it, and why, is told in one line and recorded.
+
+   ```
+   Always built: one kind of document written from your notes, in your organization's form, with every figure checked.
+   Which of these shall be added? They are built afterwards, one after another.
+
+   - Material from files or search (RAG): facts are taken from your files or from document search, not only typed notes
+   - Style examples (few-shot): new documents follow the wording of earlier ones you accepted, and learn your corrections
+   - Outline by the model: for a long document the AI proposes the table of contents, and you change it
+   - Self-review and rewrite: the AI reads its draft again and repairs weak parts (takes about three times as long)
+   - Best of several (best-of-N): a part is written several times and the best is kept (takes several times as long)
+   - Two models: a larger model plans and reviews, a small one writes
+   - Form filling: the blanks of a given form are filled in; a scanned form can be read
+   - Revising: chosen parts of an existing document are changed, the rest stays as it was
+   - More kinds of document (multi-template): report, official letter, minutes, ...; one made from another
+   - Mail merge (batch): one document per row of a list, for example 200 notices
+   - Export to Word, Markdown, ODT: the same text as another kind of file
+   - Charts and picture descriptions: a chart drawn from your table; a caption proposed for a picture
+
+   Only when you name them, because each has a cost of its own:
+   - Preview inside the app (rhwp-python): shows the pages without Hangul; adds a large part, not the exact pages
+   - PDF by the app: quick, but line and page breaks can differ from Hangul's own PDF
+   - Old `.hwp` output (experimental): some of the layout can be lost; you open each kind in Hangul first
+   - Spelling check by a website: the text leaves your PC, so not for internal documents
+
+   A. All of the first list that fit this app (recommended). Building takes longer. On a PC without a graphics card some are slow, so
+      the app shows the expected time first, and each can be switched off.
+   B. Only these: ...
+   C. The basics first. Any of them can be added later.
+   ```
+
+3. Copy this table into `DECISIONS.md`, whatever the answers were, and write `config.py` from it. Fill in "The
+   project's" before code uses it.
+
+| Setting | Start |
+|---|---|
+| Repeats after a failed manuscript | 2 |
+| Look at the meaning of each sentence | On, one call per part |
+| Rounds of the second look; versions per part | 1; 1 |
+| Facts in one call; sentences asked for in one call | 8; 5 |
+| Share of the model's context for one call; longest wait to read it; first budget | Half; 60 seconds; 2,000 tokens |
+| Randomness (temperature) | 0.3 |
+| Length from which a model proposes an outline | 5 pages |
+| Style examples per part | 3 |
+| Runs per material | 3 |
+| "Nearly the same" sentences; identical run reported as copied | 0.9; 40 characters |
+| Pages, longest title, item, table per kind | The kind's |
+| Template and form size; time and memory of the child | The project's |
+| Drafts kept | `PRD.md` |
+| Date, money, unit forms; item marks; word list's place | The organization's |
+| Condition for a new default; pass marks | The project's, before the run |
+
+Without evaluation the start value stays. `PRD.md` or the human can set any of them at any time.
+
+## 2. Add the dependencies
 
 Adding a dependency is approved by the human first (`GLOBAL_RULES.md` §4). Only what the current stage needs:
 
@@ -22,14 +85,14 @@ Adding a dependency is approved by the human first (`GLOBAL_RULES.md` §4). Only
 | G6 | `uv add "python-docx==<version>"` |
 
 - The import name is `hwpx`. The package named `hwpx` on PyPI is another one.
-- Read the licence of the added version:
-  `uv run python -c "import importlib.metadata as m; print(m.metadata('python-hwpx').get('License-Expression'))"` prints
-  `Apache-2.0`.
+- Read the licence of the added version: `uv run python -c "import importlib.metadata as m;
+  print(m.metadata('python-hwpx').get('License-Expression'))"` prints `Apache-2.0`.
 - Before writing code against it, read the two documents it ships: `api-index` (every public name) and
-  `known-traps`, with `hwpx.capabilities.contract_document("<name>")`. Names from memory are often from before version 7.
+  `known-traps`, with `hwpx.capabilities.contract_document("<name>")`. Names from memory are often from before
+  version 7.
 - In tests and in the app, `warnings` from the library are errors to look at, not noise.
 
-## 2. Prepare a template
+## 3. Prepare a template
 
 With the human, in Hangul:
 
@@ -37,17 +100,18 @@ With the human, in Hangul:
 2. Delete the content. Keep the page setup, header and footer.
 3. Type a slot where a single value goes: `{{title}}`, `{{date}}`, `{{dept}}`. A slot may stand inside a line, a table
    cell, a header or a footer.
-4. Type `{{body}}`, aligned like body text, alone on a line where the content starts. Below it, one line per kind of paragraph, each formatted as
-   that kind should look: `{{h1}}`, `{{item1}}`, `{{item2}}`, `{{caption}}`.
+4. Type `{{body}}`, aligned like body text, alone on a line where the content starts. Below it, one line per
+   kind of paragraph, each formatted as that kind should look: `{{h1}}`, `{{item1}}`, `{{item2}}`,
+   `{{caption}}`.
 5. Add one table of two rows and two columns with the organization's borders: `{{th}}` in both cells of the first
    row, `{{td}}` in both of the second.
 6. Type each slot in one go, without changing the font in the middle: the first letter's format is used for the
    whole value.
-7. Save, and also save one empty new document as HWPX: its two script files are the "empty script" of the rule, and their
-   SHA-256 values go into `DECISIONS.md` as `empty_scripts`.
+7. Save, and also save one empty new document as HWPX: its two script files are the "empty script" of the rule,
+   and their SHA-256 values go into `DECISIONS.md` as `empty_scripts`.
 
-A template the agent makes instead (with `HwpxDocument.new()`) follows the same names and is opened by the human before it
-is used.
+A template the agent makes instead (with `HwpxDocument.new()`) follows the same names and is opened by the human
+before it is used.
 
 `adapters/template_intake.py`, called in a child process with the limits of the rule:
 
@@ -101,7 +165,7 @@ def too_wide(doc) -> list[int]:
 
 `required` and `allowed` come from the kind's definition. Two samples of one name are refused by the writer below.
 
-## 3. The writer
+## 4. The writer
 
 `adapters/hwpx_writer.py`:
 
@@ -206,20 +270,21 @@ def _height(row: list[str], widths) -> int:
     return max(lines) * line + 282
 ```
 
-- The numbers and marks (`Ⅰ.`, `가.`, `〈표 1〉`) are already in `text`: §4 makes them.
+- The numbers and marks (`Ⅰ.`, `가.`, `〈표 1〉`) are already in `text`: §5 makes them.
 - A slot split over several runs is found, because `paragraph.text` joins them. Replacing text in the XML misses it.
 - The table keeps the sample's width. For a table with one long column, weights beyond 40 change nothing.
-- Inserted rows change the row count and not the table's stored height. Without `set_row_heights` a table of six rows kept the height of two:
-  it was drawn flat, and the page estimate was one page short. `line` and `half` fit text of 10 to 11 points; a template with larger cells
-  gets its own numbers.
+- Inserted rows change the row count and not the table's stored height. Without `set_row_heights` a table of six
+  rows kept the height of two: it was drawn flat, and the page estimate was one page short. `line` and `half`
+  fit text of 10 to 11 points; a template with larger cells gets its own numbers.
 - To fill a given form (rule §4.10): `doc.fields.fill(value, name=...)`, `doc.fields.fill_cell(value, name=...)` or
   `doc.tables[n].cell(r, c).text`, then `doc.save(path, mode="patch", fallback="error")`, which refuses to rewrite the
   parts nothing changed in. `doc.tables.map()` counts tables inside cells too; pick by `doc.tables.with_nested`.
 - Page estimate: `hwpx.experimental.estimate_pages(doc)`. Read `unsupported` and `warnings` with it. Its names may
   change in any version, so only `LayoutEstimator`'s adapter uses it.
-- A Hangul chart: `doc.shapes.add_chart(chart_xml)` takes the chart part in the office standard's XML (`c:chartSpace`).
+- A Hangul chart: `doc.shapes.add_chart(chart_xml)` takes the chart part in the office standard's XML
+  (`c:chartSpace`).
 
-## 4. Korean forms
+## 5. Korean forms
 
 `docgen/forms.py`:
 
@@ -291,7 +356,7 @@ def wrong_weekdays(text: str) -> list[str]:
 After a word in Latin letters the reading is not known, so both particles appear: `AI은(는)`. The kind's word list can
 give the reading.
 
-## 5. Saving
+## 6. Saving
 
 `adapters/files.py`:
 
@@ -326,10 +391,10 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
 
 `PermissionError` in `replace` means that another program holds the file. The draft is kept and another name offered.
 
-## 6. Preview
+## 7. Preview
 
-`rhwp.Document.from_bytes(data)`, then `page_count` and `render_png(page)`, in a child process (`module-rag.md` §4.2 if copied; else a
-`spawn` child with a time and memory limit): it is native code.
+`rhwp.Document.from_bytes(data)`, then `page_count` and `render_png(page)`, in a child process (`module-rag.md`
+§4.2 if copied; else a `spawn` child with a time and memory limit): it is native code.
 
 - It draws with the fonts of this PC. When a font of the document is missing, Korean can come out blank with no
   error. Compare the fonts the document names with the installed ones first and show the missing ones; when the
@@ -337,16 +402,16 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
 - The Linux wheel of version 0.8.1 does not load without the system's freetype loaded first
   (`undefined symbol: FT_Palette_Data_Get`). Without it the app runs with no preview.
 
-## 7. Build, self-check, opening in Hangul
+## 8. Build, self-check, opening in Hangul
 
 - PyInstaller: `python-hwpx` brings its own hook; no line is needed.
 - The entry script sets `HWPX_NO_UPDATE_CHECK` before any other import, children included. A network guard, where the
   project has one, is installed first.
-- `--self-check` additions: for each shipped template `problems()` is empty; `build()` with a table of 100 rows and 5
-  columns; the bytes opened again hold every value, no slot, `too_wide()` is empty; the template's author is not in the
-  unpacked bytes.
-- Then the human opens one result per template in Hangul. AIGenEnv's own three samples show only that the method works; this shows that
-  the project's template does. Ask in their language:
+- `--self-check` additions: for each shipped template `problems()` is empty; `build()` with a table of 100 rows
+  and 5 columns; the bytes opened again hold every value, no slot, `too_wide()` is empty; the template's author
+  is not in the unpacked bytes.
+- Then the human opens one result per template in Hangul. AIGenEnv's own three samples show only that the method
+  works; this shows that the project's template does. Ask in their language:
 
   ```
   이 파일을 한글에서 열어 봐 주세요: <path>
@@ -356,7 +421,7 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
 
   Record in `DECISIONS.md`: template, library version, Hangul version, date, answer.
 
-## 8. Tests
+## 9. Tests
 
 - Import the adapter in a fresh process with name lookup replaced by a function that records and raises, with `CI` and
   `HWPX_NO_UPDATE_CHECK` removed from its environment: nothing is recorded. With `CI` set the check switches itself
@@ -366,10 +431,10 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
   30 February.
 - Templates with a memo, a script, an embedded object, a missing slot: each named.
 
-## 9. When Hangul says "damaged"
+## 10. When Hangul says "damaged"
 
-1. Did code edit XML itself? Stale line positions are the usual cause: `paragraph.clear_layout_cache()` for each paragraph
-   it touched.
+1. Did code edit XML itself? Stale line positions are the usual cause: `paragraph.clear_layout_cache()` for each
+   paragraph it touched.
 2. Does the untouched template open? If not, the template is the cause.
 3. Halve the blocks until the one that breaks is found. Make a test from it, then look in the library's known traps
    and issues.

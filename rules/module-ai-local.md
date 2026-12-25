@@ -156,6 +156,10 @@ Every rule below that a program can check has a test in §6, listed under the sa
   | `--embedding --pooling <the catalog's value>` for `embedding`; `--reranking` for `reranker` | The role. Without a pooling type the server answers 400 on `/v1/embeddings` for a file that does not name one |
   | Context size, thread count, parallel requests, `--cache-ram` | From `DECISIONS.md` |
 
+  | Passed only while the person has it switched on | Why |
+  |---|---|
+  | `--slot-save-path <the folder prompt-state>` for `answer` | A long document is not read again after a restart (§4.3) |
+
   | Never passed | Why |
   |---|---|
   | `-hf`, `--hf-repo`, `--model-url`, `--mmproj-url` and every other download option | §1 |
@@ -163,7 +167,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
   | `--tools`, `--agent`, `--mcp-servers-config`, `--mcp-servers-json`, `--ui-mcp-proxy` | They give the model a shell, files, or other programs |
   | `--models-dir`, `--models-preset`, `--service-sock` | Router mode; the socket ignores the key |
   | `--rpc`, `--media-path`, `--props` | A second listener, local files, changing settings over HTTP |
-  | `--log-prompts-dir`, `--cache-disk`, `--slot-save-path` | They write the user's text to disk |
+  | `--log-prompts-dir`, `--cache-disk` | They write the user's text to disk, where no app can delete one document's part |
   | `--sleep-idle-seconds` | It had a memory-safety flaw; stop and start the process instead |
 
 - The server's environment is built from an empty one plus the few variables the OS needs to
@@ -215,6 +219,19 @@ calls one. The rule for calling apps carries the same text. Change both or neith
 > changes, the old one stays under `previous`, still running, until the user ends it, so a
 > calling app searches its old index with `previous` while it builds the new one.
 
+The next paragraph is the same in skill `rag-techniques` §10. Change both or neither.
+
+> **Saved document state**, off until the person switches it on in the model app. The folder `prompt-state` beside
+> `endpoint.json` exists only while it is on, and that tells a calling app that it may be used. The app calls
+> `POST /slots/<n>?action=save` or `restore` on the `answer` server, with `{"filename": "<random ID>.bin"}`, and
+> sends `"id_slot": <n>` with the question. A file holds the document's text in another form. The calling app deletes
+> its file when the document is removed or changed, or its permission or sending scope changes. The model app
+> deletes every file when the person switches it off, and when the answer model or the runtime changes. A state that
+> cannot be restored is not an error: the document is read again.
+
+- The switch is off after installation. Beside it the screen says that the contents of documents stay on this PC's
+  disk while it is on, and shows how much space the files take, with a button that deletes them. The folder is open to
+  the current user only; above the recorded size the oldest files go first.
 - One provider per user. If `endpoint.json` names another app and one of its servers answers,
   this app changes nothing and says which app is serving.
 - When the app closes it sets every status to `stopped`; a crash leaves `running` behind,
@@ -332,6 +349,7 @@ missing.
 | Context size, threads, parallel requests, RAM cache, per role | §4.2 |
 | Memory reserve | §4.6 |
 | Re-verification interval | §4.6 |
+| Largest size of saved document states | §4.3 |
 | Clipboard clearing time | §4.5 |
 | OpenCode version tested | §4.5 |
 | Message wording | §4.7 |
@@ -411,6 +429,7 @@ a missing model file is a failure, never a skip.
 | §4.2 log | After a request containing a marker string, neither the marker nor the key is in any file the app writes |
 | §4.3 contract | `endpoint.json` matches its schema in each state. A reader that opens it in a loop during rewrites never sees a broken file |
 | §4.3 permissions | On Windows the access list of both files names no principal but the user, SYSTEM and Administrators; elsewhere the mode is 0600 |
+| §4.3 saved state | After installation neither the folder nor the option exists. Switching off, another answer model and another runtime each leave no file. Above the size the oldest goes. On Windows and elsewhere the folder has the permissions of `api-key` |
 | §4.4 ports | Ports are the same after a restart. A taken port changes nothing until the button is pressed, and then every place that holds it agrees |
 | §4.4 key | After Reissue, the old key gets 401, the new one works, and a caller that follows §4.3 reconnects without user action. A failure at each step leaves the old key working |
 | §4.5 screen | The key is masked at first; the clipboard is cleared after the time, and not when it holds something else |

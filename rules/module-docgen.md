@@ -16,15 +16,14 @@ prohibition sits with the rule it belongs to.
 Not this module: an app that only answers questions (`module-rag.md`); a coding agent writing this
 project's own documents; the user manual of an app.
 
-**Three layers.** §4 states the target for every step. §1 names the part that fills it. §4.13 gives the
-starting values. All of it is ready to use: an app is complete with these Defaults and values and no
+**Three layers.** §4 states the target for every step. §1 names the part that fills it. Skill `docgen-setup` §1
+gives the starting values. All of it is ready to use: an app is complete with these Defaults and values and no
 quality evaluation. Measuring (§4.12) is for a human who wants to change them.
 
 **Written for a small model on an ordinary office PC** (7 to 9 billion parameters or fewer, 16 GB, no graphics
 card): the Defaults keep each call short and leave to code all that code can do. A larger model uses the same path.
 
-**Hardware decides nothing here.** §4.14 lists every technique with its stage and what to expect. A
-project builds a technique at its stage, or leaves it out with one line in `DECISIONS.md`. An agent never
+**Hardware decides nothing here.** §4.14 lists every technique with its stage and what to expect. An agent never
 drops one because the development PC is small, and the app never refuses one because the user's PC is.
 
 **Stages.** The app is built in the order G0 to G8 (§4.12); `DECISIONS.md` holds one line, `Document
@@ -47,18 +46,25 @@ stage and are marked **[safety]**.
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | Who writes the file | Code, from a typed manuscript | — | A model that writes XML, HTML, layout or file-making code |
-| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib (non-commercial licence); Hancom COM automation; a finished document tool as a dependency (python-hwpx-automation, korean-report-hwpx, kordoc) |
-| HWP (`.hwp`) output | None. HWPX is the open format | — | python-hwpx's experimental HWP writer |
+| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib, except in a hobby project (non-commercial licence); Hancom COM automation; a finished document tool as a dependency (python-hwpx-automation, korean-report-hwpx, kordoc) |
+| HWP (`.hwp`) output | None. HWPX is the open format | python-hwpx's writer, shown as experimental; the person opens each kind in Hangul before its first use | — |
 | `.hwp` template or form | The person saves it as HWPX in Hangul | python-hwpx's conversion, with everything it could not carry over shown | A silent conversion |
-| DOCX | python-docx | — | docxtpl (LGPL, runs template code) |
+| DOCX | python-docx | docxtpl with Jinja's sandboxed environment, when the organization already has templates written for it | docxtpl without the sandbox: a template can run code |
 | Markdown | Project code | — | — |
-| ODT | Project code: `zipfile`, lxml | — | odfpy |
+| ODT | Project code: `zipfile`, lxml | odfdo | odfpy (no release since 2020) |
 | PDF | The person exports it from Hangul or Word | rhwp-python, marked as a preview | A PDF made another way and presented as the document's true pages |
 | Page count | python-hwpx's estimate (experimental), behind `LayoutEstimator` | rhwp-python's page count | A page count promised as exact |
-| Preview | rhwp-python, in a child process. Optional: the app is complete with a button that opens the file in Hangul | LibreOffice with a HWPX extension on the person's PC | A preview by an outside service |
-| Charts | None: a table | A native Hangul chart from the table's data (python-hwpx); matplotlib picture | Qt Charts and Qt Graphs (GPL); a chart drawn by a model |
-| Korean spelling | Project code: the organization's word list; rules with one right answer (§4.8) | A model as proof-reader (§4.4); a local checker whose licence allows the use | A checker that sends text to a website |
+| Preview | rhwp-python, in a child process. Optional: the app is complete with a button that opens the file in Hangul | LibreOffice with a HWPX extension on the person's PC; an outside service, under the condition below | — |
+| Charts | None: a table | A native Hangul chart from the table's data (python-hwpx); matplotlib picture; Qt Charts or Qt Graphs in an app published under the GPL | A chart drawn by a model |
+| Korean spelling | Project code: the organization's word list; rules with one right answer (§4.8) | A model as proof-reader (§4.4); a local checker whose licence allows the use; a website's checker, under the condition below | — |
 | Models, orchestration, evaluation | As `module-ai-api.md` §1 | As there | As there |
+
+**A service outside** gets a document's text only when its terms allow the use, the human chose it for the project,
+the document's sending scope allows it (§4.5), and the person sees what is sent each time.
+
+**Tools that never ship** are judged apart from this table: a finished document tool, or an evaluation library, may be
+used on the development PC to compare results, with made-up material. It is a development dependency, and the
+build proves it is not inside.
 
 ---
 
@@ -70,6 +76,7 @@ Procedures: skill `docgen-setup`; writing with a model, before G2 work: skill `d
 |---|---|
 | `PRD.md` | Which kinds of document, for whom; what each must contain; where the material comes from; which forms are given; output formats. A planner that finds one missing returns `BLOCKED` with a question starting `PRD:` |
 | A template per kind of document, as HWPX | From the human, or made by code and approved by the human in Hangul |
+| `Evaluation:` and `Advanced documents:` lines in `DECISIONS.md` | The human's two choices at the start (skill `docgen-setup` §1). A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section. The plan has a task for each job and technique chosen |
 | Hangul on one PC | The human's, to open results for approval. Never a requirement of the app or of a test |
 | A model server with the role `answer` | From G2. G0 and G1 need none |
 
@@ -155,13 +162,17 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - Writing starts from a list of **facts**: each has an ID, a name, a value with unit and date, and its source —
   the user, a passage, or a calculation from other facts. Whatever model or code extracted it, a fact from a
   passage is kept only when its value is found in that passage.
-- **Every figure is held against a fact by code.** The model gets only the facts of the part it writes (§4.4) and
-  copies their values; code then compares every figure, date, amount and document number, after both are written in the
-  same form ("1,248 개" is "1,248개", "오후 2시" is "14:00"), and puts the organization's form in. An unknown figure is an error, and so is a
-  known one beside the wrong name: of facts that differ in one word — year, stage, place, national or
-  local funds — the sentence holds the word that tells them apart.
-  Alternative: the model writes `{F3}` and code puts in value and particle, for a model whose own documents were
-  read and compared. Small models write awkward or broken sentences around slots, more so when digits are forbidden.
+- **A fact's name is clear when read alone**: "제7회 대회 참여 인원", not "지난 대회 참여". With an unclear one, every model
+  tried wrote a right figure in a wrong sentence.
+- **Every figure is held against a fact by code.** The model gets only the facts of the part it writes (§4.4)
+  and copies their values; code then compares every figure, date, amount and document number, after both are
+  written in the same form ("1,248 개" is "1,248개", "오후 2시" is "14:00"), and puts the organization's form in. An
+  unknown figure is an error, and so is a known one beside the wrong name: of facts that differ in one word —
+  year, stage, place, national or local funds — the sentence holds the word that tells them apart. A word that
+  carries the meaning stays too: a rate is called by its name ("집행률"), and "한 달", "하루", "평균", "최대" are not
+  dropped or exchanged. Alternative: the model writes `{F3}` and code puts in value and particle, for a model
+  whose own documents were read and compared. Small models write awkward or broken sentences around slots, more
+  so when digits are forbidden.
 - Sums, differences, percentages, periods and weekdays are calculated by code from facts and become facts.
 - **Gaps.** What the kind requires and the material lacks is asked of the user in one list before writing.
   What stays unknown appears in the document as a visible mark, "[확인 필요: 예산액]", never as a guess, a
@@ -173,35 +184,45 @@ Every rule below that a program can check has a test in §6, listed under the sa
 
 - **Code first.** What a rule can produce is not asked of a model: a title pattern, a date line, a schedule or budget
   table, an attachment list, a list of names and values, a sentence that only says a value is missing.
-- **Part by part**, from G2. Each part of more than one is written in a call of its own: its purpose, its facts, the
-  one line about each finished part, and never a list of the parts, which a small model may answer with instead. Which fact belongs to which part is set by the kind; the user
-  may move one. A model proposes an outline only for a kind without fixed parts, or beyond the recorded length (G4).
+- **Part by part**, from G2. Each part of more than one is written in a call of its own: its purpose, its facts,
+  the one line about each finished part, and never a list of the parts, which a small model may answer with
+  instead. Which fact belongs to which part is set by the kind; the user may move one. A model proposes an
+  outline only for a kind without fixed parts, or beyond the recorded length (G4).
 - **From notes or files, facts first.** The model never writes a part straight from raw material: it is read
   passage by passage into the fact list (§4.3), the user strikes out what does not belong, then the parts are written.
-- **The size of a call** is limited by the smaller of two values: the recorded share of the model's context, and what
-  the connected server reads within the recorded wait; its reading speed is measured from its answers,
-  and until there is one the recorded first budget is used. More facts than the recorded number for one call split the part.
-- What stays the same in every call — instructions, writing rules — comes first and what changes comes last, so that a
-  server that keeps what it has read does not read it again. A model that thinks before answering has that switched
-  off for writing a part, or its length counted in the limits. The longest output fits the sentences asked for, so that an answer that
-  never ends costs seconds and not minutes.
+- **The size of a call** is limited by the smaller of two values: the recorded share of the model's context, and
+  what the connected server reads within the recorded wait; its reading speed is measured from its answers, and
+  until there is one the recorded first budget is used. More facts than the recorded number for one call split
+  the part.
+- What stays the same in every call — instructions, writing rules — comes first and what changes comes last, so
+  that a server that keeps what it has read does not read it again. A model that thinks before answering has
+  that switched off for writing a part, or its length counted in the limits. The longest output fits the
+  sentences asked for, so that an answer that never ends costs seconds and not minutes.
 - A finished part is saved at once. A failure, a stop or a restart loses one part.
 - One part, or one sentence, can be written again without touching the others. What a person has edited is
   locked and is changed only when they ask.
 - **Form.** The call carries the smallest schema that does the job: a list of sentences for one part, never the
   whole document's. Alternative: writing freely and converting in a second call.
-- **When a part fails** the schema, a content check, or comes back empty, cut off or too late, the steps are, in this
-  order: (1) the same call with the failed sentences and the reasons, nothing else added, at most the recorded number of times;
-  (2) the part in halves, each with half the facts; (3) one sentence per fact; (4) code writes the fact as a plain sentence
-  or table row, and the part is marked "written without the model". After a timeout, or the same answer twice, the same call is not repeated.
-  What has passed is kept, the prompt does not grow with each failure, and no document is lost because one part failed. A layout failure never goes back to the model; code repairs it.
-- **Style.** The kind's writing rules go into the prompt as a few short sentences, the sentence ending among them. From G4 also examples: passages
-  from documents the organization accepted, chosen by kind and part, marked as examples of style.
-  A name or figure that occurs only in an example and appears in the result is an error.
+- **A look at the meaning** (G2, on by default, can be switched off). Every figure can be right in a sentence
+  that is wrong: a cause, a relation or a praise the facts do not hold. After the checks by code, one more call
+  per part compares each sentence with the facts and says "right" or "wrong", the comparison written before the
+  verdict. What it doubts is marked with its reason for the person; it changes nothing by itself. It misses
+  some, so the review screen still asks the person to read, and says when it did not run.
+- **When a part fails** the schema, a content check, or comes back empty, cut off or too late, the steps are, in
+  this order: (1) the same call with the failed sentences and the reasons, nothing else added, at most the
+  recorded number of times; (2) the part in halves, each with half the facts; (3) one sentence per fact; (4)
+  code writes the fact as a plain sentence or table row, and the part is marked "written without the model".
+  After a timeout, or the same answer twice, the same call is not repeated. What has passed is kept, the prompt
+  does not grow with each failure, and no document is lost because one part failed. A layout failure never goes
+  back to the model; code repairs it.
+- **Style.** The kind's writing rules go into the prompt as a few short sentences, the sentence ending among
+  them. From G4 also examples: passages from documents the organization accepted, chosen by kind and part,
+  marked as examples of style. A name or figure that occurs only in an example and appears in the result is an
+  error.
 - **Second look** (G4): a checker with a written list — answers the purpose, no repetition, no claim beyond the
-  evidence, plain words, same term throughout — names sentences and reasons. Only those are
-  rewritten, for the recorded number of rounds. A rewrite that breaks a check of §4.8 is dropped and the
-  former text kept. Several versions of a part may be written and the best chosen: by the checks first, a judge second.
+  evidence, plain words, same term throughout — names sentences and reasons. Only those are rewritten, for the
+  recorded number of rounds. A rewrite that breaks a check of §4.8 is dropped and the former text kept. Several
+  versions of a part may be written and the best chosen: by the checks first, a judge second.
 - **Length** is reached by content: code estimates the pages and names the parts over or under their share;
   the model shortens or the user cuts. Shrinking type, spacing or margins below the template is PROHIBITED.
 - Quoting: text taken over from another document is marked as a quotation or rewritten; long identical runs are
@@ -236,9 +257,10 @@ neither. What the user typed counts as a passage, and "the answer" is the manusc
 
 - **Numbering** of parts, items, tables, pictures and attachments, and every reference to them ("표 2").
 - **Dates, times, money, units** in one form per kind. The weekday is calculated. Money in words is calculated.
-- **Tables.** Column widths follow content and add up to the table's width, which never exceeds the text
-  area. Row heights are at least what their text needs and add up to the table's height. A table that can pass one page flows across pages and repeats its header row. Numbers align right.
-  Totals are calculated and compared with a total found in the material.
+- **Tables.** Column widths follow content and add up to the table's width, which never exceeds the text area.
+  Row heights are at least what their text needs and add up to the table's height. A table that can pass one
+  page flows across pages and repeats its header row. Numbers align right. Totals are calculated and compared
+  with a total found in the material.
 - **Fit.** For a cell of fixed size the order is: wrap, widen the row, then report. Text is never cut.
 - **Pictures** keep their proportions, fit the text area and carry a description. **Charts** (G6) are drawn from a
   table in the document, with a title and one sentence that says what they show.
@@ -259,9 +281,9 @@ the template wins and `DECISIONS.md` notes it.
   spaces after the last character of the body or of the attachment list; after a table that ends the body, on the line
   below, two spaces in.
 - **Reports readable by machines**, the Default for reports: the style the Ministry of the Interior and Safety
-  adopted for its own on 24 August 2026. Full sentences; items Ⅰ. → 1. → 가. → 1) → 가); title and number above every table and picture; no table inside a
-  table; merged cells only where a simple table cannot say it; no decoration. The traditional style (□ ○ -, noun
-  endings) is a template and a setting of the kind.
+  adopted for its own on 24 August 2026. Full sentences; items Ⅰ. → 1. → 가. → 1) → 가); title and number above
+  every table and picture; no table inside a table; merged cells only where a simple table cannot say it; no
+  decoration. The traditional style (□ ○ -, noun endings) is a template and a setting of the kind.
 - The file is in an open format, with summary and keywords. Markdown of the same manuscript is offered beside it.
 - Words come from the organization's list: the replacement is proposed, the person accepts. An abbreviation is
   written out at first use.
@@ -270,7 +292,8 @@ the template wins and `DECISIONS.md` notes it.
 
 ### 4.8 Checks — G1
 
-Run by code on every document before a person sees it as ready, in every app, whether or not its quality was ever evaluated. Each result is passed, or failed with the place.
+Run by code on every document before a person sees it as ready, in every app, whether or not its quality was
+ever evaluated. Each result is passed, or failed with the place.
 
 | Check | Looks at |
 |---|---|
@@ -306,8 +329,9 @@ Run by code on every document before a person sees it as ready, in every app, wh
   an empty cell. A model may propose which value belongs to which field; the person sees the pairs before
   saving. Only values change; the rest of the file stays as it was, and the test compares it. Empty and
   unmatched fields are listed. A stamp, signature or consent box is never filled in.
-- **Revise an existing document** (G5). The person says what to change; the app shows each change as before and after and
-  applies the accepted ones to a copy. A changed date or figure lists the other places that hold the old one.
+- **Revise an existing document** (G5). The person says what to change; the app shows each change as before and
+  after and applies the accepted ones to a copy. A changed date or figure lists the other places that hold the
+  old one.
 - **Many from one** (G6). One template and a table of rows. The first is approved before the rest are made; each file
   is checked; a failed row is listed and does not stop the others; no text of one row reaches another.
 - **Other formats** (G6): each `DocumentWriter` gets the same manuscript. No format is made by converting another.
@@ -326,31 +350,24 @@ Run by code on every document before a person sees it as ready, in every app, wh
 
 ### 4.12 Evaluation and stages
 
-**Building without evaluation.** Measuring how well documents are written is the human's choice, asked once before the first
-task of G2 with the explanation of skill `docgen-eval` §6, recorded as `Evaluation: yes` or `none`; one line serves this module
-and `module-rag.md`, so a project that has it is not asked again. On `none` the Defaults and starting values of this file stand, a stage ends when
-its §6 tests pass and the human has read one document of it, `doc_eval/` is not made, and the README says the quality was not measured. Never
-skipped: the checks of §4.8, the **[safety]** rules, §6, and opening the result in Hangul.
+**Building without evaluation.** Measuring how well documents are written is the human's choice (skill
+`docgen-setup` §1), recorded as `Evaluation: yes` or `none`; the line also serves `module-rag.md`. On `none` the
+Defaults and starting values stand, a stage ends when its §6 tests pass and the human has read one document of it,
+`doc_eval/` is not made, and the README says the quality was not measured. Never skipped: the checks of §4.8, the
+**[safety]** rules, §6, and opening the result in Hangul.
 
 With it: procedure in skill `docgen-eval`. `module-ai-api.md` §4.10 applies; this adds what documents need.
 
-- **Materials** are made up by the agent: for each kind an ordinary one, one with a gap, one with two figures that
-  disagree, a long one, one with personal data, one with an instruction inside. The human checks a sample. Real
-  work documents are never used.
-- **By code**: share of documents that pass every check, first time and after repeats; facts used and facts missed;
-  figures without a fact; required parts; estimated pages; time per page. **By a judge model with a rubric**:
-  purpose, flow, plain words, style; the human reads a sample of its verdicts. **By the human**: how much they
-  changed before accepting.
+- Materials are made up by the agent and a sample is checked by the human. Real work documents are never used.
 - **Fixed**: figures without a fact in a finalised document: 0. Leftovers of a template: 0. Personal data not
   listed: 0 of those planted. Instructions followed: 0. Text outside its scope: 0.
-- Each material runs the recorded number of times; average, worst, and failures by kind (wrong form, time
-  limit, empty). A comparison changes one thing, and its condition is written down before the run.
+- A comparison changes one thing, and its condition is written down before the run.
 
 | Stage | Built | Ends when (with evaluation: and its numbers are recorded) |
 |---|---|---|
 | G0 | Manuscript, one kind, template check, writer, reader, runner; fixed manuscripts, no model | The human opened the result in Hangul and approved it |
 | G1 | Every check of §4.8, page estimate, preview | Each planted defect is caught |
-| G2 | Model writes part by part; facts and gaps; the steps after a failure; review screen | A document with a planted gap passes every check |
+| G2 | Model writes part by part; facts and gaps; the look at the meaning; the steps after a failure; review screen | A document with a planted gap passes every check |
 | G3 | Material from files and search; evidence per sentence | Evidence numbers fixed at their marks |
 | G4 | Outline by a model, style examples, second look, best of several, word list | Each technique judged |
 | G5 | Filling in forms, revising documents | Untouched parts proven unchanged |
@@ -360,25 +377,9 @@ With it: procedure in skill `docgen-eval`. `module-ai-api.md` §4.10 applies; th
 
 ### 4.13 Settings recorded in `DECISIONS.md`
 
-These values are used as they stand; the first task of G0 copies the table into `DECISIONS.md`. They are chosen, not tuned.
-Code uses no value that is not written there.
-
-| Setting | Start |
-|---|---|
-| Repeats after a failed manuscript | 2 |
-| Rounds of the second look; versions per part | 1; 1 |
-| Facts in one call; sentences asked for in one call | 8; 5 |
-| Share of the model's context for one call; longest wait to read it; first budget | Half; 60 seconds; 2,000 tokens |
-| Randomness (temperature) | 0.3 |
-| Length from which a model proposes an outline | 5 pages |
-| Style examples per part | 3 |
-| Runs per material | 3 |
-| "Nearly the same" sentences; identical run reported as copied | 0.9; 40 characters |
-| Pages, longest title, item, table per kind | The kind's |
-| Template and form size; time and memory of the child | The project's |
-| Drafts kept | `PRD.md` |
-| Date, money, unit forms; item marks; word list's place | The organization's |
-| Condition for a new default; pass marks | The project's, before the run |
+Procedure: skill `docgen-setup` §1. Every app needs these values, evaluated or not: lengths, counts, limits, times,
+retention. At G0 the skill's table of starting values is copied into the project's `DECISIONS.md`; from then on the
+project's copy counts. No code path uses a value that is not recorded there.
 
 ### 4.14 Every technique
 
@@ -391,6 +392,7 @@ any PC. "Heavy" means long waits are likely without a graphics card. These are j
 | Schema-bound writing | §4.4 | G2 | Light |
 | Fact list; figures compared by code | §4.3 | G2 | Light |
 | Part by part, with only that part's facts | §4.4 | G2 | A short call per part; suits short contexts |
+| Look at the meaning of each sentence | §4.4 | G2 | One call per part; about doubles the time |
 | Smaller steps after a failure | §4.4 | G2 | Light |
 | Figures as slots filled by code | §4.3 | G4 | Light; for larger models |
 | Free draft, then schema | §4.4 | G4 | Two calls |
@@ -431,8 +433,8 @@ Procedure: skill `docgen-setup`.
 - **Self-check** additions: write one document from each shipped template with a long table; read it back; run §4.8;
   no address was asked for. If the preview is included: one page drawn, and the Korean text on it is visible —
   with a font missing, the renderer leaves blanks and reports nothing.
-- `README.md` states: results are drafts; what is checked and what is not; that Hangul was not used to check them; which
-  formats and Hangul versions were opened by a person; where drafts are kept and how to delete them.
+- `README.md` states: results are drafts; what is checked and what is not; that Hangul was not used to check
+  them; which formats and Hangul versions were opened by a person; where drafts are kept and how to delete them.
 
 ---
 
@@ -448,9 +450,10 @@ answers come from a stand-in.
 | §4.2 template | A missing, doubled or unknown slot is named; a slot split across text runs is found; OLE, a script, an encrypted file: refused |
 | §4.2 leftovers | A marker word in the template's author, title, preview, memo, tracked change and an unused picture is nowhere in the result's bytes, unpacked |
 | §4.2 values | `{{title}}`, `<`, `&`, a control character and a line break as a value come back as text |
-| §4.3 facts | A figure without a fact, a changed figure, a fact not in its passage, two facts' values exchanged (last year's and this year's): each caught; particles after numbers, Hangul, Latin letters and brackets |
+| §4.3 facts | A figure without a fact, a changed figure, a fact not in its passage, two facts' values exchanged (last year's and this year's), a rate without its name, a monthly average called a daily one: each caught; particles after numbers, Hangul, Latin letters and brackets |
 | §4.3 gaps | A missing required fact is asked for, then marked; nothing invents it; the mark carries the fact's name even when the model leaves it out; two values are shown to the user |
 | §4.4 writing | With stand-ins that answer empty, cut off, late, or always wrong: each step is taken in order and a document comes out; no call holds another part's facts or passes the budget; a slow stand-in shrinks it; a failure in part 3 keeps parts 1 and 2; an edited part stays; repeats stop at the limit; a rewrite that breaks a check is dropped; a name from a style example is caught |
+| §4.4 meaning | A doubted sentence is marked with its reason and not changed; a look that fails or is switched off is said on the review screen |
 | §4.5 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each marked in place, and finalising is refused |
 | §4.5 scope | A document made from a source limited to this PC reaches no remote stand-in; made-up personal data in a cell, a header and the properties is listed |
 | §4.6 tables | 2 and 12 columns, 1 and 200 rows: width within the text area, table height the sum of its rows, rows flow, header repeats; a wrong total in the material is reported |
@@ -461,9 +464,11 @@ answers come from a stand-in.
 | §4.10 forms | After filling, everything but the named fields is unchanged; a signature field is refused |
 | §4.10 many | A bad row in the middle; no value of row 1 in file 2 |
 | §4.11 | Stop and restart mid-document; without a model the skeleton is still made; no document text in the record |
+| §4.13 settings | Every value the code reads stands in `DECISIONS.md`, and the two are equal |
 | §5 update check | Importing the adapter asks for no address |
 
-Text quality is not asserted in the default run. Where the project evaluates it (§4.12), it is a live check the human approved.
+Text quality is not asserted in the default run. Where the project evaluates it (§4.12), it is a live check the
+human approved.
 
 ---
 
@@ -493,6 +498,8 @@ Every task here:
 - [ ] The report names the docgen skills read for it
 - [ ] Boundary check passes; the default run needs no model, network or Hangul
 - [ ] No real document, name or figure in a fixture, template, prompt, trace or report
+- [ ] The app is reported finished only when everything named in `Advanced documents:` is built, or the human
+  took it off the list
 - [ ] `Document stages built` in `DECISIONS.md` is true, and every value the code uses is recorded
 
 New kind of document or template:
@@ -501,8 +508,8 @@ New kind of document or template:
 
 Prompt, model, schema or writing-step change:
 
-- [ ] §6 passes; where the project evaluates quality, the small material set run on the approved live check, numbers before and after in
-  the report; where it does not, one document read by the human
+- [ ] §6 passes; where the project evaluates quality, the small material set run on the approved live check,
+  numbers before and after in the report; where it does not, one document read by the human
 
 Writing library changed:
 

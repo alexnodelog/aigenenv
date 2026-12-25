@@ -304,7 +304,11 @@ The version of `srt` that passed is 0.0.84.
 - **Task copies instead of git worktrees.** On Linux, Claude Code's sandbox keeps a git worktree
   outside the repository from committing, because its commits are written in the repository's
   own `.git/worktrees`. Under every coding agent a task therefore gets a whole copy of the
-  repository, and its commits are fetched back. Tested on Linux; not yet on Windows.
+  repository, and its commits are fetched back.
+- **Tested by GitHub on every change** (`.github/workflows/pc.yml`), with the real coding agents and
+  a stand-in model: installing, the blocking tests, rule and skill delivery, task copies and
+  uninstalling. First passed 2026-12-25 on Windows 11 25H2 (26200.10251, ARM), Windows Server 2025
+  (Claude Code and OpenCode only: it has no MXC) and Ubuntu 24.04. Antigravity is not in it.
 - **macOS: not tested**; feedback is requested.
 - **Antigravity before the first release** must still pass: the fence when `agy` is opened
   without the start command, rule delivery to the main session, adding a dependency inside
@@ -335,8 +339,9 @@ The version of `srt` that passed is 0.0.84.
 - **MXC** needs no administrator rights but an updated Windows 11: 24H2 or 25H2 with
   KB5120998, 26H2 with KB5124010 (MXC documentation). Copilot's documentation asks only for
   a recent update, and VS Code's panel lists 25H2 with KB5124010 and does not name 24H2.
-  Only 26H2 was tested, so Copilot on 24H2 is unconfirmed; where its sandbox cannot do what
-  the settings ask, it refuses the command. `srt` needs administrator rights once, to install.
+  25H2 and 26H2 were tested, so Copilot on 24H2 is unconfirmed; where its sandbox cannot do what
+  the settings ask, it refuses the command. The install script and the start command check the
+  update. `srt` needs administrator rights once, to install.
 
 Setting names, file locations and the wrapper's design are in `AGENT_DESIGN.md` §10 and §11.
 
@@ -952,7 +957,7 @@ and an ADR.
 | Archetypes | `pc-app-python`; `web-python`, `web-api` for a shared server. One Python engine for both | — | A second engine in TypeScript; `web-static`, `mobile` |
 | Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; uploaded files | A document store, web pages, a database, each behind an adapter | — |
-| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse, multi-vector and page-image models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app |
+| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse, multi-vector and page-image models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling accepts it |
 | HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
 | HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
@@ -960,7 +965,7 @@ and an ADR.
 | ODT | Project code: `zipfile` and lxml | — | odfpy — no release since 2020 |
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
-| Conversion of everything by one tool | — | — | Docling; a hosted conversion or OCR API |
+| Conversion of many formats by one tool | — | Docling (MIT), by ADR: in development to compare with, or in the app | A hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
 | Page layout | PaddlePaddle's own PP-DocLayoutV3 ONNX model | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
@@ -974,8 +979,14 @@ and an ADR.
 | Index encryption | None: the operating system's disk encryption | sqlcipher3, by ADR | An encryption scheme written by the project |
 | Similar documents | Project code | — | — |
 | Orchestration | Project code | LangChain or LlamaIndex, core package only, by ADR | Their hosted integrations |
-| Evaluation | Project code inside the app's repository | — | RAGAS or another evaluation framework or service |
+| Evaluation | Project code inside the app's repository | RAGAS (Apache-2.0) beside it, in development only | A hosted evaluation service; a framework in the shipped app |
 | Training (stage S13) | — | sentence-transformers (Apache-2.0) for embedding and reranking models; TRL with PEFT (both Apache-2.0) for answer and search models; in a separate project | A training library in the shipped app; a hosted training service for work documents |
+
+**Docling and RAGAS, tried 2026-12-25 on Linux.** Docling 2.159.2: 6.1 GB installed with the graphics-card build of PyTorch, models
+0.5 GB; three Korean PDFs, 99 to 100% of the words, tables found, 1 to 12 seconds for up to three pages without a graphics card;
+no HWP or HWPX; blocks of a DOCX had no position. RAGAS 0.4.4: 627 MB, 94 packages; works with a server on the same PC;
+connects to t.explodinggradients.com unless `RAGAS_DO_NOT_TRACK=true`. Both were Prohibited before; the reasons were size and
+dependencies, not licence, so they are now a choice.
 
 **Why the model left the app.** An earlier version of this module ran llama-cpp-python in a
 child process of the search app. With the model app of §7.3, one copy of a multi-gigabyte
@@ -1090,9 +1101,12 @@ only on `/embeddings` with pooling off. The agreement between apps (§7.3) promi
 `/v1/embeddings`, which refuses that setting. Adding a short context to each chunk before
 embedding works with every server.
 
-**Answering from a whole document uses the server's memory only.** `llama-server` can write
-a prompt's computed state to disk, but that is the document in another form, and §7.3 keeps
-the option off. Keeping the document first and unchanged in the prompt lets the server
+**Answering from a whole document uses the server's memory, and the disk only by choice.** `llama-server` can write
+a prompt's computed state to disk, but that is the document in another form, so §7.3 keeps the option off until
+the person switches it on. Tried on 25 December 2026 (Linux, 0.5B model, 3,952 tokens): after a restart the first word took 21
+seconds, and 1 second with the saved state (48 MB); a cut-off file is refused and the document read again; a file
+name with `..` is refused; it works with `--no-slots`. `--cache-disk` does the same by itself, but is experimental and one
+document's part cannot be deleted. Keeping the document first and unchanged in the prompt lets the server
 reuse its state while it stays in memory.
 
 **Named-entity models.** Candidates read on 24 December 2026, each published as ONNX by its
@@ -1321,15 +1335,16 @@ search.
 |---|---|---|---|
 | Archetypes | `pc-app-python`, `web-python`, `web-api` | — | A second engine in TypeScript |
 | Who writes the file | Code, from a typed manuscript the model wrote | — | A model that writes XML or layout |
-| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib (PolyForm Noncommercial); Hancom COM automation; python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom COM automation; python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| `.hwp` output | None | python-hwpx's writer, experimental | — |
 | `.hwp` input | The person saves it as HWPX | python-hwpx's conversion, losses shown | A silent conversion |
-| DOCX | python-docx (MIT) | — | docxtpl (LGPL) |
-| Markdown, ODT | Project code | — | odfpy |
+| DOCX | python-docx (MIT) | docxtpl (LGPL-2.1) with Jinja's sandbox | docxtpl without it |
+| Markdown, ODT | Project code | odfdo for ODT (Apache-2.0) | odfpy (last release 2020) |
 | PDF | Exported by the person | rhwp-python, marked as a preview | A PDF presented as the true pages |
 | Page count | python-hwpx's estimate | rhwp-python | — |
-| Preview | rhwp-python (MIT), optional | LibreOffice with a HWPX extension on the person's PC | An outside service |
-| Charts | A table instead | A native Hangul chart; matplotlib | Qt Charts and Qt Graphs (GPL) |
-| Korean spelling | Project code with a word list | A model as proof-reader; a local checker whose licence allows the use | A checker that sends text to a website |
+| Preview | rhwp-python (MIT), optional | LibreOffice with a HWPX extension on the person's PC; an outside service where the document may leave | — |
+| Charts | A table instead | A native Hangul chart; matplotlib; Qt Charts or Qt Graphs in a GPL app | — |
+| Korean spelling | Project code with a word list | A model as proof-reader; a local checker whose licence allows the use; a website's checker where the document may leave | — |
 
 **Why the model never touches the file.** Decided 20 December 2026 from a published talk: a 9B
 model asked for whole HWPX files failed in all 18 trials, and succeeded once it wrote only the
@@ -1350,7 +1365,8 @@ last version kept as a fork.
 
 **Finished tools.** korean-report-hwpx (Upstage, MIT) and python-hwpx-automation (same author as the
 engine) do much of this module's job. As dependencies they would take the decisions the app has to
-prove, like kordoc in §7.1. Their documentation was read; nothing was copied.
+prove, like kordoc in §7.1. Their documentation was read; nothing was copied. On the development PC they may be used to
+compare results; what never ships is not a part of the app.
 
 **pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Work at a
 public institution is not covered either way.

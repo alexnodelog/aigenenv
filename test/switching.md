@@ -3,7 +3,7 @@
 일하는 도중에 에이전트를 바꿔도 이어지는지 본다. 바꾸는 일은 사람이 터미널에서 명령 한 줄로 한다. 그 줄은 프로젝트의
 `.aigenenv/setup-command.local.md`에 이 PC의 경로까지 채워져 있다.
 
-조건: Windows 업무 PC. [업무 PC에서 사람이 확인할 것](installed.md)의 6번이 매끄럽지 않을 때만 한다. 쓸 에이전트마다 그 문서의 1·3번을 통과했고 로그인을 마쳤다.
+조건: Windows PC. [내 PC에서 사람이 확인할 것](installed.md)의 6번이 매끄럽지 않을 때만 한다. 쓸 에이전트마다 그 문서의 1·3번을 통과했고 로그인을 마쳤다.
 
 ## 네 가지 전환
 
@@ -23,7 +23,7 @@ W1부터 W4까지 한 프로젝트로 이어서 한다. 한 번에 다 못 하�
 
 ## 준비
 
-1. `C:\projects\switch-test`에 Claude Code용 새 프로젝트를 만든다([업무 PC에서 사람이 확인할 것](installed.md) 2번과 같은 명령). 아키타입은 `pc-app-python`, 용도는
+1. `C:\projects\switch-test`에 Claude Code용 새 프로젝트를 만든다([내 PC에서 사람이 확인할 것](installed.md) 2번과 같은 명령). 아키타입은 `pc-app-python`, 용도는
    개인 취미, 보안 수준은 검증.
 2. Claude Code 채팅에 붙여 넣는다: `기획하자. 텍스트 파일을 골라 단어 수와 줄 수를 보여 주는 작은 창 앱을 만들고 싶어.`
 

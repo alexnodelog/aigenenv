@@ -1,6 +1,6 @@
 ---
 name: rag-techniques
-description: Build, try or judge an advanced document-search technique under module-rag — learned sparse, multi-vector or page-image search, a knowledge graph with community summaries, agentic search, source-code search with tree-sitter, and training an embedding, reranking, answer or search model — and look up what each technique of module-rag §4.14 costs on a PC without a graphics card. Use when a task belongs to stage S10 or S13; when planning which techniques a stage builds or leaves out; when the human asks whether their PC can run a technique, or why the app is slow with one; when code for the graph, search tools for a model, a code index or a training project is about to be written; or when DECISIONS.md has no line for a technique of a finished stage. Not for measuring (rag-eval) or for installing parsers, indexes and OCR (rag-setup).
+description: Build, try or judge an advanced document-search technique under module-rag — learned sparse, multi-vector or page-image search, a knowledge graph with community summaries, agentic search, source-code search with tree-sitter, CRAG web search, Docling, sharding, and training an embedding, reranking, answer or search model — and look up what each technique of module-rag §4.14 costs on a PC without a graphics card. Use when a task belongs to stage S10 or S13; when planning which techniques a stage builds or leaves out; when the human asks whether their PC can run a technique, or why the app is slow with one; when code for the graph, search tools for a model, a code index or a training project is about to be written; or when DECISIONS.md has no line for a technique of a finished stage. Not for measuring (rag-eval) or for installing parsers, indexes and OCR (rag-setup).
 ---
 
 # rag-techniques
@@ -22,8 +22,8 @@ Section numbers with "rule" are those of that file.
 6. Compare with and without it (skill `rag-eval`). Record the result: default, available but off, or left out,
    with the numbers or the reason.
 
-With `Evaluation: none` in `DECISIONS.md` (rule §4.12), steps 2 and 6 are one line: built because `PRD.md` or the
-human asked, `not evaluated`.
+With `Evaluation: none` in `DECISIONS.md` (rule §4.12), steps 2 and 6 are one line: built because it is on the
+`Advanced:` line, `not evaluated`.
 
 ## 2. Every technique, and what to expect
 
@@ -49,13 +49,16 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 | Follow-up rewriting, splitting, several wordings, HyDE, filters | §4.7 | S8 | Light, one model call each |
 | Routing | §4.7 | S8 | Light |
 | Table query; whole document (CAG) | §4.7 | S10 | Light; the second needs a long context |
+| Whole document with its state saved to disk (KV cache) | §4.7 | S10 | Light; much disk space. Measured with a 0.5B model and 4,000 tokens on a processor: 21 seconds before the first word without it, about 1 with it, 48 MB |
 | Knowledge graph with typed steps; community summaries (GraphRAG) | §4.6, §4.7 | S10 | Heavy to build: every chunk goes through a model |
 | Context compression, conflicts, balance | §4.8 | S9 | Light |
 | Claim check; correction loop (CRAG) | §4.9 | S9 | Light |
+| Web supplement (CRAG web search) | §4.9 | S10 | Light; the question leaves the PC. A search service, often paid beyond a small quota |
 | Agentic search | §4.9 | S10 | Heavy: several model calls per question; a model that calls tools reliably |
 | Layout analysis and OCR | §4.2 | S10 | Light for a few pages; 3 to 20 seconds a page measured on a processor |
 | Picture and chart descriptions; document-reading model | §4.2 | S10 | Heavy; a vision model |
 | Answer cache; two indexes together | §4.10, §4.8 | S11, S12 | Light; the second needs a server |
+| Replicas, partitions, sharding | §1 | S12 | Several servers to keep running |
 | Source code: exact search, syntax tree, relations | §4.16 | S10 | Light |
 | Tuning embedding and reranking models | §4.15 | S13 | Heavy; training pairs. Small models can be tuned on a processor, slowly |
 | Tuning an answer model on reading passages, self-checking included (RAFT, Self-RAG) | §4.15 | S13 | Heavy; many checked answers |
@@ -68,6 +71,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
   permission condition, and is removed with the document.
 - One at a time, each measured against the hybrid search already there. Record the index size and the
   indexing time beside the search numbers.
+- **Tests**: For every index in use: permission, scope and removal tests pass; with 1-bit vectors the final order equals the full vectors' order for the candidates.
 
 ## 4. Knowledge graph
 
@@ -103,6 +107,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 - **Position** is the file, the first and last line, and the commit or file hash. An answer about code cites them.
 - **Installing the grammars**: skill `rag-setup` §1.
 - What is never read, run or indexed: rule §4.16.
+- **Tests**: A function is found by name, by its callers and by a question in plain words, each with file and lines; a broken file is still searchable; a key in a source file appears in no index; nothing in the code is run.
 
 ## 7. Training
 
@@ -127,3 +132,53 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
   safetensors or ONNX, never pickled. The model app accepts only models in its catalog, so the ADR
   says whether the catalog gets an entry or a server of the institution serves the model.
 - **Going back.** The base model stays available. A new embedding model means a new index (rule §4.6).
+- **Tests**: No training library in the lock file of the shipped app; no evaluation question in the training data, compared by hash.
+
+## 8. Docling
+
+A library (MIT) that turns PDF, office files, HTML and pictures into blocks and tables. It reads the user's documents
+each time one is added, so an app that relies on it ships it. Ask the human which use is meant:
+
+- **In development only**: a dependency group that is not built into the app. Read the evaluation documents with it and with the
+  app's parsers, and compare words found, tables and reading order. Good for finding what a parser misses.
+- **In the app**, by an ADR that names the size. The default installation brings PyTorch; use the build for processors when there is no
+  graphics card (measured on Linux: 6.1 GB with the graphics-card build, its two layout and table models 0.5 GB more).
+  A server app bears this more easily than an installer.
+
+Either way:
+
+- HWP and HWPX stay with rule §1: Docling does not read them.
+- PDF blocks carry page and position. DOCX blocks carried none when tried, so the adapter numbers the paragraphs itself; without a
+  position there is no citation.
+- The first run downloads models. They are fetched at build time, checked by hash like those of rule §5, and given by
+  path (`artifacts_path`); at run time nothing is downloaded. It runs in the child process of rule §4.2.
+- **Tests**: with the network blocked a PDF is still read; every block of every format has a position; the parser tests of rule §6 pass.
+
+## 9. Web supplement, and more than one server
+
+- **Web supplement.** One port `WebSearch`, one adapter. Its ADR names the service, its price, and what it keeps of a question.
+  It runs only after the correction loop ended with "not found". The app shows the text to be sent, with personal data already replaced;
+  the person may change it, then sends or cancels. Only the texts the service returns are used: no page is opened.
+  They go into a prompt as marked data. The service's address joins the network guard's list only while the feature is on, and
+  local-only mode keeps it off.
+- **More than one server.** Measure first which part is slow. Then the smallest step that helps: partitions in PostgreSQL by a field most searches filter
+  on; a read replica for searches; then a self-run Qdrant or OpenSearch with shards and replicas. A removed document or a changed
+  permission must hold on every copy before the app reports it done: test with one copy stopped and started again.
+
+## 10. Whole document with its state on disk
+
+The next paragraph is the same in `rules/module-ai-local.md`. Change both or neither.
+
+> **Saved document state**, off until the person switches it on in the model app. The folder `prompt-state` beside
+> `endpoint.json` exists only while it is on, and that tells a calling app that it may be used. The app calls
+> `POST /slots/<n>?action=save` or `restore` on the `answer` server, with `{"filename": "<random ID>.bin"}`, and
+> sends `"id_slot": <n>` with the question. A file holds the document's text in another form. The calling app deletes
+> its file when the document is removed or changed, or its permission or sending scope changes. The model app
+> deletes every file when the person switches it off, and when the answer model or the runtime changes. A state that
+> cannot be restored is not an error: the document is read again.
+
+- The state is made from the text that goes into the prompt, stand-ins for personal data in place. Beside the feature the app says that
+  the contents of documents stay on the disk.
+- Restore, then ask with the same slot number; the document comes first in the prompt and unchanged. Without the folder, or after a
+  failed restore, ask as usual.
+- Keep the file's name with the document's row, in the same transaction, so that removal finds it.
