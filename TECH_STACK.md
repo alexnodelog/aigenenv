@@ -309,7 +309,8 @@ The version of `srt` that passed is 0.0.84.
   a stand-in model: installing, the blocking tests, rule and skill delivery, task copies and
   uninstalling. First passed 2026-12-25 on Windows 11 25H2 (26200.10251, ARM), Windows Server 2025
   (Claude Code and OpenCode only: it has no MXC) and Ubuntu 24.04. Antigravity is not in it.
-- **macOS: not tested**; feedback is requested.
+- **macOS: passed the same automatic tests** (macOS 15, 2026-12-25), but no person has used it;
+  feedback is requested.
 - **Antigravity before the first release** must still pass: the fence when `agy` is opened
   without the start command, rule delivery to the main session, adding a dependency inside
   the fence, and the blocking tests on Linux.

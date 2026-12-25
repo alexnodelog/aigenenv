@@ -910,6 +910,11 @@ dropped.
 
 ### 10.4 Isolation per coding agent
 
+The fence holds in AIGenEnv projects only. In any other folder a coding agent works by its own
+settings, as on a PC without AIGenEnv, except: Codex cannot
+turn its sandbox off, and Copilot stays inside its sandbox with the hosts of the project that was
+set up last, because it reads both only from settings that apply to every folder.
+
 The role split is the same everywhere: the coding agent's own process stays outside the
 fence, only its shell commands run inside, and its file tools are limited by permission
 settings. The fences differ; the blocking tests they must pass are one set.
@@ -926,12 +931,13 @@ settings. The fences differ; the blocking tests they must pass are one set.
 a command that fails inside the sandbox is never offered for a re-run outside it, so no one
 is asked to approve an unisolated run. Other prompt categories stay as Codex sets them.
 `approvals_reviewer = "user"`, so no model approves for the human. The managed requirements
-file allows one permission profile, `aigenenv`, and makes it the default
-(`default_permissions = "aigenenv"`). Codex's own modes are refused, `danger-full-access`
-(`--yolo`), `:workspace` and `:read-only` alike: they let shell commands read the user folder,
-and the VS Code extension starts in one of them. The file applies to the whole PC, so the
-user's own Codex settings also define `aigenenv`; without it Codex does not start in other
-folders. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
+file allows two permission profiles, `aigenenv` and `elsewhere`, and makes `aigenenv` the
+default. A project's settings select `aigenenv`. `elsewhere` extends Codex's `:workspace`; the
+user's own settings select it, so folders that are no AIGenEnv project keep Codex's usual
+limits. Codex's own modes are refused, `danger-full-access` (`--yolo`), `:workspace` and
+`:read-only` alike: they let shell commands read the user folder, and the VS Code extension
+starts in one of them even in a project. The file applies to the whole PC, so the user's
+settings also define both profiles; without them Codex does not start in other folders. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
 command checks the sandbox first (§10.8).
 
 **Antigravity.** Its sandbox is off by default and it starts in auto mode, in which a model
@@ -1112,7 +1118,7 @@ needed.
 | Denied writes | §10.5 |
 | Environment | Variables whose names contain `TOKEN`, `SECRET`, `PASSWORD`, `KEY` or `CREDENTIAL` are not passed inside. `srt` builds a new environment, so the wrapper passes on the variables a command needs (the `UV_` ones of §13 among them) and puts Git's `bin` first in `PATH`. |
 | Processes | The command runs in a Windows Job Object; when it ends or is interrupted (Esc), every process it started ends too |
-| Which project | The fence settings are found from the folder the command starts in, going up until one has settings under `~/.aigenenv/projects/`; a task folder belongs to the project beside it. In a folder that is no AIGenEnv project the command is refused: the user settings that name the wrapper apply to every folder |
+| Which project | The fence settings are found from the folder the command starts in, going up until one has settings under `~/.aigenenv/projects/`; a task folder belongs to the project beside it. The user settings that name the wrapper apply to every folder. So where no project is found it runs the real Git Bash, unless `AIGENENV_AGENT` is set: that marks a project's session, whose command is refused outside the project's folders |
 | Log | One line per command (§12) |
 | Interactive programs | Not wrapped: `srt` on Windows attaches no console |
 

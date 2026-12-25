@@ -90,7 +90,8 @@ def test_the_humans_settings_are_kept_and_copied(repo, home):
     set_up(repo, "--agent", "claude")
     after = json.loads(settings.read_text())
     assert after["theme"] == "dark"
-    assert after["disableAutoMode"] == "disable"
+    assert "disableAutoMode" not in after  # The user settings apply to every folder; the project turns it off for itself.
+    assert json.loads((repo / ".claude" / "settings.json").read_text())["disableAutoMode"] == "disable"
     assert "mine.example" in after["sandbox"]["network"]["allowedDomains"]
     assert "dark" in (settings.parent / "settings.json.before-aigenenv").read_text()
 

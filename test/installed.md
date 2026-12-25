@@ -19,8 +19,9 @@ GitHub 저장소의 `Actions` → 왼쪽의 `pc` → 맨 위의 실행 → `Summ
 
 1. `Windows 키 + R` → `winver`. Windows 11이고 `OS 빌드`가 26100.9278, 26200.9278, 26300.9550 이상이어야 한다(같은 앞자리끼리 비교).
    낮으면 `설정` → `Windows 업데이트`를 먼저 한다. 에디션(Home, Pro)도 적어 둔다. Home에서는 아직 시험하지 않았다.
-2. 바뀌는 것: 프로그램이 PC 전체에 설치되고, 격리용 Windows 계정 `srt-sandbox`와 방화벽 규칙이 생긴다. 이 계정의 Claude Code는
-   AIGenEnv로 만든 프로젝트 폴더에서만 명령을 실행하고, Codex와 Copilot은 격리를 끌 수 없게 된다. 이미 쓰던 설정 파일은
+2. 바뀌는 것: 프로그램이 PC 전체에 설치되고, 격리용 Windows 계정 `srt-sandbox`와 방화벽 규칙이 생긴다. 격리는
+   AIGenEnv로 만든 프로젝트 폴더에 걸리고, 다른 폴더에서는 에이전트를 평소처럼 쓴다. 다른 폴더에서도 남는 것은 둘이다:
+   Codex와 Copilot은 격리를 끌 수 없고, Copilot은 정해 둔 사이트에만 접속한다. 이미 쓰던 설정 파일은
    이름 끝에 `.before-aigenenv`를 붙여 남긴다.
 3. 되돌리기: 아래 [지우기](#지우기-다-끝난-뒤-원할-때만).
 4. AIGenEnv 받기(일반 창): `git clone https://github.com/alexnodelog/aigenenv C:\projects\AIGenEnv`. 이미 있으면

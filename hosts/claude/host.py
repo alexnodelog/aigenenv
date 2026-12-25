@@ -79,7 +79,7 @@ def windows_shell() -> dict[str, str]:
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
-    ours: dict[str, object] = {"disableAutoMode": "disable"}
+    ours: dict[str, object] = {}
     if project.isolated and pc.WINDOWS:
         ours["env"] = windows_shell()
         # With args there is no shell: a shell hook would itself run inside the fence, without its input.
