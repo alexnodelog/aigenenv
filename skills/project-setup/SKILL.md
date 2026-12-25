@@ -97,7 +97,24 @@ it is still open, in the ADR.
   and `pc-app-electron` 06; `mobile` 07; a web app with a database 09, and 10 when its
   backups are kept; calling a model on this PC 11; hosting 12.
 
-After an unconditional yes, write the ADR (skill `adr`), then go to §4.
+After an unconditional yes, write the ADR (skill `adr`), find the missing tools as below, then
+go to §4. Its last step shows the human both lines together.
+
+**Missing tools.** Find what this PC lacks by running the check; `not found` means missing.
+
+| The project | `<tools>` | Check |
+|---|---|---|
+| An archetype that uses pnpm: `pc-app-electron`, `web-static`, `web-ts`, `web-api`, `mobile` | `pnpm` | `pnpm --version` |
+| `pc-app-python` | `inno` on Windows, `pyside` on Linux | None: always show it, the script skips what is there |
+| Data in PostgreSQL | `postgresql` | `pg_dump --version`, 18 |
+| Backups that are kept | `age` | `age --version`, 1.4 or newer |
+
+Show the second line in `.aigenenv/setup-command.local.md` with `<tools>` replaced by the
+missing ones, such as `postgresql,age`. The human runs it after closing the coding agent: a
+tool is found only by programs started after the install. The script lists what it will
+install and asks once. On macOS it knows only `pnpm` and `age`; for the rest, and for a tool
+that failed, give the manual's number. You never install these yourself. If the PostgreSQL
+server is not 18, say so and give manual 09 instead.
 
 ## 4. Checks and Run
 
@@ -142,13 +159,14 @@ Then `uv run .aigenenv/scripts/build_entry.py`, and commit `.aigenenv/entry.md`,
 file and `DECISIONS.md` together: `docs(decisions): add ADR-NNNN <archetype>`.
 
 Set `state.md` `## Next` with skill `handoff` to `Start orchestrate in a new session`, with
-`Waiting on: the human runs the set-up command`. Then show the human the command: the line
-in `.aigenenv/setup-command.local.md`, with `--archetype <name>` and, if any,
+`Waiting on: the human runs the set-up command`. Then show the human the command: the first
+line in `.aigenenv/setup-command.local.md`, with `--archetype <name>` and, if any,
 `--modules <a,b>` added. For an own rule, `--own-rule <project>` instead of both. Say:
 
 1. Close this coding agent.
-2. Paste the line in a terminal window: PowerShell on Windows, Terminal elsewhere.
-3. Read its table and answer `y`.
+2. With missing tools: paste the install line in a terminal window, PowerShell on Windows,
+   Terminal elsewhere. Read its table and answer `y`. When it ends, open a new window.
+3. Paste the set-up line, read its table and answer `y`.
 4. Open the project with its shortcut and say "이어서 하자".
 
 ## 5. No archetype fits
@@ -174,7 +192,7 @@ written again.
 
 ## 7. Another agent, an update, a fence that does not start
 
-All three are the same line from `.aigenenv/setup-command.local.md`, run by the human after
+All of these are the first line from `.aigenenv/setup-command.local.md`, run by the human after
 closing the coding agent:
 
 | The human wants | Added to the line |

@@ -871,7 +871,7 @@ load the rules twice.
 |---|---|---|
 | The choices: coding agent, archetype, modules, AIGenEnv commit, and the SHA-256 of each copied file, which shows a later hand edit | `.aigenenv/project.json` | Yes |
 | Rules, skills, scripts, role definitions without a model name, the entry file and its source | The project | Yes |
-| Settings that hold this PC's paths, per-tier definitions, the tier table, the set-up command | The project, git-ignored | No: `set_up_project.py` writes them again on each PC |
+| Settings that hold this PC's paths, per-tier definitions, the tier table, the set-up command and the command that installs more tools | The project, git-ignored | No: `set_up_project.py` writes them again on each PC |
 | Fence settings no command may read | `~/.aigenenv/projects/<key>/` | — |
 | What a coding agent reads only from the user's own settings | The user's settings file, merged; the first version is kept as `<file>.before-aigenenv` | — |
 

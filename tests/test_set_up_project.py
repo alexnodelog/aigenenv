@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 
 import fence
 import pc
@@ -123,6 +124,20 @@ def test_windows_settings_are_made(repo, home, tmp_path, monkeypatch, agent):
     text = "".join(setup.as_text(value) for value in [*host.files(project).values(), *host.private_files(project).values(), *host.user_files(project).values()])
     expected = {"claude": "allowLocalBinding", "opencode": str(pc.WRAPPER), "codex": 'sandbox = "mxc"', "copilot": "readwritePaths", "antigravity": "enableTerminalSandbox"}
     assert expected[agent] in text
+
+
+def test_backups_and_their_key_stay_out_of_git(repo):
+    set_up(repo, "--agent", "claude")
+    names = ["db.dump", "db.sql.gz", "db.dump.age", "backup-key.txt", "backup-key.pub"]
+    result = subprocess.run(["git", "-C", repo, "check-ignore", *names], capture_output=True, text=True, check=False)
+    assert result.stdout.split() == names[:-1]
+
+
+def test_the_command_file_names_the_installer_of_this_pc(repo):
+    set_up(repo, "--agent", "codex")
+    text = (repo / setup.COMMAND).read_text(encoding="utf-8")
+    name = {"win32": "windows.ps1", "darwin": "macos.sh"}.get(sys.platform, "linux.sh")
+    assert name in text and "codex" in text and "<tools>" in text
 
 
 def test_text_after_our_part_of_gitignore_is_kept(repo):

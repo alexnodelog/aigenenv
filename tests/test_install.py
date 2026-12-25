@@ -43,7 +43,7 @@ def test_versions_have_a_hash_for_every_file_that_is_downloaded():
     versions = json.loads((ROOT / "install" / "versions.json").read_text(encoding="utf-8"))
     unix = {f"{system}-{cpu}" for system in ("linux", "darwin") for cpu in ("x64", "arm64")}
     assert set(versions["uv"]["sha256"]) == unix | {"windows-x64"}
-    assert set(versions["node"]["sha256"]) == set(versions["pnpm"]["sha256"]) == unix
+    assert set(versions["node"]["sha256"]) == set(versions["pnpm"]["sha256"]) == set(versions["age"]["sha256"]) == unix
     hashes = [value for tool in versions.values() if isinstance(tool, dict) for value in tool.get("sha256", {}).values()]
     assert all(re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes)
     assert len(set(hashes)) == len(hashes)

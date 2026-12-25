@@ -92,6 +92,13 @@ function Get-CommandPath([string]$Name) {
     return ''
 }
 
+function Test-Age {
+    # Older versions can neither lock nor open with the keys that 1.4 makes.
+    $program = Get-CommandPath 'age.exe'
+    if (-not $program) { return $false }
+    return ("$(& $program --version)" -match '^v?(\d+\.\d+)') -and ([version]$Matches[1] -ge [version]'1.4')
+}
+
 function Test-AnyPath([string[]]$Paths) {
     return [bool]($Paths | Where-Object { $_ -and (Test-Path -LiteralPath $_) })
 }
@@ -153,7 +160,7 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
     if ('pnpm' -in $Extra) { $rows.Add((New-Row 'pnpm' 'pnpm' '최신' $ToolNames.pnpm 'winget install pnpm.pnpm' ([bool](Get-CommandPath 'pnpm.exe')) -Manual '05')) }
     if ('inno' -in $Extra) { $rows.Add((New-Row 'inno' 'Inno Setup 7' '최신' $ToolNames.inno 'winget install JRSoftware.InnoSetup.7' (Test-Path "$InnoFolder\ISCC.exe") -Manual '06')) }
     if ('postgresql' -in $Extra) { $rows.Add((New-Row 'postgresql' 'PostgreSQL 명령 도구' '18' $ToolNames.postgresql 'winget install PostgreSQL.PostgreSQL.18 (서버는 빼고)' (Test-Path "$PostgresFolder\pg_dump.exe") -Manual '09')) }
-    if ('age' -in $Extra) { $rows.Add((New-Row 'age' 'age' '최신' $ToolNames.age 'winget install FiloSottile.age' ([bool](Get-CommandPath 'age.exe')) -Manual '10')) }
+    if ('age' -in $Extra) { $rows.Add((New-Row 'age' 'age' '최신' $ToolNames.age 'winget install FiloSottile.age' (Test-Age) -Manual '10')) }
     if (-not $Source) {
         $rows.Add((New-Row 'aigenenv' 'AIGenEnv' $Release '룰·스킬·설정 틀' "git clone, $Folder\AIGenEnv" $false '' $false))
     }

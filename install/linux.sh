@@ -12,6 +12,7 @@ case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-unknown-linux-gnu ;; aarc
 copilot_policy=/etc/github-copilot/managed-settings.json
 antigravity_policy=/etc/antigravity/admin_settings.json
 path_note="/etc/profile.d/aigenenv.sh에 PATH와 환경 변수를 적음"
+known_tools=pnpm,pyside,postgresql,age
 uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
 
 check_pc() {
@@ -41,6 +42,9 @@ os_rows() {
   if chosen copilot && ! { [ -r /dev/net/tun ] && [ -w /dev/net/tun ]; }; then
     add_row tun "/dev/net/tun 권한" "$release" new "Copilot의 격리가 네트워크를 연결" "/etc/udev/rules.d/60-aigenenv-tun.rules 쓰기" "이 PC의 모든 사용자가 가상 네트워크 장치를 열 수 있음"
   fi
+  if tool postgresql; then
+    add_row postgresql "PostgreSQL 명령 도구" "18" "$(have_if installed postgresql-client-18)" "데이터를 PostgreSQL에 두는 웹 앱을 만들 때(백업 명령)" "apt-get install postgresql-client-18 (서버는 빼고)" "Ubuntu에 18이 없으면 PostgreSQL의 apt 저장소를 등록함"
+  fi
   if tool pyside; then
     add_row pyside "파이썬 PC 앱 도구" "Ubuntu 꾸러미" "$(have_if installed $(desktop_packages))" "앱 창을 띄우고 설치 파일을 만들 때" "apt-get install $(desktop_packages)"
   fi
@@ -62,6 +66,13 @@ install_gh() {
   sudo install -D -m 644 "$work/gh.gpg" /etc/apt/keyrings/githubcli-archive-keyring.gpg || return 1
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
   apt_install gh
+}
+
+install_postgresql() {
+  if ! apt-cache show postgresql-client-18 >/dev/null 2>&1; then
+    apt_install postgresql-common ca-certificates && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null || return 1
+  fi
+  apt_install postgresql-client-18
 }
 
 install_apparmor() {
@@ -94,6 +105,7 @@ install_os_row() {
     fence) apt_install $(fence_packages) ;;
     apparmor) install_apparmor ;;
     tun) install_tun ;;
+    postgresql) install_postgresql ;;
     pyside) apt_install $(desktop_packages) ;;
   esac
 }

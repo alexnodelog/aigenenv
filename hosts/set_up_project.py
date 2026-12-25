@@ -46,7 +46,8 @@ RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
 REFERENCE = ".aigenenv/cache/reference"
-IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/"]
+IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
+           "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
 IGNORE_START, IGNORE_END = "# AIGenEnv: made on each PC", "# AIGenEnv: end"
 
 
@@ -149,9 +150,22 @@ def copied_files(project: pc.Project) -> dict[str, str]:
 
 
 def command_file(project: pc.Project) -> str:
-    """The skill project-setup shows this to the human; a fenced session cannot find AIGenEnv by itself."""
+    """The skill project-setup shows these to the human; a fenced session cannot find AIGenEnv by itself."""
     script = Path(__file__).resolve().as_posix()
-    return f'uv run --no-project "{script}" "{project.repo.as_posix()}"\n'
+    if pc.WINDOWS:
+        install = (f"$s = '{pc.AIGENENV}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\")))"
+                   f" -Source $s -Agents {project.agent} -Tools <tools>")
+    else:
+        name = "macos.sh" if sys.platform == "darwin" else "linux.sh"
+        install = f'bash "{pc.AIGENENV}/install/{name}" --source "{pc.AIGENENV}" --agents {project.agent} --tools <tools>'
+    return f"""# Set up, switch or update this project
+
+uv run --no-project "{script}" "{project.repo.as_posix()}"
+
+# Install more tools on this PC
+
+{install}
+"""
 
 
 def reference_files(project: pc.Project) -> dict[str, str]:

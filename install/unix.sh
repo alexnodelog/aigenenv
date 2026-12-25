@@ -30,6 +30,9 @@ package_version() {
   python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$agents_dir/lib/node_modules/$1/package.json" 2>/dev/null || true
 }
 
+# Older versions of age can neither lock nor open with the keys that 1.4 makes.
+age_ready() { PATH="$bin:$PATH" age --version 2>/dev/null | grep -Eq '^v?(1\.([4-9]|[1-9][0-9]+)|[2-9][0-9]*)\.'; }
+
 have_if() { if "$@" >/dev/null 2>&1; then echo have; else echo new; fi; }
 add_row() { rows+=("$1|$2|$3|$4|$5|$6|${7:-}"); }
 
@@ -78,6 +81,9 @@ common_rows() {
   if tool pnpm; then
     version="$(value_of pnpm version)"
     add_row pnpm "pnpm" "$version" "$(have_if grep -qx "pnpm|$version" "$record")" "웹 화면·Electron·모바일 앱을 만들 때" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
+  fi
+  if tool age; then
+    add_row age "age" "$(value_of age version)" "$(have_if age_ready)" "백업 파일을 암호로 잠글 때" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
   fi
   [ -n "$source_dir" ] || add_row aigenenv "AIGenEnv" "$release" new "룰·스킬·설정 틀" "git clone, $folder/AIGenEnv"
   add_row skill "project-setup 스킬" "$release" new "프로젝트 준비를 에이전트에게 물어보기" "에이전트마다 플러그인 또는 파일로"
@@ -156,6 +162,15 @@ install_pnpm() {
   drop_record pnpm; add_record "pnpm|$version"
 }
 
+install_age() {
+  local version archive system="$os"
+  version="$(value_of age version)"
+  case "$cpu" in x64) system="$os-amd64" ;; *) system="$os-arm64" ;; esac
+  archive="$(download "https://github.com/FiloSottile/age/releases/download/v$version/age-v$version-$system.tar.gz" "$(value_of age sha256 "$os-$cpu")")" || return 1
+  tar -xzf "$archive" -C "$work" || return 1
+  sudo install -m 755 "$work/age/age" "$work/age/age-keygen" "$work/age/age-inspect" "$bin/" || return 1
+}
+
 install_package() {
   # npm 12 runs no package install script unless it is named here; these two need theirs.
   sudo env PATH="$programs/node/bin:$PATH" NODE_OPTIONS=--use-system-ca ${NODE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$NODE_EXTRA_CA_CERTS"} ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} \
@@ -213,7 +228,7 @@ install_skill() {
 
 install_row() {
   case "$1" in
-    node) install_node ;; uv) install_uv ;; pnpm) install_pnpm ;; policy) install_policy ;;
+    node) install_node ;; uv) install_uv ;; pnpm) install_pnpm ;; age) install_age ;; policy) install_policy ;;
     aigenenv) install_aigenenv ;; antigravity) install_antigravity ;; skill) install_skill "$here" ;;
     srt) install_package "$(value_of srt package)@$(value_of srt version)" ;;
     claude | opencode | codex | copilot) install_package "$(value_of agents "$1" package)@$(value_of agents "$1" version)" ;;
@@ -274,6 +289,9 @@ main() {
   [ "$(id -u)" != 0 ] || fail "일반 사용자로 실행하세요. 관리자 권한은 필요할 때 묻습니다."
   if [ "$step" = uninstall ]; then uninstall; return; fi
   for id in ${agents//,/ }; do [ -n "$(agent_name "$id")" ] || fail "모르는 에이전트입니다: $id"; done
+  for id in ${tools//,/ }; do
+    case ",$known_tools," in *",$id,"*) ;; *) fail "이 스크립트가 모르는 도구입니다: $id (아는 도구: $known_tools)" ;; esac
+  done
   check_pc
   [ -n "$agents" ] || ask_agents
   work="$(mktemp -d)"
