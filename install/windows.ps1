@@ -12,6 +12,8 @@ param(
     [switch]$Yes,
     [switch]$CloseLocalhost,
     [switch]$Uninstall,
+    # For a PC where every window has administrator rights, such as the ones GitHub tests on.
+    [switch]$AllowAdministrator,
     # Set by this script for its own second half, the one with administrator rights.
     $Elevated
 )
@@ -507,7 +509,7 @@ function Write-Log([string[]]$Lines) {
 
 function Start-Install {
     Write-Host 'AIGenEnv 설치' -ForegroundColor Cyan
-    if (Test-Administrator) { throw '일반 PowerShell 창에서 실행하세요. 관리자 권한은 필요할 때 한 번 묻습니다.' }
+    if ((Test-Administrator) -and -not $AllowAdministrator) { throw '일반 PowerShell 창에서 실행하세요. 관리자 권한은 필요할 때 한 번 묻습니다.' }
     $Chosen = if ($Agents) { $Agents } else { Read-Choice '어떤 코딩 에이전트를 쓸까요?' $AgentNames $true }
     $extra = if ($PSBoundParameters.ContainsKey('Tools') -or $Agents) { $Tools } else { Read-Choice '함께 설치할 도구가 있나요? 나중에 다시 실행해 더할 수도 있습니다.' $ToolNames $false }
     $unknown = @($Chosen | Where-Object { -not $AgentNames.Contains($_) }) + @($extra | Where-Object { $_ -and -not $ToolNames.Contains($_) })

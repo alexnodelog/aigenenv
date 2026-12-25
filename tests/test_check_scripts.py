@@ -25,7 +25,7 @@ def repo(tmp_path):
 
 def git(repo, *arguments):
     author = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false"]
-    return subprocess.run(["git", "-C", repo, *author, *arguments], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", "-C", repo, *author, *arguments], capture_output=True, encoding="utf-8", check=True).stdout.strip()
 
 
 def commit(repo):
@@ -39,7 +39,7 @@ def write(repo, name, text):
 
 
 def run(repo, name, *arguments):
-    result = subprocess.run([sys.executable, repo / ".aigenenv" / "scripts" / name, *arguments], cwd=repo, capture_output=True, text=True, check=False)
+    result = subprocess.run([sys.executable, repo / ".aigenenv" / "scripts" / name, *arguments], cwd=repo, capture_output=True, encoding="utf-8", check=False)
     assert not result.stderr
     return result.returncode, result.stdout
 
@@ -189,6 +189,13 @@ def test_outside_a_fence_the_check_says_so(repo):
     assert "can change .git/config" in output
     assert "cannot write in" in output  # this test has no worktrees folder
     assert not list(repo.rglob("aigenenv-probe-*")) + list(repo.parent.glob("aigenenv-probe-*"))
+
+
+def test_codex_checks_the_refused_site_by_itself(repo):
+    write(repo, ".aigenenv/project.json", '{"agent": "codex", "archetype": ""}')
+    output = run(repo, "check_fence.py")[1]
+    assert "example.com" not in output
+    assert run(repo, "check_fence.py", "--site")[1] in ("OK\n", "DIFF: a command can reach https://example.com\n")
 
 
 @pytest.mark.parametrize("value", ["990000-1234567", "010-0000-1234", "01000001234", "4242-4242-4242-4241"])

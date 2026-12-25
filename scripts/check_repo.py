@@ -231,4 +231,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows would use its own code page, which may not have Hangul
     sys.exit(main())

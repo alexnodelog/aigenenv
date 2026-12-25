@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Installs AIGenEnv on Ubuntu or macOS as a person would, and tries every coding agent.
+# Run by .github/workflows/pc.yml. Not for a PC somebody uses.
+set -uo pipefail
+checkout="$1"
+folder="$HOME/projects"
+source="$folder/AIGenEnv"
+log="$HOME/.aigenenv/install-$(date +%Y-%m-%d).log"
+failures=""
+
+say() { echo "$1"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$1" >>"$GITHUB_STEP_SUMMARY"; }
+check() { # check <name> <command...>
+  local name="$1" text; shift
+  if text="$("$@" 2>&1)"; then say "- OK $name"; else say "- **FAIL** $name: $(echo "$text" | tail -n 3 | tr '\n' ' ')"; failures="$failures, $name"; fi
+}
+no_failure_in_log() { # the log is written only at the end of an install
+  grep "install $system" "$log" && ! grep ': 실패$' "$log"
+}
+install_all() { bash "$source/install/$script" --source "$source" --agents claude,opencode,codex,copilot --tools "$tools" --yes; }
+
+case "$(uname -s)" in
+  Darwin) system=darwin script=macos.sh tools=pnpm,age ;;
+  *) system=linux script=linux.sh tools=pnpm,pyside,postgresql,age ;;
+esac
+say "## $(uname -sr)"
+mkdir -p "$folder" && git clone --quiet "$checkout" "$source" && [ -f "$source/install/$script" ] || { echo "::error::git clone failed"; exit 1; }
+
+for time in install "install again"; do
+  rm -f "$log"
+  echo "::group::$time"; install_all; echo "::endgroup::"
+  check "$time" no_failure_in_log
+done
+export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH"
+export UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin
+for name in claude opencode codex copilot uv pre-commit pnpm age; do check "$name" "$name" --version; done
+[ "$system" = darwin ] || check pg_dump pg_dump --version
+
+uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
+
+echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
+check "uninstall: programs" test ! -e /opt/aigenenv
+check "uninstall: managed settings" test ! -e /etc/codex/requirements.toml
+
+[ -z "$failures" ] || { echo "::error::Failed:${failures#,}"; exit 1; }

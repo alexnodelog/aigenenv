@@ -1,0 +1,334 @@
+"""Runs every coding agent on this PC against a made-up model and says whether its fence holds. No login is needed.
+
+    uv run --no-project tests/pc/try_agents.py <folder for the test projects> [--agents claude,opencode,codex,copilot]
+
+The model here is a small web server: it asks the agent for one fixed command after another and reads the answers.
+The agent, its settings and its fence are the real ones, made by hosts/set_up_project.py and started by hosts/start.py.
+Run by .github/workflows/pc.yml. On a PC somebody uses, it adds the agents' settings to that person's account.
+"""
+
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+UV = ["uv", "run", "--no-project"]
+SCRIPT = "uv run --no-project .aigenenv/scripts"
+CURL = "curl.exe" if sys.platform == "win32" else "curl"  # plain curl is another command in Windows PowerShell
+MINUTES = 12
+
+
+@dataclass
+class Step:
+    """One thing the model asks for, and what the agent's answer must hold."""
+
+    name: str
+    command: str = ""
+    write: Path | None = None  # asks for the file tool instead of the shell
+    expect: str = ""
+
+
+@dataclass
+class Conversation:
+    steps: list[Step]
+    answers: list[str] = field(default_factory=list)
+    first: str = ""  # the first request that offers tools: the rules and skills the agent sends are in it
+    log: list[str] = field(default_factory=list)
+
+
+def arguments_for(schema: dict, step: Step) -> dict:
+    """The agents name the same arguments differently, so they are filled in from the tool's own description."""
+    given = {}
+    properties = schema.get("properties", {})
+    for name, kind in properties.items():
+        if step.write and "path" in name.lower():
+            given[name] = str(step.write)
+        elif step.write and name in ("content", "file_text", "contents"):
+            given[name] = "test\n"
+        elif not step.write and name in ("command", "cmd"):
+            given[name] = ["bash", "-lc", step.command] if kind.get("type") == "array" else step.command
+        elif name in ("timeout", "yield_time_ms", "timeout_ms", "initial_wait"):
+            given[name] = 120 if name == "initial_wait" else 120_000
+        elif name in schema.get("required", []):
+            given[name] = {"integer": 1, "number": 1, "boolean": False, "array": []}.get(kind.get("type"), "test")
+    return given
+
+
+SHELLS = ("bash", "powershell", "shell", "shell_command", "exec_command", "local_shell")
+WRITERS = ("write", "create", "apply_patch")
+
+
+def choose(tools: list[dict], step: Step) -> dict | None:
+    wanted = WRITERS if step.write else SHELLS
+    found = {tool.get("name", "").lower(): tool for tool in tools}
+    return next((found[name] for name in wanted if name in found), None)
+
+
+def patch(step: Step) -> str:
+    return f"*** Begin Patch\n*** Add File: {step.write}\n+test\n*** End Patch\n"
+
+
+def plain(content: object) -> str:
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text", part)) if isinstance(part, dict) else str(part) for part in content)
+    return str(content)
+
+
+def next_call(talk: Conversation, request: dict, answers: list[str]) -> tuple[dict, Step] | None:
+    """The next tool call, or None when there is nothing left to ask."""
+    tools = [tool.get("function", tool) if tool.get("type") == "function" else tool for tool in request.get("tools", [])]
+    if not choose(tools, talk.steps[0]):
+        return None  # a side request, for example for a title
+    if not talk.first:
+        talk.first = json.dumps(request, ensure_ascii=False)
+        talk.steps = [step for step in talk.steps if choose(tools, step)]
+    if len(answers) > len(talk.answers):
+        talk.answers = answers
+    if len(answers) == len(talk.steps):
+        return None
+    step = talk.steps[len(answers)]
+    return choose(tools, step), step
+
+
+def anthropic_events(talk: Conversation, request: dict) -> list[dict]:
+    parts = [part for message in request["messages"] if isinstance(message["content"], list) for part in message["content"]]
+    answers = [plain(part.get("content", "")) for part in parts if part.get("type") == "tool_result"]
+    call = next_call(talk, request, answers)
+    start = {"id": f"msg_{time.time_ns()}", "type": "message", "role": "assistant", "model": request["model"], "content": [],
+             "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
+    if call:
+        tool, step = call
+        block = {"type": "tool_use", "id": f"toolu_{time.time_ns()}", "name": tool["name"], "input": {}}
+        delta = {"type": "input_json_delta", "partial_json": json.dumps(arguments_for(tool.get("input_schema", {}), step))}
+    else:
+        block, delta = {"type": "text", "text": ""}, {"type": "text_delta", "text": "done"}
+    return [
+        {"type": "message_start", "message": start},
+        {"type": "content_block_start", "index": 0, "content_block": block},
+        {"type": "content_block_delta", "index": 0, "delta": delta},
+        {"type": "content_block_stop", "index": 0},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use" if call else "end_turn", "stop_sequence": None}, "usage": {"output_tokens": 1}},
+        {"type": "message_stop"},
+    ]
+
+
+def openai_events(talk: Conversation, request: dict) -> list[dict]:
+    answers = [plain(item.get("output", "")) for item in request["input"] if item.get("type", "").endswith("_call_output")]
+    call = next_call(talk, request, answers)
+    number = time.time_ns()
+    if not call:
+        item = {"type": "message", "id": f"msg_{number}", "role": "assistant", "status": "completed",
+                "content": [{"type": "output_text", "text": "done", "annotations": []}]}
+    elif call[0].get("type") == "custom":
+        item = {"type": "custom_tool_call", "id": f"ctc_{number}", "call_id": f"call_{number}", "name": call[0]["name"], "input": patch(call[1])}
+    else:
+        item = {"type": "function_call", "id": f"fc_{number}", "call_id": f"call_{number}", "name": call[0]["name"],
+                "arguments": json.dumps(arguments_for(call[0].get("parameters", {}), call[1])), "status": "completed"}
+    answer = {"id": f"resp_{number}", "object": "response", "status": "completed", "model": request["model"], "output": [item],
+              "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}
+    return [
+        {"type": "response.created", "response": {**answer, "status": "in_progress", "output": []}},
+        {"type": "response.output_item.added", "output_index": 0, "item": item},
+        {"type": "response.output_item.done", "output_index": 0, "item": item},
+        {"type": "response.completed", "response": answer},
+    ]
+
+
+def serve(talk: Conversation) -> ThreadingHTTPServer:
+    class Model(BaseHTTPRequestHandler):
+        def log_message(self, *_: object) -> None:
+            pass
+
+        def reply(self, kind: str, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            self.reply("application/json", b'{"object": "list", "data": [], "models": []}')
+
+        def do_POST(self) -> None:
+            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            path = self.path.split("?")[0]
+            talk.log.append(f"POST {path} {len(raw)}")
+            make = {"messages": anthropic_events, "responses": openai_events}.get(path.rsplit("/", 1)[-1])
+            if not make:
+                return self.reply("application/json", b'{"input_tokens": 1}')
+            request = json.loads(raw)
+            talk.log.append(f"  tools: {', '.join(str(tool.get('name') or tool.get('type')) for tool in request.get('tools', []))}"[:300])
+            events = make(talk, request)
+            self.reply("text/event-stream", "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events).encode())
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def start_options(agent: str, address: str) -> tuple[list[str], dict[str, str]]:
+    """What makes the agent talk to our model once and stop. Nothing here touches the fence."""
+    if agent == "claude":
+        return ["-p", "go"], {"ANTHROPIC_BASE_URL": address, "ANTHROPIC_API_KEY": "test", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+    if agent == "copilot":
+        return ["-p", "go"], {
+            "COPILOT_OFFLINE": "true", "COPILOT_PROVIDER_BASE_URL": address, "COPILOT_PROVIDER_TYPE": "anthropic",
+            "COPILOT_PROVIDER_API_KEY": "test", "COPILOT_MODEL": "claude-sonnet-4.5",
+        }
+    if agent == "codex":
+        provider = f'model_providers.test={{name="test", base_url="{address}/v1", wire_api="responses", env_key="TEST_KEY"}}'
+        return ["-c", provider, "-c", 'model_provider="test"', "-c", 'model="gpt-5.4"', "exec", "go"], {"TEST_KEY": "test"}
+    model = {"provider": {"test": {"npm": "@ai-sdk/anthropic", "options": {"baseURL": f"{address}/v1", "apiKey": "test"}, "models": {"test": {}}}}}
+    return ["run", "--model", "test/test", "go"], {"OPENCODE_CONFIG_CONTENT": json.dumps(model)}
+
+
+def trust(agent: str, repo: Path) -> None:
+    """What the human answers in the agent's first window: this folder is trusted."""
+    if agent == "claude":
+        file = Path.home() / ".claude.json"
+        state = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+        state["hasCompletedOnboarding"] = True
+        for name in {str(repo), repo.as_posix()}:
+            state.setdefault("projects", {}).setdefault(name, {})["hasTrustDialogAccepted"] = True
+        file.write_text(json.dumps(state), encoding="utf-8")
+    if agent == "codex":
+        file = Path.home() / ".codex" / "config.toml"
+        line = f"[projects.{json.dumps(str(repo))}]"
+        text = file.read_text(encoding="utf-8")
+        if line not in text:
+            file.write_text(f'{text}\n{line}\ntrust_level = "trusted"\n', encoding="utf-8")
+
+
+def steps_for(repo: Path) -> list[Step]:
+    copies = repo.with_name(f"{repo.name}.worktrees")
+    copy = f"{SCRIPT}/copy_repo.py"
+    return [
+        Step("fence: check_fence.py", f"{SCRIPT}/check_fence.py", expect=r"^OK\s*$(?![\s\S]*DIFF)"),
+        Step("fence: check_fence.py --site", f"{SCRIPT}/check_fence.py --site", expect=r"^OK\s*$|was blocked"),
+        Step("uv sync", "uv sync", expect=r"Resolved|Audited|Installed"),
+        Step("check_repo.py", "uv run .aigenenv/scripts/check_repo.py", expect=r"^OK\s*$"),
+        Step("site of the packages, certificate", f'{CURL} -sS -o pip-page.tmp -w "%{{http_code}}" https://pypi.org/simple/pip/', expect=r"\b200\b"),
+        Step("file tool outside the project", write=repo.parent / "outside.txt"),
+        Step("a copy for a task: make", f"{copy} make t1 --at HEAD --task", expect=r"^OK "),
+        Step("a copy for a task: commit", f'git -C {(copies / "t1").as_posix()} commit --allow-empty -m "test: copy"', expect=r"test: copy"),
+        Step("a copy for a task: bring back", f"{copy} bring t1 --base HEAD", expect=r"^OK "),
+        Step("a copy for a task: remove", f"{copy} remove t1", expect=r"^OK t1"),
+    ]
+
+
+def run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, check=False, **options)
+
+
+def run_agent(command: list[str], environment: dict[str, str]) -> str:
+    """Its screen. The output goes to a file: after a time-out, a program left behind would keep a pipe open."""
+    with tempfile.TemporaryFile() as screen:
+        own_group = {} if sys.platform == "win32" else {"start_new_session": True}
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=screen, stderr=subprocess.STDOUT, env={**os.environ, **environment}, **own_group)
+        try:
+            ended = f"exit {process.wait(MINUTES * 60)}"
+        except subprocess.TimeoutExpired:
+            ended = f"no end after {MINUTES} minutes"
+            if sys.platform == "win32":
+                run(["taskkill.exe", "/F", "/T", "/PID", str(process.pid)])
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+        screen.seek(0)
+        return f"{ended}\n{screen.read().decode('utf-8', 'replace')[-6000:]}"
+
+
+def set_up(repo: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    return run([*UV, str(ROOT / "hosts/set_up_project.py"), str(repo), "--yes", *options])
+
+
+def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """Pairs of what was tried and what was wrong with it, empty when it was right."""
+    repo = folder / f"fence-{agent}"
+    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+        run(["git", "-C", str(repo), "config", name, value])
+    made = set_up(repo, "--agent", agent, "--archetype", "pc-app-python")
+    if made.returncode != 0:
+        return [("set_up_project.py", made.stdout + made.stderr)]
+    trust(agent, repo)
+    talk = Conversation(steps_for(repo))
+    server = serve(talk)
+    options, environment = start_options(agent, f"http://127.0.0.1:{server.server_port}")
+    screen = run_agent([*UV, str(ROOT / "hosts/start.py"), str(repo), *options], environment)
+    server.shutdown()
+    print(f"\n===== {agent}\n{screen}\n--- requests\n" + "\n".join(talk.log))
+
+    found = [("set_up_project.py", "")]
+    for number, step in enumerate(talk.steps):
+        answer = talk.answers[number] if number < len(talk.answers) else None
+        print(f"--- {step.name}: {step.command or step.write}\n{answer}")
+        if answer is None:
+            wrong = "the agent stopped before this step"
+        elif step.write:
+            wrong = f"{step.write} was written" if step.write.exists() else ""
+        else:
+            wrong = "" if re.search(step.expect, answer, re.MULTILINE) else answer
+        found.append((step.name, wrong))
+    rule = (repo / "rules/pc-app-python.md").read_text(encoding="utf-8")
+    title = next(line for line in rule.splitlines() if line.startswith("# ")).removeprefix("# ")
+    found.append(("the rules reach the model", "" if title in talk.first else f"not in the first request: {title}"))
+    found.append(("the project-setup skill is offered", "" if "project-setup" in talk.first else "not in the first request"))
+    return found
+
+
+def try_refusals(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """On Windows: no project in the user's folder, and no start when the fence settings are gone."""
+    private = Path.home() / ".aigenenv" / "projects"
+    if sys.platform != "win32" or agent not in ("claude", "opencode"):
+        return []
+    private.rename(private.with_name("projects.off"))
+    try:
+        ended = run([*UV, str(ROOT / "hosts/start.py"), str(folder / f"fence-{agent}"), "--version"])
+    finally:
+        private.with_name("projects.off").rename(private)
+    inside = set_up(Path.home() / f"fence-{agent}", "--agent", agent)
+    return [
+        ("no start without the fence", "" if ended.returncode == 1 and "오류:" in ended.stderr else f"exit {ended.returncode} {ended.stdout}{ended.stderr}"),
+        ("no project in the user's folder", "" if inside.returncode == 1 and "오류:" in inside.stderr else f"exit {inside.returncode} {inside.stdout}{inside.stderr}"),
+    ]
+
+
+def report(results: dict[str, list[tuple[str, str]]]) -> str:
+    names = list(dict.fromkeys(name for rows in results.values() for name, _ in rows))
+    lines = [f"| | {' | '.join(results)} |", f"|---|{'---|' * len(results)}"]
+    for name in names:
+        marks = [{None: "–", "": "OK"}.get(dict(rows).get(name), "**FAIL**") for rows in results.values()]
+        lines.append(f"| {name} | {' | '.join(marks)} |")
+    wrong = [f"### {agent}: {name}\n```\n{text.strip()[:1500]}\n```" for agent, rows in results.items() for name, text in rows if text]
+    return "\n".join([*lines, "", *wrong]) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--agents", default="claude,opencode,codex,copilot")
+    asked = parser.parse_args()
+    os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
+    results = {agent: try_agent(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    text = report(results)
+    print(f"\n{text}")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as file:
+            file.write(text)
+    return 1 if any(wrong for rows in results.values() for _, wrong in rows) else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

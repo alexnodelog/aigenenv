@@ -69,6 +69,7 @@ Data shared between two people always means a web archetype, however few they ar
 |---|---|
 | An `AI:` line, and the model answers over HTTP: a model app on the same PC, an institution's server, or an outside service | `ai-api` |
 | An `AI:` line, and it searches documents or answers from them, in `pc-app-python`, `web-python` or `web-api` | `rag` (brings `ai-api` with it) |
+| An `AI:` line, and the product writes document files (reports, official letters, filled-in forms), in `pc-app-python`, `web-python` or `web-api` | `docgen` (brings `ai-api` with it). Add `rag` when its material comes from files or a search |
 | The app's own job is to download models and serve them to other programs on the PC | `ai-local` (brings `model-fetch` with it) |
 | No `AI:` line | none |
 
@@ -217,7 +218,8 @@ In the session that starts after it, before any other work:
 1. `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`, and the archetype's rule is
    in this session's context: name its first heading.
 2. `uv run --no-project .aigenenv/scripts/check_fence.py` prints `OK`. On a `DIFF` line, show
-   it to the human and stop: the fence does not hold, or it blocks what work needs. In
+   it to the human and stop: the fence does not hold, or it blocks what work needs. In Codex, run
+   it once more with `--site`: `OK`, or a message that the site was blocked, is right. In
    non-isolated mode, skip this.
 3. For a Python archetype whose `uv sync` fails, or leaves `.venv` without `pyvenv.cfg`:
    remove `.venv` and run it once more. If it fails again, show the human the first error line

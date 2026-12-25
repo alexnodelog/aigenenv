@@ -1,6 +1,6 @@
 ---
 name: rag-eval
-description: Measure a document-search pipeline and compare two configurations — write or extend the evaluation documents and questions, have the human check them, run rag_eval on the small or the full question set against a real model server, read the report, and record the decision in DECISIONS.md. Use when a stage of module-rag (S0 to S13) is to be finished; when a task changes parsing, chunking, an index, a route, a prompt, the embedding, answer or reranking model, or a value of module-rag §4.13; when choosing between two parts such as HWP parsers or word analysers; when the human reports wrong answers and wants to know whether a change helped; or when tests/live/rag/ is empty or its questions no longer fit the documents. Not for the default test run, which calls no model.
+description: Measure a document-search pipeline and compare two configurations — write or extend the evaluation documents and questions, have the human check them, run rag_eval on the small or the full question set against a real model server, read the report, and record the decision in DECISIONS.md. Use when a stage of module-rag (S0 to S13) is to be finished; when a task changes parsing, chunking, an index, a route, a prompt, the embedding, answer or reranking model, or a value of module-rag §4.13; when choosing between two parts such as HWP parsers or word analysers; when the human reports wrong answers and wants to know whether a change helped; or when tests/live/rag/ is empty or its questions no longer fit the documents. Not for the default test run, which calls no model, and not when DECISIONS.md says "Evaluation: none", unless the human wants to start measuring.
 ---
 
 # rag-eval
@@ -67,7 +67,9 @@ Needed at S0, and extended when a stage brings a new kind of document or questio
    - `expected` points into the original document. For a question without an answer it is an empty list and
      `answer` is `null`.
    - `must_contain` holds figures and dates in the normal form the verifier uses.
-   - Every kind of module-rag §4.11 has at least three questions; the kinds this app is mostly asked have
+   - Kinds: exact value, reworded, figures in a table, several documents, summary, follow-up, old against new
+     version, no answer in the documents, instruction in a document, document without permission, deleted
+     document, personal data. Every kind has at least three questions; the kinds this app is mostly asked have
      more. The small set takes one or two of each kind.
 4. **The human checks a sample**: about ten questions, two of them without an answer, each shown with the sentence
    that holds the answer. Ask only "is the question one you would ask?" and "is the answer right?". What they
@@ -86,10 +88,17 @@ uv run python -m rag_eval compare <run A> <run B>
   decide nothing.
 - A run that stopped halfway, lost the server, or skipped a question is not a result. Fix the cause and
   run again; do not fill the gap.
+- Each question runs the recorded number of times. The average and the worst are reported, and failures
+  counted by kind: wrong form, time limit, empty.
 - While a run is going, nothing else uses the model server. Times measured otherwise are not comparable.
 - Never run on documents from the human's real folders.
 
 ## 4. Read the report
+
+Measured by code: text, table-cell and position accuracy of parsing; pictures recovered; recall, precision, MRR
+and nDCG at k; share of the given passages that mattered; citation rate; figures and dates; correct "not
+found"; response time, memory and index size. A result counts when it overlaps the expected range. Measured by
+a judge model with a written rubric: faithfulness and completeness.
 
 In this order:
 

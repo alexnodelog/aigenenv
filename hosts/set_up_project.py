@@ -38,9 +38,10 @@ SKILLS_FOR = {
     "web-api": ("web-api-release",),
     "mobile": ("expo-android-release",),
     "agent-plugin": ("agent-plugin-release",),
-    "rag": ("rag-setup", "rag-eval"),
+    "rag": ("rag-setup", "rag-eval", "rag-techniques"),
+    "docgen": ("docgen-setup", "docgen-writing", "docgen-eval"),
 }
-ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api"}
+ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"

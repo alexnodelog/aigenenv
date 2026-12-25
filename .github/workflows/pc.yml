@@ -1,0 +1,56 @@
+# Installs AIGenEnv on a real Windows, Ubuntu and macOS PC of GitHub's, and tries every coding agent and its fence there.
+# No login: a made-up model asks for the commands. The result is a table on the run's Summary page.
+name: pc
+
+on:
+  push:
+    branches: [main, claude/pc-test]
+    paths: [".github/workflows/pc.yml", "agents/**", "hosts/**", "install/**", "rules/**", "scripts/**", "skills/**", "tests/pc/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/pc/windows.ps1 -Checkout $env:GITHUB_WORKSPACE
+      - if: runner.os != 'Windows'
+        shell: bash
+        run: bash tests/pc/unix.sh "$GITHUB_WORKSPACE"
+
+  # The document, search and window parts that the rules choose.
+  parts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.32
+          enable-cache: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon0 libdbus-1-3
+      - run: uv run --no-project --python 3.13 tests/pc/try_parts.py
+      - if: always()
+        run: uv run tests/pc/try_rag_parts.py

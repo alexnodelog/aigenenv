@@ -43,6 +43,7 @@ def isolated_settings(project: pc.Project) -> str:
     folders = {
         **{path: "read" for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]},
         project.worktrees: "write", git: "write", git / "hooks": "read", git / "config": "read",
+        **{project.repo / path: "read" for path in GUARDED},
         user_folder(): "deny", pc.PRIVATE: "deny",
     }
     lines = [
@@ -58,8 +59,8 @@ def isolated_settings(project: pc.Project) -> str:
         *(["", USER_WINDOWS.rstrip()] if pc.WINDOWS else []),
         "", "[permissions.aigenenv.filesystem]", '":minimal" = "read"',
         *(f"{toml(path)} = {toml(access)}" for path, access in folders.items()),
+        # Only "." here: a rule in this table also applies in the folder of the copies, where the path is missing.
         "", '[permissions.aigenenv.filesystem.":workspace_roots"]', '"." = "write"',
-        *(f"{toml(path)} = \"read\"" for path in GUARDED),
         "", "[permissions.aigenenv.network]", "enabled = true",
         "", "[permissions.aigenenv.network.domains]", *(f'{toml(site)} = "allow"' for site in project.sites),
     ]

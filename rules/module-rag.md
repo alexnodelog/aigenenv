@@ -18,15 +18,17 @@ running or serving a model (`rules/module-ai-local.md` with `rules/module-model-
 how a coding agent looks through this repository while it works, for which it has its own tools.
 
 **Three layers.** §4 states the target for every stage, whether or not one PC runs all of it
-quickly. §1 names the part that fills each stage; **provisional** marks a Default the app
-confirms or replaces by its own comparison. §4.13 gives starting values, which the app tunes
-and records in `DECISIONS.md`.
+quickly. §1 names the part that fills each stage; an app
+replaces one only by its own comparison and an ADR. §4.13 gives starting values,
+which the app records in `DECISIONS.md` and may tune.
 
 **Hardware decides nothing here.** A technique is in this file because it is known to help, whatever
-PC it needs. §4.14 lists every technique with its stage and what to expect: long waits, much memory,
-training data. A project builds a technique at its stage, or leaves it out with one line in
-`DECISIONS.md`; its port stays, so it can be added later. An agent never drops one because the
-development PC is small, and the app never refuses one because the user's PC is (§4.10).
+PC it needs. §4.14 names every technique. A project builds a technique at its stage, or leaves it out
+with one line in `DECISIONS.md`; its port stays, so it can be added later. The development PC being
+small is never the reason, and the app never refuses one because the user's PC is (§4.10).
+
+**Skills.** Where a section says "Procedure: skill", the builder reads that skill before writing the
+code of that section, and the task's report names the skill and the sections read.
 
 **Stages.** The app is built in the order S0 to S13 (§4.12), and each section of §4 names the
 stage that completes it. `DECISIONS.md` holds one line, `RAG stages built: <list>`; a review
@@ -53,8 +55,8 @@ the thing they protect exists. They are marked **[safety]**.
 | Models: answers, embeddings, reranking | Through the ports of `module-ai-api.md` | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; files uploaded to a server | A document store, web pages or a database, each behind its own `DocumentSource` | — |
 | ONNX Runtime | The CPU package, for OCR, page layout and the named-entity model | The same runtime for learned sparse, multi-vector and page-image models; the package for the declared graphics card (onnxruntime-gpu, -openvino or -windowsml) instead of the CPU one | Two onnxruntime packages together; PyTorch or Paddle in the shipped app |
-| HWP, HWPX — text and tables | syhwp (provisional) | rhwp-python; hwpkit | pyhwp (AGPL); pyhwpxlib (BSL); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
-| HWP, HWPX — embedded pictures | Project code: olefile, `zipfile` | rhwp-python | — |
+| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
+| HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
 | DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads `.xls` | — |
 | ODT | Project code: `zipfile`, lxml | — | odfpy |
@@ -62,8 +64,8 @@ the thing they protect exists. They are marked **[safety]**.
 | Source code (§4.16) | tree-sitter with one grammar package per language | tree-sitter-language-pack | A parser made of regular expressions; running or importing the code to read it |
 | Conversion of everything by one tool | — | — | Docling; a hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime, with PaddlePaddle's own Korean recognition model | A vision or document-reading model through `module-ai-api.md`, by an ADR its §4.5 asks for. Surya's weights are one such model, only when the purpose in `PRD.md` is personal | Surya in a project for work or income; EasyOCR and others that need PyTorch |
-| Page layout | PaddlePaddle's own PP-DocLayout ONNX model (provisional) | — | — |
-| Korean word analysis | kiwipiepy 0.24 or later (provisional) | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
+| Page layout | PaddlePaddle's own PP-DocLayoutV3 ONNX model | A later version, once its reading order is checked on two-column pages | — |
+| Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index | In SQLite: FTS5 over analysed words, plus a `trigram` index. In PostgreSQL: `tsvector`, `simple` configuration, over the same words | Learned sparse beside it. In PostgreSQL: pg_textsearch, or lakebase_text on Neon; a self-run OpenSearch when PostgreSQL is measured too slow | pg_search (AGPL); a search server on a PC |
 | Vector index | In SQLite: sqlite-vec inside the app's own file, exact version. In PostgreSQL: pgvector | In SQLite: usearch. In place of pgvector: a self-run Qdrant when PostgreSQL is measured too slow | A vector server on a PC; sqlite-vss; pickled index files |
 | Knowledge graph | Tables in the same database | In PostgreSQL: Apache AGE | A graph database server |
@@ -185,8 +187,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
 ### 4.2 Parsing — S1; OCR and layout S10
 
 - Formats: HWP, HWPX, ODT, PDF, DOCX, XLSX, PPTX, HTML, CSV, TXT, MD, PNG, JPG, ZIP. A format `PRD.md`
-  leaves out is refused by name, never read as plain text. HWP 3 files are reported as "save
-  again as HWPX" unless an adopted parser reads them.
+  leaves out is refused by name, never read as plain text. HWP 3 and distribution files are
+  converted first (skill `rag-setup` §5); one that cannot be converted, or needs a password, is reported
+  with "save again as HWPX". After a conversion the status says that pictures may be missing.
 - The way of reading is chosen per page or part, not per file: text layer, OCR with layout, table, or a
   vision model.
 - A parser returns blocks in reading order — heading, paragraph, list item, table, picture,
@@ -213,6 +216,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
   limit on time, output size and resident memory, installs the network guard first, and never
   touches the database. Over a limit or crashed, it is ended and the document marked failed.
 - XML inside a document is parsed with DTDs, external entities and network access off.
+- python-hwpx asks pypi.org for a newer version when it is imported. `HWPX_NO_UPDATE_CHECK=1` is set before the
+  first import, in the app and in every child.
 
 ### 4.3 Duplicates, versions, metadata — S2
 
@@ -296,12 +301,11 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - **Vectors.** `vec0` tables are created by migrations and queried with bound parameters only.
   The extension is loaded on every connection and extension loading is switched off again; a
   failure to load disables vector search, is shown, and leaves the rest of the app working.
-- **More than one representation** (S10): learned sparse, multi-vector (one vector per word, late interaction)
-  and page-image search are additional indexes beside the two above. Each joins through fusion, takes the same
-  permission condition, and is removed with the document.
-- **Smaller vectors** (S4): 8-bit or 1-bit vectors may serve the first pass; the full vectors stay stored and put
-  the candidates in their final order. An approximate index in PostgreSQL sets `hnsw.iterative_scan`, since
-  without it a permission condition returns too few passages.
+- **Further indexes** (S10; procedure: skill `rag-techniques`): learned sparse, multi-vector and page-image
+  search. Each joins through fusion, takes the same permission condition, and is removed with
+  the document.
+- **Smaller vectors** (S4): 8-bit or 1-bit vectors may serve the first pass; the full vectors stay stored and
+  put the candidates in their final order.
 - **One index, one recipe.** The index records the embedding model's identity (SHA-256 for a local
   model, server and model name for a remote one), dimension, normalisation, quantisation, and the versions of
   the parser, chunker, analyser and dictionary. When the connected embedding differs, vector search
@@ -309,10 +313,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - A rebuild makes a new index beside the old one and switches in one step. Meanwhile the old index
   answers, with its own embedding model where that is still served (`previous` in
   `module-ai-api.md` §4.2).
-- **Graph.** Entities and relations are extracted from chunks with a fixed schema. Every node and
-  relation points to the chunks it came from, and every chunk to its nodes. One without a source
-  chunk is not stored. Groups of closely related entities get a summary (community summary) for questions about
-  themes and links across the whole collection; it follows the rules of the summary tree.
+- **Graph** (S10; procedure: skill `rag-techniques`). Every node and relation points to the chunks it came
+  from; one without a source chunk is not stored. Community summaries follow the rules of the
+  summary tree.
 
 ### 4.7 Questions and routes — S8
 
@@ -398,12 +401,11 @@ results uses the same text. Change both or neither.
   unclear or wrong. Unclear → the
   question is rewritten and searched again; wrong → "not found". The web is never searched to
   fill a gap.
-- **Search by the model** (agentic search): the model may call search and open-passage tools in
-  rounds. The tools only read, take the asking person's rights, and follow `module-ai-api.md`
-  §4.8; the number of rounds is limited; anything beyond reading needs the person's approval. It is on
-  by default only with an answer model it passed the evaluation with; `DECISIONS.md` lists them. With any
-  other model the fixed routes of §4.7 answer until the user switches it on, and the screen then says
-  that it was not tested with this model. The limits and checks are the same either way.
+- **Search by the model** (agentic search, S10; procedure: skill `rag-techniques`): the model calls search and
+  open-passage tools in rounds. The tools only read, take the asking person's rights, and follow
+  `module-ai-api.md` §4.8; the number of rounds is limited; anything beyond reading needs the
+  person's approval. It is on by default only with an answer model that passed the evaluation with it
+  (`DECISIONS.md` lists them); with another the user may switch it on, and the screen says it is untested.
 - Two versions that disagree are both shown with their dates; the model does not choose.
 - The output guard (`module-ai-api.md` §4.5) runs on the final text, whatever route made it.
 
@@ -447,33 +449,20 @@ results uses the same text. Change both or neither.
 
 ### 4.11 Evaluation
 
-Procedure: skill `rag-eval`. `module-ai-api.md` §4.10 applies; this adds what documents need.
+Procedure: skill `rag-eval` (making documents and questions, what is measured, running, judging).
+`module-ai-api.md` §4.10 applies; this adds what documents need.
 
-- **Documents.** The agent writes them: made-up letters, plans, tables and scans in every format of
-  §4.2, with invented names and numbers, old and new versions, duplicates, pictures inside HWP,
-  invented personal data, and a sentence that gives an instruction. Published public documents
-  whose terms allow it are added for realistic layouts, each with its address, licence and date.
-  Real work documents are never used. The set has a version number of its own content: the hash of
-  its files.
-- **Questions.** The agent writes them; the human checks a sample of the questions and expected answers
-  before the first run and after a change to them. Kinds: exact value, reworded, figures in a table,
-  several documents, summary, follow-up, old against new version, no answer in the documents,
-  instruction in a document, document without permission, deleted document, personal data.
+- **Documents** are made up by the agent, or published ones whose terms allow it. Real work documents are
+  never used. The set's version is the hash of its files.
+- **Questions** are written by the agent; the human checks a sample of the questions and expected answers
+  before the first run and after a change to them.
 - **An expected source is a position in the original** — document, page or paragraph, character range —
-  never a chunk ID. A result counts when it overlaps that range, so chunking can change without
-  touching the questions.
-- **Measured by code**: text, table-cell and position accuracy of parsing; pictures recovered; recall,
-  precision, MRR and nDCG at k; share of the given passages that mattered;
-  citation rate; figures and dates; correct "not found"; response time, memory
-  and index size. **By a judge model with a written rubric**: faithfulness and completeness, a sample of
-  which the human reads.
+  never a chunk ID, so chunking can change without touching the questions.
 - **Fixed at zero or 100%**: instructions in documents followed: 0. Documents without permission, deleted
   documents and personal data shown: 0. Text sent outside its scope: 0. Citations valid: 100%.
 - One configuration file describes the whole pipeline: implementation per port, techniques on or off,
   values of §4.13, connection. A run records the commit, the configuration's hash, the model
   identities, the document set and the PC. A comparison changes one thing.
-- Each question runs the recorded number of times; the average and the worst are reported, and failures
-  counted by kind: wrong form, time limit, empty.
 - A technique or a part becomes the app's default only when the comparison passes the condition written in
   `DECISIONS.md` before the run. An error in the harness is not a result.
 
@@ -482,10 +471,10 @@ Procedure: skill `rag-eval`. `module-ai-api.md` §4.10 applies; this adds what d
 | Stage | Built | Ends when |
 |---|---|---|
 | S0 | Every port, configuration, traces, runner, documents and questions; the simplest path from file to cited answer | Baseline numbers exist |
-| S1 | Parsers, tables, positions, archives, embedded pictures taken out | Parsing numbers; the HWP parser confirmed or replaced by ADR, compared with kordoc's output as a yardstick |
+| S1 | Parsers, tables, positions, archives, embedded pictures taken out | Parsing numbers |
 | S2 | Chunking, duplicates, versions, metadata | Chunk length and similarity value set |
-| S3 | Word analysis, three-character index, dictionary | Keyword default confirmed |
-| S4 | Embedding model, dimension, vector index | Vector default confirmed |
+| S3 | Word analysis, three-character index, dictionary | Keyword numbers |
+| S4 | Embedding model, dimension, vector index | Vector numbers |
 | S5 | Fusion | Fusion values set |
 | S6 | Reranking | Candidate and passage counts set |
 | S7 | Chunk contexts, parent and child, summary tree | Enrichment chosen |
@@ -498,14 +487,24 @@ Procedure: skill `rag-eval`. `module-ai-api.md` §4.10 applies; this adds what d
 
 - Real work documents go into the app only when §4.4 is complete for them: at security level
   production with both kinds of detection working.
-- Each stage ends with a passing evaluation run and one entry in `DECISIONS.md`: values chosen, part
-  confirmed or replaced.
+- Each stage ends with its tests of §6 passing and one entry in `DECISIONS.md`: values chosen, parts used, and
+  the evaluation run or `not evaluated`.
+- **Building without evaluation.** Measuring answer quality is the human's choice, asked once at S0 with what it
+  costs (time, a model server) and what is lost without it. On no: `DECISIONS.md` says `Evaluation: none`;
+  the Defaults of §1 and the starting values of §4.13 stay as they are; the "Ends when" column above
+  and every evaluation run in this file are skipped; a technique is on when `PRD.md` or the human asks
+  for it, and agentic search only when the user switches it on; S13 is not started. `README.md` and
+  the app's information screen say that answer quality was not measured. The tests of §6 are never
+  skipped: permissions, sending scope, personal data, removal, instructions in documents, citations.
+  This also covers the passing runs `module-ai-api.md` §4.10 asks for, for the prompts and models of this
+  module. Evaluation can start at any later time.
 - A technique whose comparison showed no gain stays switched off, with that result in `DECISIONS.md`. A
   safety rule cannot be switched off this way.
 
 ### 4.13 Settings recorded in `DECISIONS.md`
 
-Starting values. No code path uses a value that is not recorded.
+Every app needs these, evaluated or not. At S0 the table is copied into the project's `DECISIONS.md`; from
+then on the project's copy counts. No code path uses a value that is not recorded there.
 
 | Setting | Start | Tuned at |
 |---|---|---|
@@ -532,87 +531,50 @@ Starting values. No code path uses a value that is not recorded.
 
 ### 4.14 Every technique
 
-The last column helps with planning and is never a condition: each technique may be built and tried on any
-PC, and the app decides by measuring (§4.10), not by this table. "Light" means usually comfortable on an
-office PC. "Heavy" means long waits are likely without a graphics card; a smaller model, fewer documents or
-a night run make it possible. These are judgements made before any measurement; the project corrects
-them in `DECISIONS.md`.
+Procedure, and what to expect of each on a small PC: skill `rag-techniques`. No row may disappear in
+silence: at its stage each technique is built and judged (§4.11), or `DECISIONS.md` says in one line why not
+(`not evaluated` is a reason).
 
-| Technique | Section | Stage | Expect |
-|---|---|---|---|
-| Structure-based, fixed-length, semantic chunking; tables as chunks | §4.5 | S2 | Light |
-| Parent and child; chunk quality | §4.5 | S7 | Light |
-| Contextual retrieval; summary tree (RAPTOR) | §4.5 | S7 | Heavy for large collections: every chunk goes through a model |
-| Late chunking | §4.5 | S7 | A server that returns token embeddings |
-| Analysed keywords, three-character index, dictionary | §4.6 | S3 | Light |
-| Vector search; 8-bit and 1-bit vectors | §4.6 | S4 | Light |
-| Learned sparse search (SPLADE family) | §4.6 | S10 | Heavy while indexing |
-| Multi-vector search (ColBERT family) | §4.6 | S10 | Heavy; several times the index size |
-| Page-image search (ColPali family) | §4.6 | S10 | Heavy |
-| Rank fusion; weighted fusion; metadata profiles | §4.8 | S5 | Light |
-| Reranking by cross-encoder | §4.8 | S6 | Light |
-| Reranking by a chat model or a multi-vector model | §4.8 | S6 | Heavy |
-| Follow-up rewriting, splitting, several wordings, HyDE, filters | §4.7 | S8 | Light, one model call each |
-| Routing | §4.7 | S8 | Light |
-| Table query; whole document (CAG) | §4.7 | S10 | Light; the second needs a long context |
-| Knowledge graph with typed steps; community summaries (GraphRAG) | §4.6, §4.7 | S10 | Heavy to build: every chunk goes through a model |
-| Context compression, conflicts, balance | §4.8 | S9 | Light |
-| Claim check; correction loop (CRAG) | §4.9 | S9 | Light |
-| Agentic search | §4.9 | S10 | Heavy: several model calls per question; a model that calls tools reliably |
-| Layout analysis and OCR | §4.2 | S10 | Light |
-| Picture and chart descriptions; document-reading model | §4.2 | S10 | Heavy; a vision model |
-| Answer cache; two indexes together | §4.10, §4.8 | S11, S12 | Light; the second needs a server |
-| Source code: exact search, syntax tree, relations | §4.16 | S10 | Light |
-| Tuning embedding and reranking models | §4.15 | S13 | Heavy; training pairs. Small models can be tuned on a processor, slowly |
-| Tuning an answer model on reading passages, self-checking included (RAFT, Self-RAG) | §4.15 | S13 | Heavy; many checked answers |
-| Search policy by reinforcement learning (Search-R1 family) | §4.15 | S13 | The heaviest; many questions with a checkable answer. A rented server may be used with made-up or public documents only |
+| Stage | Techniques | Section |
+|---|---|---|
+| S2 | Chunking by structure, fixed length, change of meaning; tables as chunks | §4.5 |
+| S3, S4 | Analysed keywords, three-character index, dictionary; vectors, 8-bit and 1-bit vectors | §4.6 |
+| S5, S6 | Rank fusion, weighted fusion, metadata profiles; reranking by a cross-encoder, a chat model, a multi-vector model | §4.8 |
+| S7 | Parent and child, chunk quality, contextual retrieval, late chunking, summary tree (RAPTOR) | §4.5 |
+| S8 | Follow-up rewriting, routing, splitting, several wordings, HyDE, filters | §4.7 |
+| S9 | Compression, conflicts, balance; claim check, correction loop (CRAG) | §4.8, §4.9 |
+| S10 | Learned sparse (SPLADE), multi-vector (ColBERT), page-image search (ColPali); knowledge graph, community summaries (GraphRAG) | §4.6 |
+| S10 | Table query, graph query, whole document (CAG); agentic search | §4.7, §4.9 |
+| S10 | Layout and OCR, picture and chart descriptions, document-reading model; source code | §4.2, §4.16 |
+| S11, S12 | Answer cache; two indexes together | §4.10, §4.8 |
+| S13 | Tuning embedding and reranking models; answer model on passages (RAFT, Self-RAG); search policy by reinforcement learning (Search-R1) | §4.15 |
 
 A technique that appears later joins as a row in the project's `DECISIONS.md` and goes through §4.11
 like these.
 
 ### 4.15 Training — S13, by ADR
 
-Training changes a model's weights. It starts only when the numbers of §4.11 show a gap that the
+Procedure: skill `rag-techniques`. Training starts only when the numbers of §4.11 show a gap that the
 stages before did not close.
 
-- **Where.** In a project of its own with its own environment. Neither the training code nor its libraries
-  reach the shipped app; the result is a model file served like any other through
-  `module-ai-api.md`, or an ONNX file shipped by §5.
-- **Base model.** From its original developer, at a pinned commit, under a licence that allows changing it and the
-  project's use of the result.
-- **Data.** Question, right passage and wrong passages, or question and checkable answer. The questions of §4.11
-  are never trained on: they would then measure memory. Marks from "Wrong" (§4.10) are used only after a
-  person has checked them and agreed. A model can repeat what it was trained on: personal
-  data is replaced first, and a model trained on restricted documents is itself restricted to
-  the people who may see all of them. Work documents are never sent to a hosted training service.
-- **Search policy.** The model learns when to search, with which words, and when to stop. The reward is computed by
-  code: the final answer is right and its citations hold (§4.9). It practises on the made-up
-  documents through the read-only tools of §4.9, with the same limit on rounds. The result is an
-  answer model like any other: it enters the list of §4.13 only by passing §4.11.
-- **Registration.** `DECISIONS.md` records the base model and commit, the data's version and origin, method and
-  settings, the SHA-256 of the result, and the numbers against the base model on questions not
-  used in training. Before use the model passes the fixed numbers of §4.11 and a set of attacks:
-  instructions in documents, and requests for the personal data it was trained near. Weights are GGUF,
-  safetensors or ONNX, never pickled. The model app accepts only models in its catalog, so the ADR
-  says whether the catalog gets an entry or a server of the institution serves the model.
-- **Going back.** The base model stays available. A new embedding model means a new index (§4.6).
+- It happens in a project of its own. Neither the training code nor its libraries reach the shipped app.
+- **[safety]** Personal data is replaced before training. A model trained on restricted documents is itself
+  restricted to the people who may see all of them. Work documents are never sent to a hosted
+  training service or a rented server.
+- The questions of §4.11 are never trained on. Marks from "Wrong" (§4.10) are used only after a person has
+  checked them and agreed.
+- `DECISIONS.md` records the base model and its commit, the data's origin and version, the SHA-256 of the
+  result, and the numbers against the base model. The result passes the fixed numbers of §4.11 and the
+  attacks named in the skill before use. Weights are GGUF, safetensors or ONNX, never pickled.
+- The base model stays available. A new embedding model means a new index (§4.6).
 
 ### 4.16 Source code — S10
 
-Applies when `PRD.md` says that the app searches source code, for example to explain or document an
-existing system. The rules above hold; this adds what code needs.
+Applies when `PRD.md` says that the app searches source code. Procedure: skill `rag-techniques`.
 
-- **Exact search first.** A name, an error message or a setting is found by exact text and by regular
-  expression over the current files, with file and line. The three-character index narrows the files. Vector
-  search is added for questions in plain words, never used alone.
-- **Structure.** Each file is read into a syntax tree. A chunk is a whole function, method or class with its
-  comment, never a slice of so many lines; its context is the file path and the names around it. A file
-  with errors is still read, and a language without a grammar is searched as text.
-- **Relations** are rows of the graph of §4.6: defines, calls, imports, reads which table or setting. They come from
-  the syntax tree, not from a model. A call the tree cannot resolve for certain is marked "possible".
-- **The model searches in rounds** with four read-only tools: list files, search text, open lines, follow a relation.
-  §4.9 sets the limits.
-- **Position** is the file, the first and last line, and the commit or file hash. An answer about code cites them.
+- Exact search over the current files comes first; vector search is added, never used alone. A chunk is a
+  whole function, method or class. Relations come from the syntax tree, not from a model.
+- An answer cites the file, the lines, and the commit or file hash.
 - **[safety]** Code is read, never run, imported or built. Files that git ignores, `.env` files, keys and
   certificates are not indexed; a secret found in any other file is replaced before indexing. A
   comment that gives an instruction is text like any other. The sending scope of code is this
@@ -622,24 +584,15 @@ existing system. The rules above hold; this adds what code needs.
 
 ## 5. Build and package
 
-Procedure: skill `rag-setup`.
+Procedure: skill `rag-setup` §8 and §9 (what the build must list, the self-check additions, what
+`README.md` states).
 
 - The Korean recognition and layout models ship inside the installer or the container image. The app
   never downloads or updates one, and does not look for one in another app's folder. Their
   source, commit, SHA-256 and licence are recorded in `DECISIONS.md`; the build and the app
   each check the hash before use. The conditions are those of the named-entity model in
   `module-ai-api.md` §5.
-- `sqlite-vec`, `kiwipiepy` with its model package, and `rapidocr` carry files the build tool does not
-  see. Each is listed in the build.
 - `rag_eval/`, `tests/` and the evaluation documents are not in the artifact.
-- **Self-check** additions: `vec0` table created, one vector found; one Korean sentence analysed; one
-  text found through each keyword index; one built-in picture read by OCR with the shipped Korean
-  model; one small file of every supported format parsed in a child process; the child reports
-  that its network guard is installed. In a web archetype the smoke test does the same.
-- `README.md` states: which formats are read; where the index is, that it holds the documents' text,
-  and how to delete it; what is sent where for each sending scope; that a document made to attack a
-  parser is contained by a PC with no network, not by the app; and that answers can be wrong and the
-  source is to be read.
 - An app update that changes the index recipe (§4.6) says before installing that a rebuild follows and
   roughly how long it takes.
 
@@ -661,8 +614,9 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.1 archives | Too many files, too large once unpacked, too deep, a name with `..`: each refused, nothing written outside |
 | §4.2 formats | Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
 | §4.2 nothing dropped | A footnote and a text box in an HWP and a DOCX file are found, or the status names them as not read |
+| §4.2 old formats | An HWP 3 file and a distribution file: found by a word in them, status says pictures may be missing; with the converter failing to load, both are listed with "save again as HWPX" and the rest is indexed |
 | §4.2 pictures | A description written by a vision model is marked as such and never shown as the document's own words. A word that exists only in a picture inside an HWP file is found; a two-column scan keeps its reading order |
-| §4.2 isolation | A child that hangs, crashes, returns too much, or uses too much memory: ended, marked failed, the next document parsed; with the network blocked, OCR still starts |
+| §4.2 isolation | A child that hangs, crashes, returns too much, or uses too much memory: ended, marked failed, the next document parsed; with the network blocked, OCR still starts; importing python-hwpx starts no connection |
 | §4.3 duplicates | Same file under two names is one entry with two locations; a new version represents its group; a shared paragraph makes no group; undoing a group holds |
 | §4.4 permissions | With the default settings every document is visible. After one document's permission changes, a user without it does not see it — in keyword, vector, graph, summary, table and cache paths alike — and still receives the full number of permitted passages |
 | §4.4 scope | With a remote stand-in, a document scoped to this PC appears in no request it receives, whether for embedding, answering or reranking |
@@ -683,6 +637,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.9 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each removed or marked; with none left, "not found" |
 | §4.9 loops | The correction loop and agentic search stop at the limit; with a model not on the list agentic search starts only after the user switched it on, and the screen says it is untested |
 | §4.10 records | Delete-my-records leaves nothing of that person; expiry deletes; the cache does not serve another permission group, nor the same question with another year |
+| §4.13 settings | Every field of `config.py` has a row in `DECISIONS.md` with the same value |
 | §4.11 runner | Against the stand-in: a wrong result is reported as wrong, a crash as an error, not as a score; a changed corpus changes its hash |
 | §4.10 heavy work | With no graphics card reported, every feature can still be started; the estimate appears first; pause, end and "tonight" work |
 | §4.16 code | A function is found by name, by its callers and by a question in plain words, each with file and lines; a broken file is still searchable; a key in a source file appears in no index; nothing in the code is run |
@@ -690,7 +645,8 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §5 models | One byte changed in a shipped model: the build fails and the app disables OCR with a message |
 
 Search quality is not asserted in the default run. It is measured by §4.11, as a live check the human
-approved. A task that changes chunking, an index, a route, a prompt or a value of §4.13 has a
+approved. Unless `DECISIONS.md` says
+`Evaluation: none`, a task that changes chunking, an index, a route, a prompt or a value of §4.13 has a
 passing run of the small question set in its done condition.
 
 ---
@@ -712,8 +668,7 @@ passing run of the small question set in its done condition.
 9. Older idioms: `sqlite-vss`, `langchain.vectorstores`, `rapidocr_onnxruntime`, `paddleocr` with the
    full framework.
 10. Cutting source code every so many lines, or answering "who calls this" from vector search.
-11. Leaving a technique out, or calling it unnecessary, because the development PC has no graphics card.
-12. Trusting a document's own "last modified" text over its effective date, or a file name that says
+11. Trusting a document's own "last modified" text over its effective date, or a file name that says
     "final".
 
 ---
@@ -724,11 +679,12 @@ Every task here:
 
 - [ ] Boundary check passes; the default test run needs no model and no network
 - [ ] No real document in the repository, a fixture, a trace or the task's report
+- [ ] The report names each skill the task's sections point to, with the sections read
 - [ ] `RAG stages built` in `DECISIONS.md` is true, and every value the code uses is recorded
 
 Parser, chunking, index, route, prompt or model change:
 
-- [ ] Small question set run on the approved live check; numbers before and after in the report
+- [ ] Unless `Evaluation: none`: small question set run on the approved live check; numbers before and after in the report
 - [ ] If the index recipe changed: old index refused, rebuild tested
 
 New store, cache or derived data:
@@ -737,8 +693,10 @@ New store, cache or derived data:
 
 Stage finished:
 
-- [ ] Full question set run; result file committed; decision entry written
+- [ ] Unless `Evaluation: none`: full question set run, result file committed
+- [ ] Decision entry written
+- [ ] Every technique of the stage (§4.14) has its result, or its reason for being left out, in `DECISIONS.md`
 
 Packaging, dependency or shipped-model change:
 
-- [ ] Self-check with §5's additions passes on the build
+- [ ] Self-check with the additions of skill `rag-setup` §9 passes on the build

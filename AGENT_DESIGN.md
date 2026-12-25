@@ -1081,7 +1081,13 @@ the settings in §10.4 are what still hold there.
 Inside the session, `uv run .aigenenv/scripts/check_fence.py` tries what the fence must refuse
 (reading the private records, writing outside the project, changing the protected files,
 reaching a site that is not allowed) and what work needs, and prints `OK` or each difference.
-It is the same check under every coding agent.
+It is the same check under every coding agent. Codex ends the whole command when it refuses a
+site, so there that part runs as a second command, `check_fence.py --site`.
+
+GitHub's Windows, Ubuntu and macOS machines run the install scripts and this check in Claude
+Code, OpenCode, Codex and Copilot after every change (`.github/workflows/pc.yml`,
+`tests/pc/`): the real agents with a made-up model that asks for fixed commands, so no login is
+needed. What only a person can see stays in `test/installed.md`.
 
 For Antigravity the check also confirms that Node runs and that `.agents/fence.mjs` is present
 and unchanged.

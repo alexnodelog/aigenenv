@@ -122,7 +122,7 @@ def test_windows_settings_are_made(repo, home, tmp_path, monkeypatch, agent):
     project = pc.Project(repo, agent, "web-ts")
     host = setup.HOSTS[agent]
     text = "".join(setup.as_text(value) for value in [*host.files(project).values(), *host.private_files(project).values(), *host.user_files(project).values()])
-    expected = {"claude": "allowLocalBinding", "opencode": str(pc.WRAPPER), "codex": 'sandbox = "mxc"', "copilot": "readwritePaths", "antigravity": "enableTerminalSandbox"}
+    expected = {"claude": "allowLocalBinding", "opencode": json.dumps(str(pc.WRAPPER)), "codex": 'sandbox = "mxc"', "copilot": "readwritePaths", "antigravity": "enableTerminalSandbox"}
     assert expected[agent] in text
 
 
@@ -159,3 +159,14 @@ def test_reference_for_an_own_rule_goes_away_with_an_archetype(repo):
     set_up(repo, "--archetype", "web-python")
     assert not reference.exists()
     assert status(repo) == ""
+
+
+def test_every_skill_a_module_brings_exists():
+    names = [name for skills in setup.SKILLS_FOR.values() for name in skills]
+    assert [name for name in names if not (setup.pc.AIGENENV / "skills" / name / "SKILL.md").is_file()] == []
+
+
+def test_docgen_brings_its_skills_and_ai_api(repo):
+    set_up(repo, "--agent", "claude", "--archetype", "pc-app-python", "--modules", "docgen")
+    assert "rules/module-ai-api.md" in json.loads((repo / setup.RECORD).read_text())["rules"]
+    assert {f".claude/skills/{name}/SKILL.md" for name in setup.SKILLS_FOR["docgen"]} <= files_of(repo)

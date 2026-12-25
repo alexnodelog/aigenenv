@@ -1,6 +1,6 @@
 ---
 name: rag-setup
-description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch and check the shipped OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the permission-filtered vector query, take pictures out of HWP files, run parsers in watched child processes, install the network guard, and put all of it into the PyInstaller build, --self-check and CI. Use when the first document-search task of a project starts (stage S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
+description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch and check the shipped OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the permission-filtered vector query, read HWP and HWPX files with their tables, notes and pictures, convert HWP 3 and distribution files, run parsers in watched child processes, install the network guard, and put all of it into the PyInstaller build, --self-check and CI. Use when the first document-search task of a project starts (stage S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
 ---
 
 # rag-setup
@@ -22,7 +22,7 @@ current stage needs:
 |---|---|
 | S0, PC | `uv add "sqlite-vec==<version>" "kiwipiepy==<version>" "pypdfium2==<version>" "python-docx==<version>" "psutil==<version>"` |
 | S0, server | The same, adding `"pgvector==<version>"`. `sqlite-vec` stays: development and tests use SQLite |
-| S1 | `uv add "syhwp==<version>" "olefile==<version>" "pdfplumber==<version>" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
+| S1 | `uv add "python-hwpx==<version>" "rhwp-python==<version>; sys_platform != 'darwin'" "pdfplumber==<version>" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
 | S10 | `uv add "rapidocr==<version>" "onnxruntime==<version>"` |
 | S10, source code (rule §4.16) | `uv add "tree-sitter==<version>"` and one package per language, such as `tree-sitter-python` or `tree-sitter-java` |
 | S11, PC | `uv add "watchdog==<version>"` |
@@ -42,7 +42,7 @@ current stage needs:
 
 1. The human opens the developer's own pages on Hugging Face, organization `PaddlePaddle`: the Korean
    recognition model (name starts with `korean_PP-OCR` and ends with `_onnx`) and the layout model
-   (`PP-DocLayout…_onnx`). A copy under another account is not used.
+   (`PP-DocLayoutV3_onnx`). A copy under another account is not used.
 2. Record in `DECISIONS.md` for each: page, full commit, file names, SHA-256 of each file as the page
    shows it, licence.
 3. Write `scripts/fetch_models.py`, standard library only, and `scripts/models.json` with the recorded
@@ -69,7 +69,17 @@ def korean_ocr(recognition: str, characters: str) -> RapidOCR:
 
 RapidOCR loads a model at the first picture, not when it is created, so a missing file shows only
 then. The app checks that both files exist and match their hashes before creating it. The detection
-and orientation models come inside the `rapidocr` package.
+and orientation models come inside the `rapidocr` package. The recognition model inside it does not
+know Korean and returns almost none of it, so a missing path is a defect, not a lower quality.
+
+**Layout model.** Input `image`: the page as BGR, resized to 800 × 800 without keeping its shape, divided by 255, as
+`1 × 3 × 800 × 800` float32; `im_shape`: `[[800, 800]]`; `scale_factor`: `[[800 / height, 800 / width]]`. The first output has
+one row per region: class number, score, left, top, right, bottom, reading position. Keep scores from 0.5, drop a
+region lying mostly inside a larger one, sort by reading position, and read each region with a margin of
+6 pixels. The class names are the `label_list` of the developer's `inference.yml`; `image` and `chart` go to
+the picture description of rule §4.2, `seal` is marked as a seal.
+
+Render PDF pages at 200 dpi for both models. Expect 3 to 20 seconds a page on a processor.
 
 ## 3. sqlite-vec on every connection (rule §4.6)
 
@@ -177,59 +187,147 @@ def match_any(words: list[str]) -> str:
 - PostgreSQL: `to_tsvector('simple', <words joined by spaces>)`, and `plainto_tsquery('simple', …)`
   for each word joined with `||`. Never the raw Korean text.
 
-## 5. Pictures inside HWP files (rule §4.2)
+## 5. HWP and HWPX files (rule §4.2)
 
-`syhwp` marks where a picture is but does not return it, and misses some inside tables. This reads
-them all from the file:
+python-hwpx opens both formats from bytes as one tree. This walks the tree in reading order, so a table, a
+footnote, a text box or a picture keeps its place:
 
 ```python
-import io
-import zipfile
-import zlib
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 
-import olefile
+from hwpx import HwpxDocument
 
-
-def hwp_pictures(data: bytes, max_bytes: int) -> list[tuple[str, bytes]]:
-    """The pictures stored in an HWP 5 or HWPX file, in the order the file lists them."""
-    if olefile.isOleFile(data):
-        return _from_hwp(data, max_bytes)
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        found = []
-        for name in archive.namelist():
-            if name.startswith("BinData/") and not name.endswith("/"):
-                with archive.open(name) as part:
-                    found.append((name, _limited(part.read(max_bytes + 1), max_bytes)))
-        return found
+_AROUND = {"footNote": "footnote", "endNote": "footnote", "header": "header", "footer": "footer",
+           "drawText": "text box", "hiddenComment": "comment", "caption": "caption"}
+_NOT_READ = {"ole", "chart", "video", "textart"}
 
 
-def _from_hwp(data: bytes, max_bytes: int) -> list[tuple[str, bytes]]:
-    found = []
-    with olefile.OleFileIO(io.BytesIO(data)) as ole:
-        for path in ole.listdir():
-            if path[0] != "BinData":
-                continue
-            raw = ole.openstream(path).read(max_bytes + 1)
-            try:  # stored as raw deflate unless the document says otherwise
-                raw = zlib.decompressobj(-15).decompress(raw, max_bytes + 1)
-            except zlib.error:
-                pass
-            found.append((path[-1], _limited(raw, max_bytes)))
-    return found
+@dataclass
+class HwpBlock:
+    kind: str                   # paragraph, table, equation, picture, or a value of _AROUND
+    paragraph: int              # number of the top-level paragraph, counted over the document
+    text: str = ""
+    cells: list[tuple[int, int, int, int, str]] = field(default_factory=list)  # row, column, spans, text
+    picture: bytes = b""
 
 
-def _limited(raw: bytes, max_bytes: int) -> bytes:
-    if len(raw) > max_bytes:
-        raise ValueError(f"picture over {max_bytes} bytes")
-    return raw
+def read_hwp(data: bytes) -> tuple[list[HwpBlock], Counter[str]]:
+    """The blocks of an HWP 5 or HWPX file in reading order, and what could not be read."""
+    document = HwpxDocument.open(data)
+    unread: Counter[str] = Counter()
+    if (report := document.conversion_report) is not None:
+        for lost in (report.unconverted, report.dropped, report.damaged):
+            unread.update(dict(lost))
+    pictures = {name.rsplit("/", 1)[-1].rsplit(".", 1)[0]: name
+                for name in document.package.part_names() if name.startswith("BinData/")}
+    blocks: list[HwpBlock] = []
+    number = 0
+    for section in document.sections:
+        for paragraph in section.element:
+            if _name(paragraph) == "p":
+                number += 1
+                blocks += _paragraph(paragraph, "paragraph", number, document, pictures, unread)
+    return blocks, unread
+
+
+def _name(element) -> str:
+    return element.tag.rsplit("}", 1)[-1] if isinstance(element.tag, str) else ""
+
+
+def _paragraph(paragraph, kind, number, document, pictures, unread) -> Iterator[HwpBlock]:
+    text: list[str] = []
+    inside: list[HwpBlock] = []
+
+    def walk(element) -> None:
+        name = _name(element)
+        if name == "t":
+            text.append("".join(element.itertext()))
+        elif name == "compose":     # characters drawn over each other
+            text.append(element.get("composeText", ""))
+        elif name == "dutmal":      # a word with a small note above it
+            words = [e.text for e in element if _name(e) in ("mainText", "subText") and e.text]
+            text.append(words[0] + "".join(f"({word})" for word in words[1:]) if words else "")
+        elif name == "tbl":
+            inside.extend(_table(element, number, document, pictures, unread))
+        elif name == "equation":
+            script = next((e.text or "" for e in element.iter() if _name(e) == "script"), "")
+            inside.append(HwpBlock("equation", number, script))
+        elif name == "pic":
+            image = next((e for e in element.iter() if _name(e) == "img"), None)
+            part = pictures.get(image.get("binaryItemIDRef", "")) if image is not None else None
+            if part is None:
+                unread["picture"] += 1
+            else:
+                inside.append(HwpBlock("picture", number, picture=document.package.read(part)))
+            for child in element:
+                if _name(child) == "caption":
+                    walk(child)
+        elif name in _AROUND:
+            for part in element.iter():
+                if _name(part) == "subList":
+                    for child in part:
+                        inside.extend(_paragraph(child, _AROUND[name], number, document, pictures, unread))
+                    break
+        else:
+            if name in _NOT_READ:
+                unread[name] += 1
+            for child in element:
+                walk(child)
+
+    for run in paragraph:
+        walk(run)
+    if joined := "".join(text).strip():
+        yield HwpBlock(kind, number, joined)
+    yield from inside
+
+
+def _table(table, number, document, pictures, unread) -> Iterator[HwpBlock]:
+    block, nested, row_number = HwpBlock("table", number), [], -1
+    for row in table:
+        row_number += _name(row) == "tr"
+        if _name(row) == "caption":
+            for paragraph in row.iter():
+                if _name(paragraph) == "p":
+                    nested.extend(_paragraph(paragraph, "caption", number, document, pictures, unread))
+        cells = [cell for cell in row if _name(cell) == "tc"] if _name(row) == "tr" else []
+        for order, cell in enumerate(cells):
+            part = {_name(child): child for child in cell}
+            lines = []
+            for paragraph in part.get("subList", ()):
+                for found in _paragraph(paragraph, "paragraph", number, document, pictures, unread):
+                    if found.kind == "paragraph":
+                        lines.append(found.text)
+                    else:
+                        nested.append(found)
+            place, span = part.get("cellAddr", {}), part.get("cellSpan", {})
+            block.cells.append((int(place.get("rowAddr", row_number)), int(place.get("colAddr", order)),
+                                int(span.get("rowSpan", 1)), int(span.get("colSpan", 1)), "\n".join(lines)))
+    yield block
+    yield from nested
+
+
+def convert_old(data: bytes) -> bytes:
+    """HWP 3 and distribution files as HWPX bytes, for read_hwp. Pictures may be lost."""
+    import rhwp
+
+    return rhwp.Document.from_bytes(data).to_hwpx_bytes()
 ```
 
-The order here is the order of storage, not of appearance. Unless the parser gives a link between
-the two, the position is "picture n of the document". Formats that Pillow cannot open (`OLE`, `WMF`,
-`EMF`) are listed in the document's status as not read.
-
-`syhwp.open` takes a path only: inside the parser child, write the bytes to a file in the temporary
-folder the app passes, and delete it in `finally`.
+- `HWPX_NO_UPDATE_CHECK=1` is set in the environment before anything imports `hwpx`, children included: importing it
+  asks pypi.org for a newer version otherwise.
+- `unread` goes to the index status. A file that raises is listed as failed with the reason.
+- Pillow cannot open every picture (`WMF`, `EMF`): those are listed as not read too.
+- Nested tables follow the table they stand in. Reading order inside a drawing is the order in the file.
+- **Which file is old**: HWP 3 starts with the bytes `HWP Document File V3`. For a distribution file `read_hwp` raises
+  `Hwp5Error` with "distribution". Only these two go to `convert_old`, then to `read_hwp`; the status then
+  says that pictures may be missing. With a password nothing helps: the file is listed.
+- `convert_old` loads native code, so it runs in the parser child (§6) like every parser, never in the app itself.
+- macOS has no wheel of rhwp-python: there old files are listed as "save again as HWPX".
+- On Linux the wheel of rhwp-python 0.8.1 fails to load with `undefined symbol: FT_Palette_Data_Get`. Start that
+  child with `LD_PRELOAD` set to the system's `libfreetype.so.6` (package `libfreetype6`). If it still does not
+  load, old files are listed as "save again as HWPX" and everything else goes on.
 
 ## 6. Parsers in a child process (rule §4.2)
 
@@ -458,9 +556,13 @@ hiddenimports += ["kiwipiepy_model"]
 ```
 
 - Without `search_patterns` the Linux build misses `vec0.so`.
-- `syhwp`, `olefile`, `pypdfium2`, `pdfplumber`, `python-docx`, `openpyxl`, `python-pptx`, `lxml`, `watchdog`
+- `pypdfium2`, `pdfplumber`, `python-docx`, `openpyxl`, `python-pptx`, `lxml`, `watchdog`
   and `onnxruntime` needed no line of their own.
 - Expect several hundred megabytes: OpenCV, ONNX Runtime and the Korean language model are most of it.
+
+`README.md` states: which formats are read; where the index is, that it holds the documents' text, and how to
+delete it; what is sent where for each sending scope; that a document made to attack a parser is contained by a
+PC with no network, not by the app; and that answers can be wrong and the source is to be read.
 
 Container image: `uv sync --locked --no-dev` installs everything; copy `models/` in, and do not copy
 `rag_eval/` or `tests/`.
