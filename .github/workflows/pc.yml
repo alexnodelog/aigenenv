@@ -16,8 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2025, agents: "claude, opencode, codex, copilot" }
-          - { os: windows-11-arm, agents: "claude, opencode, codex, copilot" }
+          # Codex and Copilot need Windows 11 for their fence, and GitHub has it only on ARM, without winget.
+          - { os: windows-2025, options: "-Agents claude, opencode" }
+          - { os: windows-11-arm, options: "-NoWinget" }
           - { os: ubuntu-24.04 }
           - { os: macos-15 }
     runs-on: ${{ matrix.os }}
@@ -30,7 +31,7 @@ jobs:
           persist-credentials: false
       - if: runner.os == 'Windows'
         shell: powershell
-        run: ./tests/pc/windows.ps1 -Checkout $env:GITHUB_WORKSPACE -Agents ${{ matrix.agents }}
+        run: ./tests/pc/windows.ps1 -Checkout $env:GITHUB_WORKSPACE ${{ matrix.options }}
       - if: runner.os != 'Windows'
         shell: bash
         run: bash tests/pc/unix.sh "$GITHUB_WORKSPACE"

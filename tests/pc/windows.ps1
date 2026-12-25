@@ -1,11 +1,13 @@
 # Installs AIGenEnv on a Windows PC as a person would, tries every coding agent, and takes it off again.
 # Windows PowerShell 5.1, run by .github/workflows/pc.yml. Not for a PC somebody uses. ASCII only: 5.1 reads a file
 # without a byte order mark in the PC's own code page.
-param([Parameter(Mandatory)][string]$Checkout, [string[]]$Agents = @('claude', 'opencode', 'codex', 'copilot'), [string]$Folder = 'C:\projects')
+param([Parameter(Mandatory)][string]$Checkout, [string[]]$Agents = @('claude', 'opencode', 'codex', 'copilot'), [switch]$NoWinget, [string]$Folder = 'C:\projects')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $source = Join-Path $Folder 'AIGenEnv'
 $log = Join-Path $env:USERPROFILE ".aigenenv\install-$(Get-Date -Format 'yyyy-MM-dd').log"
+# On a PC without winget everything that comes from it is left out, except what is there already.
+$tools = if ($NoWinget) { @() } else { 'pnpm', 'inno', 'postgresql', 'age' }
 $failures = New-Object Collections.Generic.List[string]
 
 function Write-Summary([string]$Text) {
@@ -22,7 +24,7 @@ function Update-Environment {
     # What a new window would have.
     foreach ($scope in 'Machine', 'User') {
         $variables = [Environment]::GetEnvironmentVariables($scope)
-        foreach ($name in $variables.Keys) { if ($name -notin 'Path', 'TEMP', 'TMP', 'USERNAME', 'PSModulePath') { Set-Item "env:$name" $variables[$name] } }
+        foreach ($name in $variables.Keys) { if ($name -notin 'Path', 'TEMP', 'TMP', 'USERNAME', 'PSModulePath', 'PROCESSOR_ARCHITECTURE') { Set-Item "env:$name" $variables[$name] } }
     }
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
@@ -31,10 +33,10 @@ function Install-All {
     # The script shows its errors and returns, so its own log says how it went.
     if (Test-Path $log) { Remove-Item -LiteralPath $log }
     $install = [scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))
-    & $install -Source $source -Agents $Agents -Tools pnpm, inno, postgresql, age -Folder $Folder -Yes -AllowAdministrator | Out-Host
+    & $install -Source $source -Agents $Agents -Tools $tools -Folder $Folder -Yes -AllowAdministrator | Out-Host
     Update-Environment
     if (-not (Test-Path $log)) { return , @('the script stopped before it installed anything') }
-    return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') })
+    return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') -and -not ($NoWinget -and $_.Contains('winget')) })
 }
 
 function Test-Program([string]$Name, [string[]]$Arguments) {
@@ -57,8 +59,8 @@ Write-Host '::group::install'
 $warnings = Install-All
 Write-Host '::endgroup::'
 Assert-That 'install' ($warnings.Count -eq 0) ($warnings -join ' / ')
-foreach ($name in @($Agents | ForEach-Object { "$_.cmd" }) + @('uv', 'pre-commit', 'pnpm', 'age', 'pg_dump')) { Test-Program $name @('--version') }
-Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inno Setup 7\ISCC.exe")
+foreach ($name in @($Agents | ForEach-Object { "$_.cmd" }) + @('uv', 'pre-commit') + $(if (-not $NoWinget) { 'pnpm', 'age', 'pg_dump' })) { Test-Program $name @('--version') }
+if (-not $NoWinget) { Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inno Setup 7\ISCC.exe") }
 
 Write-Host '::group::install again'
 $warnings = Install-All

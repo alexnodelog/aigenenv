@@ -21,7 +21,7 @@ check_pc() {
   xcode-select -p >/dev/null 2>&1 || fail "먼저 Git과 Python이 든 Apple의 명령 도구를 설치하세요: xcode-select --install"
 }
 
-os_rows() { add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "$programs에 gitconfig-fenced, certificates.pem 쓰기"; }
+os_rows() { add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"; }
 
 install_os_row() {
   # With the PC's own: an office network that inspects HTTPS signs with a root that only this Mac trusts.
