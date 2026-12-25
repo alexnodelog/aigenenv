@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, claude/pc-test]
+    branches: [main]
   pull_request:
 
 permissions: {}

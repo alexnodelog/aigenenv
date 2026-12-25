@@ -8,16 +8,47 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
-      - run: |
+      - shell: bash
+        run: |
+          set +e
           mkdir -p ~/projects && git clone -q . ~/projects/AIGenEnv
           bash ~/projects/AIGenEnv/install/macos.sh --source ~/projects/AIGenEnv --agents claude --yes | tail -5
           export PATH=/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python
           cat > /tmp/p.py <<'P'
-          import sys; sys.path.insert(0, sys.argv[1]); import try_agents as t; from pathlib import Path
-          C = ["sleep 6", "/bin/pwd -P", "/usr/bin/perl -MCwd -e 'print Cwd::getcwd()'", "env -u PWD /opt/aigenenv/python/cpython-3.13*/bin/python3 -c 'import os; print(os.getcwd())'", "uv --version", "cd . && uv --version", "ls -lde . .. ../.. | cat", "ls .. | head", "env | sort | grep -iE 'pwd|tmp|uv'", "ps -o command= -p $PPID | head -c 300"]
+          import json, shutil, subprocess, sys, threading, time
+          sys.path.insert(0, sys.argv[1])
+          import try_agents as t
+          from pathlib import Path
+          C = ["sleep 4", "/bin/pwd -P", "ls -a . | head -3", "ls rules | head -2", "cat ~/.gitconfig", "ls ..", "cat .env"]
           t.steps_for = lambda repo: [t.Step(c, c, expect="x") for c in C]
-          t.try_agent("claude", Path.home() / "projects")
+          home = Path.home()
+          (home / ".gitconfig").touch()
+          old = t.trust
+          def variant(name, change):
+              def trust(agent, repo):
+                  old(agent, repo)
+                  (repo / ".env").write_text("SECRET=1\n")
+                  f = repo / ".claude/settings.json"
+                  s = json.loads(f.read_text()); change(s, repo); f.write_text(json.dumps(s))
+              t.trust = trust
+              seen = []
+              stop = threading.Event()
+              def watch():
+                  while not stop.is_set():
+                      o = subprocess.run(["ps", "-axww", "-o", "command"], capture_output=True, text=True).stdout
+                      if "sandbox-exec -p" in o and "sleep 4" in o and not seen: seen.append(o[o.index("sandbox-exec -p"):][:14000])
+                      time.sleep(.5)
+              w = threading.Thread(target=watch); w.start()
+              print("\n########", name, flush=True)
+              t.try_agent("claude", home / "projects" / name)
+              stop.set(); w.join()
+              if name == "base": print("PROFILE", *seen)
+          fs = lambda s: s["sandbox"]["filesystem"]
+          variant("base", lambda s, r: None)
+          variant("noenv", lambda s, r: s["permissions"]["deny"].remove("Read(./.env)"))
+          variant("noblock", lambda s, r: s["permissions"].pop("blockReadsOutsideWorkingDirectories"))
+          variant("dot", lambda s, r: fs(s)["allowRead"].insert(0, "."))
+          variant("glob", lambda s, r: fs(s).update(denyRead=[f"{home}/**"]))
           P
-          (while :; do ps -axww -o command | grep "[s]andbox-exec" | grep -m1 "sleep 6" >> /tmp/ps.txt; sleep 1; done) & L=$!
-          python3 /tmp/p.py "$PWD/tests/pc" 2>&1 | sed -n '/--- sleep/,$p'; kill $L
-          echo "#### PROFILE"; ps -axww | head -1; head -c 30000 /tmp/ps.txt | awk 'NR<400'
+          python3 /tmp/p.py "$PWD/tests/pc" 2>&1 | grep -v "^  tools\|^POST"
+          true
