@@ -25,8 +25,8 @@ that looks like a backup. On a person's machine,
 
 ### 1.2 htmx (Track B)
 
-1. Take `dist/htmx.min.js` from the npm package `htmx.org` at an exact 2.x version (for
-   example from `npm pack htmx.org@<version>`, or the release on GitHub).
+1. Take `dist/htmx.min.js` of an exact 2.x version from the release's tag on GitHub
+   (`bigskysoftware/htmx`).
 2. Save it as `src/<app>/web/static/vendor/htmx.min.js`. The filename carries no version.
 3. Record the version and its SHA-256 in `DECISIONS.md`.
 
@@ -286,8 +286,7 @@ typed there only, never into this chat, a file or a command.
    `DIFF` means the PostgreSQL tools on this machine are another major version than the
    server: stop, and install the server's (manual 09).
 4. Restore into an empty database (a new database in the Neon project, or a local PostgreSQL
-   of the server's major version). It refuses a database that
-   holds a table:
+   of the server's major version). It refuses a database that holds a table:
 
    ```
    uv run .aigenenv/scripts/back_up.py restore backup-v<version>.dump.age --key <path of backup-key.txt>

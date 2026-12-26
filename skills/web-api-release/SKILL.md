@@ -337,8 +337,7 @@ typed there only, never into this chat, a file or a command.
    `DIFF` means the PostgreSQL tools on this machine are another major version than the
    server: stop, and install the server's (manual 09).
 4. Restore into an empty database (a new database in the Neon project, or a local PostgreSQL
-   of the server's major version). It refuses a database that
-   holds a table:
+   of the server's major version). It refuses a database that holds a table:
 
    ```
    uv run .aigenenv/scripts/back_up.py restore backup-v<version>.dump.age --key <path of backup-key.txt>
