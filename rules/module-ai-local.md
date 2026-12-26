@@ -229,8 +229,8 @@ The next paragraph is the same in skill `rag-techniques` §10. Change both or ne
 > deletes every file when the person switches it off, and when the answer model or the runtime changes. A state that
 > cannot be restored is not an error: the document is read again.
 
-- The switch is off after installation. Beside it the screen says that the contents of documents stay on this PC's
-  disk while it is on, and shows how much space the files take, with a button that deletes them. The folder is open to
+- The switch is off after installation. Beside it the screen says what it is for (a long document that
+  was read once is not read again, also after a restart) and that the contents of documents stay on this PC's disk while it is on, and shows how much space the files take, with a button that deletes them. The folder is open to
   the current user only; above the recorded size the oldest files go first.
 - One provider per user. If `endpoint.json` names another app and one of its servers answers,
   this app changes nothing and says which app is serving.

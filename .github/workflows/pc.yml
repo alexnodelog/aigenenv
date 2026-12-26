@@ -61,3 +61,8 @@ jobs:
       - run: uv run --no-project --python 3.13 tests/pc/try_parts.py
       - if: always()
         run: uv run tests/pc/try_rag_parts.py
+      # The document readers a project copies, on documents the tests make themselves.
+      - if: always()
+        env:
+          HWPX_NO_UPDATE_CHECK: "1"
+        run: uv run --no-project --python 3.13 --with python-hwpx==7.4.0 --with kiwipiepy==0.26.0 --with pypdfium2==5.16.0 --with pdfplumber==0.11.11 --with python-docx==1.2.0 --with openpyxl==3.1.5 --with python-pptx==1.0.2 --with lxml==6.2.1 --with opencv-python-headless==5.1.0.95 --with numpy==2.5.5 --with pytest==9.2.0 pytest skills/rag-documents/test_readers.py

@@ -62,7 +62,7 @@ the thing they protect exists. They are marked **[safety]**.
 | ODT | Project code: `zipfile`, lxml | — | odfpy |
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code (§4.16) | tree-sitter with one grammar package per language | tree-sitter-language-pack | A parser made of regular expressions; running or importing the code to read it |
-| Conversion of many formats by one tool | — | Docling behind `Parser` (skill `rag-techniques` §8): in development only, to compare with; or in the app | A hosted conversion or OCR API |
+| Documents to blocks | The readers of skill `rag-documents`, on the libraries above | A finished converter such as Docling behind `Parser`, only when the human names it (skill `rag-techniques` §8) | A hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime, with PaddlePaddle's own Korean recognition model | A vision or document-reading model through `module-ai-api.md`, by an ADR its §4.5 asks for. Surya's weights are one such model, only when the purpose in `PRD.md` is personal | Surya in a project for work or income; EasyOCR and others that need PyTorch |
 | Page layout | PaddlePaddle's own PP-DocLayoutV3 ONNX model | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
@@ -189,6 +189,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
 
 ### 4.2 Parsing — S1; OCR and layout S10
 
+Procedure: skill `rag-documents`. Its readers are copied and used as they are; a document read wrongly is repaired in them, with a test.
+
 - Formats: HWP, HWPX, ODT, PDF, DOCX, XLSX, PPTX, HTML, CSV, TXT, MD, PNG, JPG, ZIP. A format `PRD.md`
   leaves out is refused by name, never read as plain text. HWP 3 and distribution files are
   converted first (skill `rag-setup` §5); one that cannot be converted, or needs a password, is reported
@@ -199,7 +201,9 @@ Every rule below that a program can check has a test in §6, listed under the sa
   footnote, text box, equation, header, footer — each with its position: page, sheet, slide,
   paragraph number, table cell and character range, whichever the format has. A position a
   format cannot give is absent, never guessed.
-- A table keeps its rows, columns and merged cells.
+- A table keeps its rows, columns and merged cells, also when lines are missing or it runs over a page; its text is not indexed a second
+  time as running text. A box to tick is read with its state.
+- A figure read from a picture is shown as such, with the page beside it: OCR loses signs, and "△" is a minus.
 - Nothing is dropped in silence. A part a parser meets but cannot read is counted, and the index status
   names the document and the kind of part.
 - **Embedded pictures** go to OCR. Korean official documents hold approval boxes, seals and whole
@@ -348,7 +352,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - **Graph query.** The question becomes typed steps — find, compare, calculate — that code executes.
   Arithmetic and date comparison are done by code, never by the model.
 - **Whole document.** Its text comes first in the prompt and stays unchanged between questions, so the
-  server can reuse its work while it stays in memory. **[safety]** Keeping that work on disk is off unless the human chose it.
+  server can reuse its work while it stays in memory. **[safety]** Keeping that work on disk is off until the person
+  switches it on for that document.
   Then (procedure: skill `rag-techniques` §10) the file goes with the document, and is restored only for a person
   who may see it.
 - A question over several documents is split into sub-questions, each searched on its own. Dates,
@@ -594,7 +599,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.1 removal | After a removal, none of the indexes, summaries, graph, cache or answers holds the document's marker word, nor do the bytes of the database file |
 | §4.1 transaction | A failure injected at each step leaves the old entries answering and the document marked failed |
 | §4.1 archives | Too many files, too large once unpacked, too deep, a name with `..`: each refused, nothing written outside |
-| §4.2 formats | Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
+| §4.2 formats | `test_readers.py` of skill `rag-documents` passes. Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
 | §4.2 nothing dropped | A footnote and a text box in an HWP and a DOCX file are found, or the status names them as not read |
 | §4.2 old formats | An HWP 3 file and a distribution file: found by a word in them, status says pictures may be missing; with the converter failing to load, both are listed with "save again as HWPX" and the rest is indexed |
 | §4.2 pictures | A description written by a vision model is marked as such and never shown as the document's own words. A word that exists only in a picture inside an HWP file is found; a two-column scan keeps its reading order |

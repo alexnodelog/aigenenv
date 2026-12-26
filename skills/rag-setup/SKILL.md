@@ -1,6 +1,6 @@
 ---
 name: rag-setup
-description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch the OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the vector query, read HWP and HWPX files with their tables, notes and pictures, convert HWP 3 and distribution files, run parsers in watched child processes, install the network guard, and put it into the build, --self-check and CI. Use before a document-search project is planned, or when the planner returns BLOCKED for a missing "Evaluation:" or "Advanced:" line; when its first task starts (S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
+description: Add document search to a project under module-rag — install and pin the parsers, kiwipiepy, sqlite-vec, RapidOCR and ONNX Runtime, fetch the OCR and layout models, load sqlite-vec on each connection, build the Korean keyword index and the vector query, convert HWP 3 and distribution files (reading every other format: skill rag-documents), run parsers in watched child processes, install the network guard, and put it into the build, --self-check and CI. Use before a document-search project is planned, or when the planner returns BLOCKED for a missing "Evaluation:" or "Advanced:" line; when its first task starts (S0); when a parser, kiwipiepy, sqlite-vec, rapidocr or onnxruntime is added or upgraded; when editing adapters/netguard.py, children.py, words_kiwi.py, ocr_onnx.py or the document-search lines of installer/<app>.spec; or when the built app fails with "vec0" "cannot open shared object file", cannot find kiwipiepy_model or a RapidOCR file, or tries to download a model.
 ---
 
 # rag-setup
@@ -22,9 +22,9 @@ current stage needs:
 
 | Stage | Command |
 |---|---|
-| S0, PC | `uv add "sqlite-vec==<version>" "kiwipiepy==<version>" "pypdfium2==<version>" "python-docx==<version>" "psutil==<version>"` |
+| S0, PC | `uv add "sqlite-vec==<version>" "kiwipiepy==<version>" "pypdfium2==<version>" "pdfplumber==<version>" "python-docx==<version>" "psutil==<version>"` |
 | S0, server | The same, adding `"pgvector==<version>"`. `sqlite-vec` stays: development and tests use SQLite |
-| S1 | `uv add "python-hwpx==<version>" "rhwp-python==<version>; sys_platform != 'darwin'" "pdfplumber==<version>" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
+| S1 | `uv add "python-hwpx==<version>" "rhwp-python==<version>; sys_platform != 'darwin'" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
 | S10 | `uv add "rapidocr==<version>" "onnxruntime==<version>"` |
 | S10, source code (rule §4.16) | `uv add "tree-sitter==<version>"` and one package per language, such as `tree-sitter-python` or `tree-sitter-java` |
 | S11, PC | `uv add "watchdog==<version>"` |
@@ -200,131 +200,8 @@ def match_any(words: list[str]) -> str:
 
 ## 5. HWP and HWPX files (rule §4.2)
 
-python-hwpx opens both formats from bytes as one tree. This walks the tree in reading order, so a table, a
-footnote, a text box or a picture keeps its place:
-
-```python
-from collections import Counter
-from collections.abc import Iterator
-from dataclasses import dataclass, field
-
-from hwpx import HwpxDocument
-
-_AROUND = {"footNote": "footnote", "endNote": "footnote", "header": "header", "footer": "footer",
-           "drawText": "text box", "hiddenComment": "comment", "caption": "caption"}
-_NOT_READ = {"ole", "chart", "video", "textart"}
-
-
-@dataclass
-class HwpBlock:
-    kind: str                   # paragraph, table, equation, picture, or a value of _AROUND
-    paragraph: int              # number of the top-level paragraph, counted over the document
-    text: str = ""
-    cells: list[tuple[int, int, int, int, str]] = field(default_factory=list)  # row, column, spans, text
-    picture: bytes = b""
-
-
-def read_hwp(data: bytes) -> tuple[list[HwpBlock], Counter[str]]:
-    """The blocks of an HWP 5 or HWPX file in reading order, and what could not be read."""
-    document = HwpxDocument.open(data)
-    unread: Counter[str] = Counter()
-    if (report := document.conversion_report) is not None:
-        for lost in (report.unconverted, report.dropped, report.damaged):
-            unread.update(dict(lost))
-    pictures = {name.rsplit("/", 1)[-1].rsplit(".", 1)[0]: name
-                for name in document.package.part_names() if name.startswith("BinData/")}
-    blocks: list[HwpBlock] = []
-    number = 0
-    for section in document.sections:
-        for paragraph in section.element:
-            if _name(paragraph) == "p":
-                number += 1
-                blocks += _paragraph(paragraph, "paragraph", number, document, pictures, unread)
-    return blocks, unread
-
-
-def _name(element) -> str:
-    return element.tag.rsplit("}", 1)[-1] if isinstance(element.tag, str) else ""
-
-
-def _paragraph(paragraph, kind, number, document, pictures, unread) -> Iterator[HwpBlock]:
-    text: list[str] = []
-    inside: list[HwpBlock] = []
-
-    def walk(element) -> None:
-        name = _name(element)
-        if name == "t":
-            text.append("".join(element.itertext()))
-        elif name == "compose":     # characters drawn over each other
-            text.append(element.get("composeText", ""))
-        elif name == "dutmal":      # a word with a small note above it
-            words = [e.text for e in element if _name(e) in ("mainText", "subText") and e.text]
-            text.append(words[0] + "".join(f"({word})" for word in words[1:]) if words else "")
-        elif name == "tbl":
-            inside.extend(_table(element, number, document, pictures, unread))
-        elif name == "equation":
-            script = next((e.text or "" for e in element.iter() if _name(e) == "script"), "")
-            inside.append(HwpBlock("equation", number, script))
-        elif name == "pic":
-            image = next((e for e in element.iter() if _name(e) == "img"), None)
-            part = pictures.get(image.get("binaryItemIDRef", "")) if image is not None else None
-            if part is None:
-                unread["picture"] += 1
-            else:
-                inside.append(HwpBlock("picture", number, picture=document.package.read(part)))
-            for child in element:
-                if _name(child) == "caption":
-                    walk(child)
-        elif name in _AROUND:
-            for part in element.iter():
-                if _name(part) == "subList":
-                    for child in part:
-                        inside.extend(_paragraph(child, _AROUND[name], number, document, pictures, unread))
-                    break
-        else:
-            if name in _NOT_READ:
-                unread[name] += 1
-            for child in element:
-                walk(child)
-
-    for run in paragraph:
-        walk(run)
-    if joined := "".join(text).strip():
-        yield HwpBlock(kind, number, joined)
-    yield from inside
-
-
-def _table(table, number, document, pictures, unread) -> Iterator[HwpBlock]:
-    block, nested, row_number = HwpBlock("table", number), [], -1
-    for row in table:
-        row_number += _name(row) == "tr"
-        if _name(row) == "caption":
-            for paragraph in row.iter():
-                if _name(paragraph) == "p":
-                    nested.extend(_paragraph(paragraph, "caption", number, document, pictures, unread))
-        cells = [cell for cell in row if _name(cell) == "tc"] if _name(row) == "tr" else []
-        for order, cell in enumerate(cells):
-            part = {_name(child): child for child in cell}
-            lines = []
-            for paragraph in part.get("subList", ()):
-                for found in _paragraph(paragraph, "paragraph", number, document, pictures, unread):
-                    if found.kind == "paragraph":
-                        lines.append(found.text)
-                    else:
-                        nested.append(found)
-            place, span = part.get("cellAddr", {}), part.get("cellSpan", {})
-            block.cells.append((int(place.get("rowAddr", row_number)), int(place.get("colAddr", order)),
-                                int(span.get("rowSpan", 1)), int(span.get("colSpan", 1)), "\n".join(lines)))
-    yield block
-    yield from nested
-
-
-def convert_old(data: bytes) -> bytes:
-    """HWP 3 and distribution files as HWPX bytes, for read_hwp. Pictures may be lost."""
-    import rhwp
-
-    return rhwp.Document.from_bytes(data).to_hwpx_bytes()
-```
+The reader is `readers/hwp.py` of skill `rag-documents`: `read_hwp(data)` walks python-hwpx's tree in reading order, so a table, a
+footnote, a text box, a ticked box or a picture keeps its place. `convert_old(data)` turns the two old kinds into HWPX first.
 
 - `HWPX_NO_UPDATE_CHECK=1` is set in the environment before anything imports `hwpx`, children included: importing it
   asks pypi.org for a newer version otherwise.
@@ -634,9 +511,16 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
    8. SPLADE, ColBERT, ColPali: further search methods that find what the basic one misses
    9. Code search (syntax tree): finds functions and who calls them; only when the app is meant for it
 
-   One extra, not part of A:
+   Two extras, not part of A:
    10. CRAG web search: when the documents do not hold the answer, searches the internet. Your question is
        sent outside; you see it and confirm each time
+   11. Saved reading (KV cache on disk), an addition to 6: before the AI answers about a whole document it has to
+       read all of it. On a PC without a graphics card that takes minutes for a long one. This keeps what it has read as
+       a file, so the next question about the same document starts at once, tomorrow too.
+       Good for: one long rule book or plan you ask about again and again.
+       No use for: a different document each time, or short ones.
+       The price: one file per document, from about 50 MB to several GB, and the document's contents lie on this PC's disk in
+       another form until you delete them. You switch it on for each document yourself
 
    A. All of 1 to 9 that fit this app (recommended). Building takes longer. On a PC without a graphics card some
       are slow, so the app shows the expected time first, and each can be switched off.
@@ -647,10 +531,11 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
    Numbers alone mean B. B without numbers: ask once more, only for the numbers. "All except 8" is understood too.
    Every S7 and S10 technique of rule §4.14 belongs to a number: late chunking to 1; a document-reading model to 2;
    community summaries and graph query to 4; the others stand in the list by name.
-   Show 10 only when `PRD.md` lets questions leave. "A and 10" is a valid answer; 10 is adopted by its ADR (skill `adr`).
-   **Not on this list, and not asked at the start**: Docling, RAGAS, a saved document state (KV cache on disk), replicas and
-   sharding. Someone who is not a developer cannot judge them yet. The agent proposes one when its moment comes
-   (skill `rag-techniques` §11), or when the human names it. `DECISIONS.md` says "not needed so far" for them.
+   Show 10 only when `PRD.md` lets questions leave. "A and 10" is a valid answer; 10 is adopted by its ADR (skill `adr`). 11 brings 6 with it.
+   Recommend 11 when `PRD.md` names long documents that are asked about repeatedly, otherwise say that it can be added later.
+   **Not on this list, and not asked at the start**: RAGAS, replicas and sharding. The agent proposes one when its moment comes
+   (skill `rag-techniques` §11), or when the human names it. `DECISIONS.md` says "not needed so far" for them. How well documents are read is no
+   question for the human either: the readers of skill `rag-documents` are always built in.
    Repeat in one line, before writing it down, what is built and what is not. With A, name whatever `PRD.md` has no
    use for (code search in an app without source code) and write it as `Advanced: all except <names>`.
    Scanned documents named in `PRD.md` always add number 2. Parent and child passages and the check of

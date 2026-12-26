@@ -1,0 +1,199 @@
+"""The readers on documents made here. `readers` stands for the project's package `adapters/parsers/`."""
+
+import io
+
+import cv2
+import docx
+import numpy as np
+import openpyxl
+import pptx
+import pytest
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
+from hwpx import HwpxDocument
+from kiwipiepy import Kiwi
+from lxml import etree
+from pptx.util import Cm
+
+from readers.hwp import read_hwp
+from readers.office import read_docx, read_pptx, read_xlsx
+from readers.pdf import read_pdf
+from readers.scan import _minus
+
+
+def pdf(*pages: list) -> bytes:
+    """Each page is a list of ("text", x, y, words), ("line", x0, y0, x1, y1) and ("box", x, y, side), from the top."""
+    parts = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    kids = []
+    for page in pages:
+        draw = []
+        for kind, x, y, *rest in page:
+            if kind == "text":
+                size = rest[1] if len(rest) > 1 else 10
+                draw.append(f"BT /F1 {size} Tf {x} {800 - y} Td ({rest[0]}) Tj ET")
+            elif kind == "line":
+                draw.append(f"{x} {800 - y} m {rest[0]} {800 - rest[1]} l S")
+            else:
+                draw.append(f"{x} {800 - y - rest[0]} {rest[0]} {rest[0]} re S")
+        body = "\n".join(draw).encode()
+        parts.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body))
+        parts.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents %d 0 R "
+            b"/Resources << /Font << /F1 3 0 R >> >> >>" % len(parts)
+        )
+        kids.append(b"%d 0 R" % len(parts))
+    parts[1] = b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(kids), b" ".join(kids))
+    out, places = b"%PDF-1.4\n", []
+    for n, part in enumerate(parts, 1):
+        places.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (n, part)
+    table = b"".join(b"%010d 00000 n \n" % p for p in places)
+    return out + b"xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (
+        len(parts) + 1, table, len(parts) + 1, len(out))  # fmt: skip
+
+
+def grid(top: int, words: list[list[str]]) -> list:
+    """Three columns with lines between them and none at the left and right edge, as Korean tables often are."""
+    bottom = top + 20 * len(words)
+    lines = [("line", 100, top + 20 * n, 400, top + 20 * n) for n in range(len(words) + 1)]
+    lines += [("line", x, top, x, bottom) for x in (200, 300)]
+    return lines + [
+        ("text", 110 + 100 * c, top + 14 + 20 * r, w) for r, row in enumerate(words) for c, w in enumerate(row) if w
+    ]
+
+
+@pytest.fixture(scope="module")
+def kiwi() -> Kiwi:
+    return Kiwi()
+
+
+def tables(blocks: list[dict]) -> list[list[tuple]]:
+    return [b["cells"] for b in blocks if b["kind"] == "table"]
+
+
+def test_a_table_without_outer_lines_keeps_every_column(kiwi):
+    blocks, _ = read_pdf(pdf(grid(100, [["Item", "2025", "2026"], ["Budget", "10", "12"]])), kiwi)
+    assert tables(blocks) == [[
+        (0, 0, 1, 1, "Item"), (0, 1, 1, 1, "2025"), (0, 2, 1, 1, "2026"),
+        (1, 0, 1, 1, "Budget"), (1, 1, 1, 1, "10"), (1, 2, 1, 1, "12"),
+    ]]  # fmt: skip
+    assert not [b for b in blocks if b["kind"] == "paragraph"]  # the table's text is not there a second time
+
+
+def test_a_missing_wall_is_a_merged_cell(kiwi):
+    page = [("line", 100, y, 400, y) for y in (100, 120, 140)]
+    page += [("line", x, 100, x, 140) for x in (100, 200, 400)] + [("line", 300, 120, 300, 140)]
+    page += [("text", 110, 114, "Item"), ("text", 250, 114, "Year"), ("text", 210, 134, "A"), ("text", 310, 134, "B")]
+    [cells] = tables(read_pdf(pdf(page), kiwi)[0])
+    assert (0, 1, 1, 2, "Year") in cells
+
+
+def test_a_table_without_any_line(kiwi):
+    rows = [["Item", "2025", "2026"], ["Budget", "10", "12"], ["Staff", "3", "4"]]
+    page = [("text", 100 + 120 * c, 100 + 20 * r, w) for r, row in enumerate(rows) for c, w in enumerate(row)]
+    page.append(
+        ("text", 100, 300, "This sentence stands alone below the table and is wide enough to be read as prose.")
+    )
+    blocks, _ = read_pdf(pdf(page), kiwi)
+    assert [(r, c, t) for r, c, _, _, t in tables(blocks)[0]] == [
+        (r, c, w) for r, row in enumerate(rows) for c, w in enumerate(row)
+    ]
+    assert blocks[-1]["kind"] == "paragraph"
+
+
+def test_a_table_over_two_pages_is_one_and_its_head_stands_once(kiwi):
+    head = ["Item", "2025", "2026"]
+    first = [*grid(700, [head, ["A", "1", "2"]]), ("text", 290, 780, "- 1 -")]
+    second = [*grid(60, [head, ["B", "3", "4"]]), ("text", 290, 780, "- 2 -")]
+    blocks, _ = read_pdf(pdf(first, second), kiwi)
+    [table] = [b for b in blocks if b["kind"] == "table"]
+    assert [c[4] for c in table["cells"]] == [*head, "A", "1", "2", "B", "3", "4"]
+    assert table["pages"] == [(0, 1), (2, 2)]
+    assert [b["text"] for b in blocks if b["kind"] == "footer"] == ["- 1 -", "- 2 -"]
+
+
+def test_boxes_to_tick_show_which_one_is_ticked(kiwi):
+    page = [("box", 100, 100, 10), ("text", 114, 109, "Yes"), ("box", 200, 100, 10), ("text", 214, 109, "No")]
+    page += [("line", 102, 105, 105, 108), ("line", 104, 108, 109, 102)]
+    text = " ".join(b["text"] for b in read_pdf(pdf(page), kiwi)[0])
+    assert "☑Yes" in text
+    assert "☐No" in text
+
+
+def test_headings_have_levels_and_lines_become_paragraphs(kiwi):
+    wide = "This line is written up to the right edge of the text on this page, so it"
+    page = [("text", 60, 60, "1. Plan", 18), ("text", 60, 100, "1.1 Steps", 14), ("text", 60, 130, wide)]
+    page += [
+        ("text", 60, 145, "goes on here."),
+        ("text", 60, 190, "Another paragraph."),
+        ("text", 60, 205, "- an item"),
+    ]
+    blocks, _ = read_pdf(pdf(page), kiwi)
+    assert [(b["level"], b["text"]) for b in blocks if b["kind"] == "heading"] == [(1, "1. Plan"), (2, "1.1 Steps")]
+    assert [b["text"] for b in blocks if b["kind"] == "paragraph"] == [
+        wide + " goes on here.", "Another paragraph.", "- an item"]  # fmt: skip
+
+
+def test_docx_merged_cells_ticks_and_changes():
+    document = docx.Document()
+    document.add_heading("Plan", 1)
+    p = document.add_paragraph("Agreed ")
+    w = nsdecls("w")
+    p._p.append(parse_xml(f"<w:del {w} w:id='1' w:author='a'><w:r><w:delText>gone</w:delText></w:r></w:del>"))
+    p._p.append(parse_xml(f"<w:ins {w} w:id='2' w:author='a'><w:r><w:t>new</w:t></w:r></w:ins>"))
+    table = document.add_table(2, 3)
+    table.cell(0, 0).merge(table.cell(1, 0)).text = "Item"
+    table.cell(0, 1).merge(table.cell(0, 2)).text = "Year"
+    table.cell(1, 1).text, table.cell(1, 2).text = "2025", "2026"
+    file = io.BytesIO()
+    document.save(file)
+    blocks, _ = read_docx(file.getvalue())
+    assert [(b["kind"], b["text"]) for b in blocks[:2]] == [("heading", "Plan"), ("paragraph", "Agreed new")]
+    assert blocks[2]["cells"] == [
+        (0, 0, 2, 1, "Item"), (0, 1, 1, 2, "Year"), (1, 1, 1, 1, "2025"), (1, 2, 1, 1, "2026")]  # fmt: skip
+
+
+def test_xlsx_shows_values_as_the_person_sees_them():
+    book = openpyxl.Workbook()
+    sheet = book.active
+    for row in (["Budget"], ["Item", "Won", "Share"], ["A", 1200000, 0.25], [], ["Name", "Room"], ["Kim", "=1+1"]):
+        sheet.append(row)
+    sheet["B3"].number_format, sheet["C3"].number_format = "#,##0", "0.0%"
+    file = io.BytesIO()
+    book.save(file)
+    blocks, unread = read_xlsx(file.getvalue())
+    assert blocks[0]["text"] == "Budget"
+    assert [c[4] for c in blocks[1]["cells"]] == ["Item", "Won", "Share", "A", "1,200,000", "25.0%"]
+    assert len(tables(blocks)) == 2
+    assert unread == {"formula without a saved result": 1}
+
+
+def test_pptx_reads_a_row_from_left_to_right():
+    show = pptx.Presentation()
+    slide = show.slides.add_slide(show.slide_layouts[5])
+    slide.shapes.title.text = "Results"
+    for x, words in ((13, "right"), (1, "left")):
+        slide.shapes.add_textbox(Cm(x), Cm(6), Cm(8), Cm(1)).text_frame.text = words
+    file = io.BytesIO()
+    show.save(file)
+    assert [b["text"] for b in read_pptx(file.getvalue())[0]] == ["Results", "left", "right"]
+
+
+def test_hwpx_form_answers_are_text():
+    document = HwpxDocument.new()
+    paragraph = document.add_paragraph("Meal: ").element
+    run = next(e for e in paragraph.iter() if str(e.tag).endswith("}t")).getparent()
+    space = run.tag.rsplit("}", 1)[0] + "}"
+    for caption, value in (("Yes", "CHECKED"), ("No", "UNCHECKED")):
+        etree.SubElement(run, space + "checkBtn", caption=caption, value=value)
+    assert "Meal: ☑Yes ☐No" in [b.text for b in read_hwp(document.to_bytes())[0]]
+
+
+@pytest.mark.parametrize("sign", [True, False])
+def test_the_minus_triangle_of_a_scanned_number(sign):
+    picture = np.full((46, 160), 255, np.uint8)
+    cv2.putText(picture, "(", (2, 34), cv2.FONT_HERSHEY_SIMPLEX, 1, 0, 2)
+    if sign:
+        cv2.polylines(picture, [np.array([[18, 34], [31, 12], [44, 34]])], True, 0, 2)
+    cv2.putText(picture, "25.1)", (50 if sign else 18, 34), cv2.FONT_HERSHEY_SIMPLEX, 1, 0, 2)
+    assert _minus(picture, "(25.1)") == ("(△25.1)" if sign else "(25.1)")

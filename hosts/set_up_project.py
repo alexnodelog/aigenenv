@@ -38,7 +38,7 @@ SKILLS_FOR = {
     "web-api": ("web-api-release",),
     "mobile": ("expo-android-release",),
     "agent-plugin": ("agent-plugin-release",),
-    "rag": ("rag-setup", "rag-eval", "rag-techniques"),
+    "rag": ("rag-setup", "rag-documents", "rag-eval", "rag-techniques"),
     "docgen": ("docgen-setup", "docgen-writing", "docgen-eval"),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
@@ -145,7 +145,8 @@ def copied_files(project: pc.Project) -> dict[str, str]:
     for module in project.modules:
         names += SKILLS_FOR.get(module.removeprefix("module-"), ())
     sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
-               for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*")) if file.is_file()}
+               for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*"))
+               if file.is_file() and file.parent.name != "__pycache__"}
     sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))}
     sources |= {rule: pc.AIGENENV / rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"}
     return {name: file.read_text(encoding="utf-8") for name, file in sources.items()}

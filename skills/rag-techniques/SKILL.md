@@ -150,25 +150,12 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 - **Going back.** The base model stays available. A new embedding model means a new index (rule §4.6).
 - **Tests**: No training library in the lock file of the shipped app; no evaluation question in the training data, compared by hash.
 
-## 8. Docling
+## 8. A finished conversion tool
 
-A library (MIT) that turns PDF, office files, HTML and pictures into blocks and tables. It reads the user's documents
-each time one is added, so an app that relies on it ships it. Two uses; the first comes first (§11):
-
-- **In development only**: a dependency group that is not built into the app. Read the evaluation documents with it and with the
-  app's parsers, and compare words found, tables and reading order. Good for finding what a parser misses.
-- **In the app**, by an ADR that names the size. The default installation brings PyTorch; use the build for processors when there is no
-  graphics card (measured on Linux: 6.1 GB with the graphics-card build, its two layout and table models 0.5 GB more).
-  A server app bears this more easily than an installer.
-
-Either way:
-
-- HWP and HWPX stay with rule §1: Docling does not read them.
-- PDF blocks carry page and position. DOCX blocks carried none when tried, so the adapter numbers the paragraphs itself; without a
-  position there is no citation.
-- The first run downloads models. They are fetched at build time, checked by hash like those of rule §5, and given by
-  path (`artifacts_path`); at run time nothing is downloaded. It runs in the child process of rule §4.2.
-- **Tests**: with the network blocked a PDF is still read; every block of every format has a position; the parser tests of rule §6 pass.
+Never proposed by the agent: the readers of skill `rag-documents` do this job, and a table read wrongly is repaired there (its §5).
+When the human names such a tool themselves: an ADR states its size (Docling brings PyTorch, about 6 GB), it stands behind `Parser`, its models are
+fetched at build time and checked by hash, nothing is downloaded at run time, it runs in the child process of rule §4.2, and every block has a
+position. HWP and HWPX stay with rule §1.
 
 ## 9. Web supplement, and more than one server
 
@@ -193,8 +180,12 @@ The next paragraph is the same in `rules/module-ai-local.md`. Change both or nei
 > deletes every file when the person switches it off, and when the answer model or the runtime changes. A state that
 > cannot be restored is not an error: the document is read again.
 
-- The state is made from the text that goes into the prompt, stand-ins for personal data in place. Beside the feature the app says that
-  the contents of documents stay on the disk.
+- The state is made from the text that goes into the prompt, stand-ins for personal data in place.
+- **The person chooses per document, and can judge it.** After a whole document has been read, and reading took longer than the recorded
+  wait, the answer screen offers it once, with this document's own numbers, in the human's language: "Reading this document took 4 minutes.
+  Keep what was read? The next question about it then starts at once, tomorrow too. It takes 1.2 GB, and the document's contents stay on
+  this PC's disk until you delete it here." Buttons: keep, not now, never for this document. A list shows the kept ones with their size and a delete button.
+- While the folder is missing the app says where the switch is: "Switch on 'Saved document state' in the model app first."
 - Restore, then ask with the same slot number; the document comes first in the prompt and unchanged. Without the folder, or after a
   failed restore, ask as usual.
 - Keep the file's name with the document's row, in the same transaction, so that removal finds it.
@@ -206,10 +197,8 @@ went wrong, what this part would change, what it costs, and its own recommendati
 
 | Part | The sign | What the agent proposes |
 |---|---|---|
-| Docling in development | The parsers missed text or tables in a PDF or office file, and no fix of our own is in sight | To compare on those files. Nothing changes in the app |
-| Docling in the app | That comparison was clearly better on the human's kind of documents | "Tables in your PDFs are read right with it. The app grows by about <measured size>." |
 | RAGAS | `Evaluation: yes`, the fixed numbers are good, and answers still feel wrong; a strong judge model is there | A second opinion during development |
-| Saved document state | The person asks about the same picked document again after restarts, and reading it takes longer than the recorded wait | "This document need not be read again tomorrow. Its contents then stay on this PC's disk." |
+| Saved document state, when it was not chosen at the start (`rag-setup` §11, number 11) | The person asks about the same picked document again after restarts, and reading it takes longer than the recorded wait | "This document need not be read again tomorrow. Its contents then stay on this PC's disk." |
 | Replicas, partitions, sharding | A server app, and search is measured too slow on one server | The smallest step of §9 |
 
 Which document is read whole is never guessed: the person picks it on the screen ("answer from this document only"). If it does not
