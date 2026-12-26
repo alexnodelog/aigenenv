@@ -20,10 +20,11 @@ class Line:
     ask: bool = False  # the names differ: the person says whether it is one thing
 
 
-def rows_of(blocks: list[dict]) -> list[tuple[str, str, str, dict]]:
+def rows_of(blocks: list) -> list[tuple[str, str, str, dict]]:
     """(section, row name, column name, value) with its place, for every filled cell under a head row."""
     found, section = [], ""
     for block in blocks:
+        block = block if isinstance(block, dict) else vars(block)  # read_hwp returns objects
         place = {k: block[k] for k in ("page", "paragraph", "sheet", "slide") if block.get(k) is not None}
         if block["kind"] == "heading":
             section = block["text"]
@@ -53,7 +54,7 @@ def _like(a: str, b: str) -> float:
     return SequenceMatcher(None, a, b, autojunk=False).ratio() if a and b else float(a == b)
 
 
-def side_by_side(documents: dict[str, list[dict]]) -> list[Line]:
+def side_by_side(documents: dict[str, list]) -> list[Line]:
     """documents: name such as "2024" -> its blocks, oldest first. One Line per thing; what came later stands below."""
     lines: list[tuple[tuple[str, str], Line]] = []
     for year, blocks in documents.items():

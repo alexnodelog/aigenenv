@@ -641,7 +641,7 @@ def arranged(blocks: list[dict], kiwi) -> list[dict]:
 def _pictures(page, whole: float) -> tuple[float, list[dict]]:
     """The share of the page that pictures cover, and the pictures that may hold text."""
     wide, high = page.get_size()
-    left0, _, _, top0 = page.get_mediabox()
+    _left0, _, _, top0 = page.get_mediabox()
     share, blocks = 0.0, []
     for thing in page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE]):
         left, bottom, right, top = thing.get_bounds()

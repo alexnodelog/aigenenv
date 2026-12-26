@@ -343,6 +343,16 @@ ever evaluated. Each result is passed, or failed with the place.
 - **Revise an existing document** (G5). The person says what to change; the app shows each change as before and
   after and applies the accepted ones to a copy. A changed date or figure lists the other places that hold the
   old one.
+- **From earlier years** (G5). The person picks the earlier documents and one of three jobs. Procedure: skill `docgen-writing` §6. What
+  stayed, changed, came or went is found by code, never by the model, and names that only resemble each other are confirmed first.
+  - *This year's from last year's.* The old document gives parts, order and wording. Code finds every year, date, figure, person and
+    "전년"; each takes a value from the user, a file or a search (§4.3), or the person says that it stays. The others become
+    "[확인 필요: 지난 값 317건]". What a search found is shown as before and after with its source, and applied when the person accepts it.
+  - *A report of differences* over two or more years. The facts are the values and the changes code calculated. A reason is
+    written only when a document states it.
+  - *This year's from the last years alone.* Parts every year holds are kept; one that came or went is asked about. This year's figures
+    are in none of the documents: they are gaps with the earlier values beside them. A value calculated from the trend is offered as
+    such, and enters the document only when the person takes it.
 - **Many from one** (G6). One template and a table of rows. The first is approved before the rest are made; each file
   is checked; a failed row is listed and does not stop the others; no text of one row reaches another.
 - **Other formats** (G6): each `DocumentWriter` gets the same manuscript. No format is made by converting another.
@@ -381,7 +391,7 @@ With it: procedure in skill `docgen-eval`. `module-ai-api.md` §4.10 applies; th
 | G2 | Model writes part by part; facts and gaps; the look at the meaning; the steps after a failure; review screen | A document with a planted gap passes every check |
 | G3 | Material from files and search; evidence per sentence | Evidence numbers fixed at their marks |
 | G4 | Outline by a model, style examples, second look, best of several, word list | Each technique judged |
-| G5 | Filling in forms, revising documents | Untouched parts proven unchanged |
+| G5 | Filling in forms, revising documents, writing from earlier years' | Untouched parts proven unchanged; nothing of an earlier year left unmarked |
 | G6 | More kinds, many from one, DOCX, Markdown, ODT, charts, one document from another | Each format opened by the human |
 | G7 | Long documents, records, retention, slowest intended PC | Every safety test passes |
 | G8 | Training (§4.14) | Better on materials not used in training |
@@ -415,6 +425,7 @@ any PC. "Heavy" means long waits are likely without a graphics card. These are j
 | Several versions, best chosen | §4.4 | G4 | Heavy: a multiple of the time |
 | A larger model for outline and second look, a small one for parts | §4.4 | G4 | Two models, or an institution's server |
 | Learning wording from the person's edits, kept as examples or word-list entries | §4.4 | G4 | Light; the person confirms each entry |
+| This year's document from earlier years'; report of differences | §4.10 | G5 | Light: the comparison is code; a call per part |
 | Matching form fields by a model | §4.10 | G5 | Light |
 | Reading a scanned form or picture as material | `module-rag.md` §4.2 | G5 | A vision model or OCR |
 | Charts and picture descriptions | §4.6 | G6 | A vision model for descriptions |
@@ -475,6 +486,7 @@ answers come from a stand-in.
 | §4.9 saving | An existing name, a file changed since, a locked file, a full disk: nothing lost, nothing replaced |
 | §4.9 finalise | Refused for each open mark; an override is recorded |
 | §4.10 forms | After filling, everything but the named fields is unchanged; a signature field is refused |
+| §4.10 earlier years | No year, date, figure, person or "전년" of the old document reaches the draft without an answer or a mark; a law's article stays; a renamed row is asked about; "늘었다" beside a decrease is caught |
 | §4.10 many | A bad row in the middle; no value of row 1 in file 2 |
 | §4.11 | Stop and restart mid-document; without a model the skeleton is still made; no document text in the record |
 | §4.13 settings | Every value the code reads stands in `DECISIONS.md`, and the two are equal |

@@ -110,7 +110,7 @@ class _Word:
                     self.unread["picture"] += 1
             elif name.endswith("}oMath"):
                 after.append(_block("equation", "".join(t.text or "" for t in e.iter() if str(t.tag).endswith("}t"))))
-            elif name.endswith("}chart") or name.endswith("}OLEObject"):
+            elif name.endswith(("}chart", "}OLEObject")):
                 self.unread[name.rsplit("}", 1)[-1]] += 1
             else:
                 for child in e:

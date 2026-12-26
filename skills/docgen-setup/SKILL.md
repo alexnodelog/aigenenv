@@ -36,6 +36,7 @@ Steps 1 and 2 come before the plan is written, because the answers decide its ta
    - Two models: a larger model plans and reviews, a small one writes
    - Form filling: the blanks of a given form are filled in; a scanned form can be read
    - Revising: chosen parts of an existing document are changed, the rest stays as it was
+   - From earlier years: this year's plan drafted from last year's, or from the last three; a report of what changed over the years
    - More kinds of document (multi-template): report, official letter, minutes, ...; one made from another
    - Mail merge (batch): one document per row of a list, for example 200 notices
    - Export to Word, Markdown, ODT: the same text as another kind of file
@@ -53,6 +54,8 @@ Steps 1 and 2 come before the plan is written, because the answers decide its ta
    C. The basics first. Any of them can be added later.
    ```
 
+   "Material from files or search" and "From earlier years" read files, so they need `module-rag`. When it is missing, add
+   `rag` to the project's modules (skill `project-setup` §3) before the plan is written.
 3. Copy this table into `DECISIONS.md`, whatever the answers were, and write `config.py` from it. Fill in "The
    project's" before code uses it.
 

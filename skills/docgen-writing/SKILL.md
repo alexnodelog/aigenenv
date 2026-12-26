@@ -1,11 +1,11 @@
 ---
 name: docgen-writing
-description: Have a small local model write a document part by part under module-docgen — facts per part, a small schema, numbers held against the facts, the steps after a bad answer (again with reasons, halves, code), sentences for missing values, and a second look at the meaning. Use when stage G2 of a document-writing app starts; when editing docgen/facts.py, docgen/writing.py or a writing prompt; or when a local model returns empty, cut-off or late answers, invents or swaps figures, leaves facts out, writes a right figure in a wrong sentence, repeats itself between parts, or drops the "[확인 필요: …]" mark.
+description: Have a small local model write a document part by part under module-docgen — facts per part, a small schema, numbers held against the facts, the steps after a bad answer (again with reasons, halves, code), sentences for missing values, and a second look at the meaning. Use when stage G2 of a document-writing app starts; when editing docgen/facts.py, docgen/writing.py or a writing prompt; or when a local model returns empty, cut-off or late answers, invents or swaps figures, leaves facts out, writes a right figure in a wrong sentence, repeats itself between parts, or drops the "[확인 필요: …]" mark; or when this year's document is written from earlier years' ones, or a report compares years.
 ---
 
 # docgen-writing
 
-Procedures for `rules/module-docgen.md` §4.3 and §4.4. The rules stay there. The code was run with three small models
+Procedures for `rules/module-docgen.md` §4.3, §4.4 and, in §6, "From earlier years" of §4.10. The rules stay there. The code was run with three small models
 on a processor without a graphics card (4 cores), with made-up material; numbers in §5.
 
 ## 1. Order of work
@@ -422,3 +422,161 @@ official. Examples, not a statistic; a project's own documents decide.
 - **A small app built from these skills** (notes, facts, draft, review, HWPX, packaged) showed what the parts
   alone had not: "아침 9시" in a fact against "09:00" in a sentence cost two minutes of refused answers, a stopped
   server ended the run, and three sentences came as one item. The code above has the repairs.
+
+## 6. From earlier years' documents
+
+The readers and `side_by_side` come from skill `rag-documents`. `docgen/earlier.py`:
+
+```python
+"""This year's document from earlier years' ones: what must not be carried over unseen, and what the years say."""
+
+import re
+from dataclasses import dataclass
+
+from .facts import Fact
+
+VALUE = re.compile(
+    r"(?:(?:19|20)\d{2}|['‘’]\d{2})(?:년도?|학년도)?(?:[.\s]*\d{1,2}(?:월|\.)(?:\s*\d{1,2}(?:일|\.))?)?"  # a year, a date
+    r"|\d{1,2}:\d{2}|\d{2,4}-\d{3,4}-\d{4}"  # a time, a telephone number
+    r"|(?:[△▲]|(?<!\S)-)?\d[\d,]*(?:\.\d+)?\s?(?:[십백천만억조]*\s?원|%p?|[십백천만억]*(?:개월|시간|명|건|개|회|월|일|시|분|층|대|곳|쪽|부|㎡|km|kWh)|[십백천만억조]+)?"
+    r"|재작년|작년|지난해|전년도?|올해|금년도?|내년도?|차년도"
+)
+FIXED = re.compile(r"제\s?\d+\s?(?:조|항|호|장|절|편)(?:의\s?\d+)?|^\s*\d{1,2}[.)]\s")  # law articles, item numbers
+PERSON = re.compile(r"담당|성명|이름|직위|연락처|전화|부서|책임자|작성자|주소|업체|장소")
+
+
+@dataclass(frozen=True)
+class Place:
+    part: str  # the heading, or "row | column" of a table cell
+    sentence: int
+    start: int
+    old: str  # "317건"; for a cell that names a person or place, all of it
+
+
+def places(parts: dict[str, list[str]]) -> list[Place]:
+    """Every year, date, figure, person and "last year" of the earlier document, in order."""
+    found = []
+    for part, sentences in parts.items():
+        for n, text in enumerate(sentences):
+            if " | " in part and PERSON.search(part) and text.strip():
+                found.append(Place(part, n, 0, text))
+                continue
+            fixed = [m.span() for m in FIXED.finditer(text)]
+            found += [
+                Place(part, n, m.start(), m[0].rstrip())
+                for m in VALUE.finditer(text)
+                if not any(a <= m.start() < b for a, b in fixed)
+            ]
+    return found
+
+
+def carried(parts: dict[str, list[str]], answers: dict[Place, str]) -> dict[str, list[str]]:
+    """The draft: each place gets the answered value (the old one too, when the person said it stays), else a mark."""
+    draft = {part: list(sentences) for part, sentences in parts.items()}
+    for place in reversed(places(parts)):  # from the end, so that earlier positions stay right
+        text = draft[place.part][place.sentence]
+        new = answers.get(place) or f"[확인 필요: 지난 값 {place.old}]"
+        draft[place.part][place.sentence] = text[: place.start] + new + text[place.start + len(place.old) :]
+    return draft
+
+
+def year_facts(line, before: str, after: str) -> list[Fact]:
+    """Facts for a report of differences from one `Line` of `side_by_side`: both values, then the change by code."""
+    name = line.name.replace(" | ", " ")
+    facts = [
+        Fact(f"{line.name}/{y}", f"{y}년 {name}", line.values[y], (y,), (other,))
+        for y, other in ((before, after), (after, before))
+        if y in line.values
+    ]
+    if len(facts) < 2:
+        gone = before in line.values
+        return [*facts, Fact(f"{line.name}/has", f"{after}년 {name}", "없어짐" if gone else "새로 생김")]
+    sign = r"([△▲-]?)\s*(\d[\d,]*(?:\.\d+)?)\s*(\S*)"
+    old, new = (re.fullmatch(sign, line.values[y].strip()) for y in (before, after))
+    if old and new and old[3] == new[3]:
+        a, b = (float(m[2].replace(",", "")) * (-1 if m[1] else 1) for m in (old, new))
+        if step := round(b - a, 6):
+            up, down = ("늘", "증가", "높"), ("줄", "감소", "낮")
+            unit = old[3] + "p" if old[3] == "%" else old[3]
+            words = (up, down) if step > 0 else (down, up)
+            facts.append(
+                Fact(
+                    f"{line.name}/step",
+                    f"{name} {'증가' if step > 0 else '감소'}분",
+                    f"{abs(step):,.10g}{unit}",
+                    *words,
+                )
+            )
+    return facts
+```
+
+**This year's from last year's**
+
+1. Read the old document. Its parts are a dictionary: heading → sentences, and "row | column" → one cell.
+2. Show `places(parts)` as a list: the sentence, the old value, a field for the new one, "stays" and "apply to all with this value".
+   With a search in the app, the search proposes values and corrected sentences, each with its passage. Nothing is filled in before the person accepts it.
+3. `carried(parts, answers)` writes the draft. No model is needed for it. What was not answered carries a mark, so finalising is refused (§4.9).
+   Particles after a new value: `docgen/forms.py`.
+4. A part the person wants written anew goes through §3 with this year's facts. Last year's values are not among them; one that is
+   needed for a comparison is a fact named with its year and with `told_by` and `not_with`.
+5. A name in a running sentence is not found by code: the list ends with the line "Check the names of people and places yourself".
+
+**A report of differences**
+
+1. `side_by_side` over the documents, oldest first. Lines with `ask` are confirmed or separated by the person.
+2. `year_facts(line, "2025", "2026")` for each line that changed; the table of the report is made of them by code.
+3. One call of §3 per table row or section, with those facts. The model gets no other year's text and gives no reason for a change
+   that no document states.
+
+**This year's from the last years alone**
+
+1. `side_by_side` shows which rows and sections every year holds. Ask about those that came or went.
+2. The newest document goes through `carried` with no answers but what the person gave: each figure of the new year is a mark.
+3. Beside each mark show the values of all years. A continued trend (last value plus the mean yearly step) is calculated by code, labelled
+   "추세로 계산한 값", and is offered only from three years on.
+
+Tests, `tests/test_earlier.py`:
+
+```python
+from <app>.adapters.parsers.compare import Line
+from docgen.earlier import carried, places, year_facts
+from docgen.facts import problems
+
+PLAN = {
+    "추진 배경": ["「전자정부법」 제12조의2에 따라 추진한다.", "2025년 고장 신고는 317건으로 전년보다 21.5% 늘었다."],
+    "추진 계획": ["1) 2025. 3. 2.부터 직원 45명에게 교육한다.", "주민이 쉽게 쓰는 누리집을 만든다."],
+    "정보화 교육 | 예산": ["4,980만원"],
+    "총괄 | 담당자": ["김가상"],
+}
+
+
+def test_nothing_of_last_year_is_carried_over_unseen():
+    olds = [p.old for p in places(PLAN)]
+    assert olds == ["2025년", "317건", "전년", "21.5%", "2025. 3. 2.", "45명", "4,980만원", "김가상"]
+    draft = carried(PLAN, {})
+    text = str(draft)
+    assert text.count("[확인 필요") == 8
+    assert draft["추진 배경"][0] == PLAN["추진 배경"][0]  # the law's article is no figure of last year
+    assert draft["추진 계획"][1] == PLAN["추진 계획"][1]
+    assert draft["정보화 교육 | 예산"] == ["[확인 필요: 지난 값 4,980만원]"]
+
+
+def test_answers_take_their_own_place_only():
+    first, second, *_ = places({"가": ["45명 중 45명이 마쳤다."]})
+    assert carried({"가": ["45명 중 45명이 마쳤다."]}, {second: "40명"}) == {"가": ["[확인 필요: 지난 값 45명] 중 40명이 마쳤다."]}
+
+
+def test_differences_become_facts_that_catch_a_wrong_direction():
+    line = Line("정보화 교육 | 예산", {"2024": "120백만원", "2025": "90백만원"})
+    facts = year_facts(line, "2024", "2025")
+    assert [f.value for f in facts] == ["120백만원", "90백만원", "30백만원"]
+    good = "정보화 교육 예산은 2024년 120백만원에서 2025년 90백만원으로 30백만원 줄었다."
+    assert problems([good], facts) == []
+    assert problems([good.replace("줄었다", "늘었다")], facts)
+    assert problems([good.replace("30백만원 줄", "40백만원 줄")], facts)
+
+
+def test_a_row_that_came_or_went():
+    assert year_facts(Line("드론 | 예산", {"2025": "9백만원"}), "2024", "2025")[-1].value == "새로 생김"
+    assert year_facts(Line("드론 | 예산", {"2024": "9백만원"}), "2024", "2025")[-1].value == "없어짐"
+```

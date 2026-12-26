@@ -14,9 +14,8 @@ from hwpx import HwpxDocument
 from kiwipiepy import Kiwi
 from lxml import etree
 from pptx.util import Cm
-
 from readers.compare import change, side_by_side
-from readers.hwp import read_hwp
+from readers.hwp import HwpBlock, read_hwp
 from readers.office import read_docx, read_pptx, read_xlsx
 from readers.pdf import read_pdf
 from readers.scan import _minus
@@ -218,3 +217,5 @@ def test_three_years_side_by_side():
     }
     assert [line.ask for line in lines] == [True, False, False]  # the renamed one is for the person to confirm
     assert lines[0].places["2026"] == {"page": 1}
+    hwp = HwpBlock("table", 7, cells=plan(("정보화 교육", "120"))[0]["cells"])
+    assert [(x.name, x.places["2024"]) for x in side_by_side({"2024": [hwp]})] == [("정보화 교육 | 예산", {"paragraph": 7})]

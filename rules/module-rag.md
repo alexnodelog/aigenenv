@@ -356,6 +356,8 @@ Procedure: skill `rag-documents`. Its readers are copied and used as they are; a
   switches it on for that document.
   Then (procedure: skill `rag-techniques` §10) the file goes with the document, and is restored only for a person
   who may see it.
+- **Several years or versions side by side.** The person picks the documents; code pairs rows and sections and calculates every difference, the
+  model only describes them. Things whose names merely resemble each other are confirmed by the person. Procedure: skill `rag-documents` §6.
 - A question over several documents is split into sub-questions, each searched on its own. Dates,
   departments and document kinds in the question become filters. Expansion uses the dictionary,
   several wordings, or a hypothetical answer (HyDE); the text of a hypothetical answer is only
