@@ -1,6 +1,7 @@
 """Codex CLI: which files a project gets, what goes in the user's own settings, how it starts."""
 
 import json
+import tomllib
 from pathlib import Path
 
 import pc
@@ -85,8 +86,21 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
     return {}  # TOML, added by user_text
 
 
+def knows(own: str, repo: Path) -> bool:
+    """Whether the human already answered Codex's question if this folder is trusted. Windows paths differ in case."""
+    try:
+        projects = tomllib.loads(own).get("projects", {})
+    except tomllib.TOMLDecodeError as error:
+        raise pc.SetupError(f"Codex 설정 파일을 읽을 수 없습니다. 먼저 고치세요: {user_folder() / 'config.toml'} ({error})") from None
+    names = {name.casefold() if pc.WINDOWS else name for name in projects}
+    return (str(repo).casefold() if pc.WINDOWS else str(repo)) in names
+
+
 def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
-    """Adds what is missing to the user's config.toml, which Codex itself also writes to."""
+    """Adds what is missing to the user's config.toml, which Codex itself also writes to.
+
+    The project is entered as trusted: in a folder that is not, Codex ignores the project's settings, its fence too.
+    """
     parts = [own.rstrip()]
     if project.isolated:
         default, profiles = USER_PROFILE.split("\n\n", 1)
@@ -96,6 +110,8 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
             parts.append(profiles.rstrip())
         if pc.WINDOWS and "[windows]" not in own:
             parts.append(USER_WINDOWS.rstrip())
+        if not knows(own, project.repo):
+            parts.append(f'[projects.{toml(project.repo)}]\ntrust_level = "trusted"')
     return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
 
 

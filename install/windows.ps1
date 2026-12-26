@@ -306,6 +306,25 @@ function Install-Uv($Versions) {
     finally { if (Test-Path $env:UV_CACHE_DIR) { Remove-Item -Recurse -Force -LiteralPath $env:UV_CACHE_DIR } }
 }
 
+function Protect-PolicyFolder([string]$Folder) {
+    # In ProgramData every account may make a folder, and keeps the right to change what is in it. So the folder is
+    # made the administrators' own before a policy goes in. Program Files needs none of this.
+    if (-not $Folder.StartsWith("$env:ProgramData\")) { return }
+    $parent = Split-Path $Folder
+    if ($parent -ne $env:ProgramData) { Protect-PolicyFolder $parent }
+    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+    if ((Get-Item -LiteralPath $Folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "다른 곳으로 이어지는 폴더라 쓰지 않았습니다: $Folder" }
+    $administrators = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+    $rules = New-Object Security.AccessControl.DirectorySecurity
+    $rules.SetOwner($administrators)
+    $rules.SetAccessRuleProtection($true, $false)
+    foreach ($right in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $who = New-Object Security.Principal.SecurityIdentifier $right[0]
+        $rules.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule $who, $right[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+    }
+    Set-Acl -LiteralPath $Folder -AclObject $rules
+}
+
 function Write-Policies([string[]]$Chosen) {
     foreach ($agent in $Chosen | Where-Object { $Policies.Contains($_) }) {
         $file = $Policies[$agent].To
@@ -314,7 +333,10 @@ function Write-Policies([string[]]$Chosen) {
         if ((Test-Path $file) -and -not $ours -and [IO.File]::ReadAllText($file) -ne $text) {
             throw "다른 곳에서 만든 관리 설정이 이미 있어 고치지 않았습니다. PC 관리자와 확인하세요: $file"
         }
+        Protect-PolicyFolder (Split-Path $file)
         New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
+        # A new file: one that is only written over stays the property of the account that made it.
+        if (Test-Path $file) { Remove-Item -Force -LiteralPath $file }
         [IO.File]::WriteAllText($file, $text, $Utf8)
         Add-Record "policy|$file"
     }

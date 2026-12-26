@@ -55,6 +55,11 @@ New-Item -ItemType Directory -Force -Path $Folder | Out-Null
 & git clone --quiet $Checkout $source
 if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
 
+# A folder for a policy that some program without administrator rights made first, and may change.
+$policies = "$env:ProgramData\OpenAI\Codex"
+New-Item -ItemType Directory -Force -Path $policies | Out-Null
+& icacls.exe $policies /grant '*S-1-5-32-545:(OI)(CI)F' | Out-Null
+
 Write-Host '::group::install'
 $warnings = Install-All
 Write-Host '::endgroup::'
@@ -66,6 +71,14 @@ Write-Host '::group::install again'
 $warnings = Install-All
 Write-Host '::endgroup::'
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
+
+if ('codex' -in $Agents) {
+    $changers = @("$env:ProgramData\OpenAI", $policies, "$policies\requirements.toml" | ForEach-Object { Get-Acl -LiteralPath $_ } | ForEach-Object {
+        $_.GetOwner([Security.Principal.SecurityIdentifier]).Value
+        $_.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { "$($_.FileSystemRights)" -notmatch '^ReadAndExecute' } | ForEach-Object { $_.IdentityReference.Value }
+    } | Where-Object { $_ -notin 'S-1-5-32-544', 'S-1-5-18' })
+    Assert-That 'only administrators can change the Codex policy' ($changers.Count -eq 0) ($changers -join ' ')
+}
 
 & uv run --no-project "$Checkout\tests\pc\try_agents.py" $Folder --agents ($Agents -join ',')
 Assert-That 'coding agents (the table above)' ($LASTEXITCODE -eq 0)

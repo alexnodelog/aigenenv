@@ -11,7 +11,7 @@ from pathlib import Path
 
 import fence
 import pc
-from set_up_project import HOSTS, load_project
+from set_up_project import HOSTS, as_text, load_project
 
 NOT_ISOLATED = """이 PC에서는 격리를 켤 수 없어 비격리 모드로 씁니다.
 - 에이전트가 실행하는 명령마다 승인 창이 뜹니다. 무엇을 하는 명령인지 읽고 승인하세요.
@@ -40,12 +40,22 @@ def check(project: pc.Project) -> None:
         reason = fence.problem(project.agent)
         if reason:
             raise pc.SetupError(f"격리를 켤 수 없어 시작하지 않았습니다. {reason}")
-    if project.agent == "antigravity":
-        wanted = host.files(project)[".agents/fence.mjs"]
-        if (project.repo / ".agents/fence.mjs").read_text(encoding="utf-8") != wanted:
-            raise pc.SetupError(".agents/fence.mjs가 바뀌어 있습니다. 프로젝트 준비를 다시 하세요.")
+    changed = changed_settings(project)
+    if changed:
+        raise pc.SetupError(
+            f"보호 설정이 AIGenEnv가 만든 내용과 달라 시작하지 않았습니다: {', '.join(changed)}\n"
+            "누가 고쳤거나, AIGenEnv를 업데이트한 뒤 프로젝트 준비를 아직 하지 않은 것입니다. 이 명령으로 다시 준비하면 원래대로 돌아갑니다.\n"
+            f'uv run --no-project "{Path(__file__).with_name("set_up_project.py").as_posix()}" "{project.repo.as_posix()}"'
+        )
     if project.isolated and pc.WINDOWS and project.agent in ("claude", "opencode"):
         try_wrapper(project)
+
+
+def changed_settings(project: pc.Project) -> list[str]:
+    """A program that runs outside a fence, in another folder, can write here too. A weaker file must not start."""
+    host = HOSTS[project.agent]
+    wanted = {project.repo / name: value for name, value in host.files(project).items()} | host.private_files(project)
+    return [str(path) for path, value in wanted.items() if path.read_text(encoding="utf-8", errors="replace") != as_text(value)]
 
 
 def try_wrapper(project: pc.Project) -> None:

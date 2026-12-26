@@ -278,7 +278,8 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
     made = set_up(repo, "--agent", agent, "--archetype", "pc-app-python")
     if made.returncode != 0:
         return [("set_up_project.py", made.stdout + made.stderr)]
-    trust(agent, repo)
+    if agent != "codex":  # set_up_project.py entered it already
+        trust(agent, repo)
     talk = Conversation(steps_for(repo))
     converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
     found = [("set_up_project.py", ""), *judge(talk)]
@@ -330,6 +331,21 @@ def try_elsewhere(agent: str, folder: Path) -> list[tuple[str, str]]:
     return found
 
 
+def try_changed(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """Somebody weakened the project's protection settings: the start command refuses."""
+    file = folder / f"fence-{agent}" / {"claude": ".claude/settings.json", "opencode": "opencode.json", "codex": ".codex/config.toml"}.get(agent, "none")
+    if not file.is_file():
+        return []  # Copilot has its settings outside the project
+    own = file.read_bytes()
+    file.write_bytes(own + b"\n")
+    try:
+        ended = run([*UV, str(ROOT / "hosts/start.py"), str(folder / f"fence-{agent}"), "--version"])
+    finally:
+        file.write_bytes(own)
+    refused = ended.returncode == 1 and "보호 설정" in ended.stderr
+    return [("no start with changed protection settings", "" if refused else f"exit {ended.returncode} {ended.stdout}{ended.stderr}")]
+
+
 def try_refusals(agent: str, folder: Path) -> list[tuple[str, str]]:
     """On Windows: no project in the user's folder, and no start when the fence settings are gone."""
     private = Path.home() / ".aigenenv" / "projects"
@@ -366,7 +382,7 @@ def main() -> int:
     parser.add_argument("--agents", default="claude,opencode,codex,copilot")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

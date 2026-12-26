@@ -3,11 +3,13 @@
 import json
 import subprocess
 import sys
+import tomllib
 
 import fence
 import pc
 import pytest
 import set_up_project as setup
+import start
 
 AGENTS = list(setup.HOSTS)
 
@@ -55,6 +57,28 @@ def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent,
         "GLOBAL_RULES.md", "rules/web-python.md", "rules/module-ai-api.md", "rules/module-deployment.md",
     ]
     assert 'exclude-newer = "7 days"' in (repo / "pyproject.toml").read_text()
+
+
+@pytest.mark.parametrize("agent", [name for name in AGENTS if name != "copilot"])  # Copilot has no settings in the project
+def test_a_changed_protection_file_is_found_before_the_start(repo, agent):
+    set_up(repo, "--agent", agent, "--archetype", "web-python")
+    project = setup.load_project(repo)
+    assert start.changed_settings(project) == []
+    for path in [*(repo / name for name in setup.HOSTS[agent].files(project)), *setup.HOSTS[agent].private_files(project)]:
+        own = path.read_text(encoding="utf-8")
+        path.write_text(f"{own} ", encoding="utf-8")
+        assert start.changed_settings(project) == [str(path)]
+        path.write_text(own, encoding="utf-8")
+
+
+def test_codex_trusts_the_project_and_keeps_an_answer_already_given(repo, home):
+    file = home / ".codex" / "config.toml"
+    set_up(repo, "--agent", "codex")
+    assert tomllib.loads(file.read_text(encoding="utf-8"))["projects"][str(repo)] == {"trust_level": "trusted"}
+    text = file.read_text(encoding="utf-8").replace('"trusted"', '"untrusted"')
+    file.write_text(text, encoding="utf-8")
+    set_up(repo)
+    assert file.read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("previous", AGENTS)
