@@ -33,10 +33,25 @@ def test_managed_settings_go_where_hosts_looks_for_them():
     if sys.platform == "win32":
         assert r"GitHubCopilot\managed-settings.json" in SCRIPTS["windows.ps1"]
         assert r"OpenAI\Codex\requirements.toml" in SCRIPTS["windows.ps1"]
+        assert r"GitHub\Copilot\policy.d\aigenenv.json" in SCRIPTS["windows.ps1"]
         return
     script = SCRIPTS["macos.sh" if sys.platform == "darwin" else "linux.sh"]
     assert str(fence.MANAGED["copilot"]) in script
+    assert str(fence.COPILOT_HOOK) in (ROOT / "install" / "unix.sh").read_text(encoding="utf-8")
     assert str(fence.MANAGED["codex"]) in (ROOT / "install" / "unix.sh").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("folder", "asks", "refused"), [("app/src", True, True), ("app", False, False), ("other", True, False)])
+def test_copilot_stays_in_the_fence_only_in_a_project(tmp_path, folder, asks, refused):
+    (tmp_path / "app" / ".aigenenv").mkdir(parents=True)
+    (tmp_path / "app" / ".aigenenv" / "project.json").write_text("{}", encoding="utf-8")
+    here = tmp_path / folder
+    here.mkdir(parents=True, exist_ok=True)
+    hook = json.loads((ROOT / "hosts/copilot/keep-projects-fenced.json").read_text(encoding="utf-8"))["hooks"]["permissionRequest"][0]
+    shell = ["powershell.exe", "-NoProfile", "-Command", hook["powershell"]] if sys.platform == "win32" else ["bash", "-c", hook["bash"]]
+    request = {"cwd": str(here), "toolName": "bash", "toolInput": {"command": "x", **({"requestSandboxBypass": True} if asks else {})}}
+    answer = subprocess.run(shell, input=json.dumps(request, separators=(",", ":")), cwd=here, capture_output=True, text=True, check=True).stdout
+    assert (json.loads(answer)["behavior"] == "deny") if refused else (answer.strip() == "")
 
 
 def test_versions_have_a_hash_for_every_file_that_is_downloaded():

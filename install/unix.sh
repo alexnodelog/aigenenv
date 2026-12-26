@@ -102,8 +102,8 @@ show_plan() {
   done
   printf '\n알아 둘 것\n'
   echo "- 관리자(sudo) 비밀번호를 물을 수 있습니다."
-  echo "- 관리 설정 때문에 이미 쓰던 Codex, Copilot, Antigravity도 격리를 끌 수 없게 됩니다."
-  if chosen copilot; then echo "- Copilot이 실행하는 명령은 다른 폴더에서도 정해 둔 사이트에만 접속합니다. 더 필요한 사이트는 내 계정의 .copilot/settings.json에 더합니다."; fi
+  echo "- 관리 설정 때문에 이미 쓰던 Codex, Copilot, Antigravity도 격리를 완전히 끌 수는 없게 됩니다. 다른 폴더의 Codex와 Copilot은 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다."
+  if chosen copilot; then echo "- Copilot은 다른 폴더에서 막힌 사이트나 파일을 만나면 승인을 묻습니다. AIGenEnv 프로젝트에서는 묻지 않고 거절합니다."; fi
   echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
 }
 
@@ -189,7 +189,10 @@ write_managed() {
 }
 
 install_policy() {
-  if chosen copilot; then write_managed hosts/copilot/managed-settings.json "$copilot_policy" || return 1; fi
+  if chosen copilot; then
+    write_managed hosts/copilot/managed-settings.json "$copilot_policy" || return 1
+    write_managed hosts/copilot/keep-projects-fenced.json /etc/github-copilot/policy.d/aigenenv.json || return 1
+  fi
   if chosen codex; then
     write_managed hosts/codex/requirements.toml /etc/codex/requirements.toml || return 1
     # The file above allows only this profile, and Codex does not start where the name is unknown.
@@ -298,7 +301,7 @@ main() {
   [ -n "$agents" ] || ask_agents
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
-  for id in install/versions.json hosts/copilot/managed-settings.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/codex/gitconfig-fenced hosts/antigravity/admin_settings.json; do
+  for id in install/versions.json hosts/copilot/managed-settings.json hosts/copilot/keep-projects-fenced.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/codex/gitconfig-fenced hosts/antigravity/admin_settings.json; do
     source_file "$id" || fail "AIGenEnv의 파일을 받지 못했습니다: $id"
   done
   mv "$work/install/versions.json" "$work/versions.json"

@@ -13,6 +13,8 @@ MANAGED = {
     "copilot": Path(os.environ.get("ProgramFiles", "")) / "GitHubCopilot/managed-settings.json" if pc.WINDOWS
     else Path("/Library/Application Support/GitHubCopilot/managed-settings.json") if pc.MACOS else Path("/etc/github-copilot/managed-settings.json"),
 }
+# Refuses, in a project, the request to run a command outside the fence. In other folders the human is asked.
+COPILOT_HOOK = Path(os.environ.get("ProgramData", "")) / "GitHub/Copilot/policy.d/aigenenv.json" if pc.WINDOWS else Path("/etc/github-copilot/policy.d/aigenenv.json")
 LINUX_PROGRAMS = {
     "claude": ["bwrap", "socat"],
     "opencode": ["bwrap", "socat", "rg"],
@@ -37,6 +39,8 @@ def problem(agent: str) -> str:
     """Why the fence cannot run here, for the human. Empty when it can."""
     if agent in MANAGED and not MANAGED[agent].is_file():
         return f"관리 설정 파일이 없습니다: {MANAGED[agent]}"
+    if agent == "copilot" and not COPILOT_HOOK.is_file():
+        return f"관리 설정 파일이 없습니다. 설치 스크립트를 다시 실행하세요: {COPILOT_HOOK}"
     if agent == "opencode" and not pc.SRT.is_file():
         return f"격리 장치 srt가 없습니다: {pc.SRT}"
     if agent == "antigravity" and not pc.node().is_file():

@@ -1,5 +1,6 @@
 """Copilot CLI: which files a project gets, what goes in the user's own settings, how it starts."""
 
+import shutil
 from pathlib import Path
 
 import pc
@@ -14,6 +15,15 @@ TOOLS = {"Read": "read", "Grep": "search", "Glob": "search", "Edit": "edit", "Wr
 
 def user_folder() -> Path:
     return pc.HOME / ".copilot"
+
+
+def project_folder() -> Path:
+    """Copilot's own folder while it works in a project, one for all projects.
+
+    Only there does allowBypass: false belong. With it Copilot never asks to repeat a stopped command outside the
+    fence. The administrator's hook refuses that too, but Copilot then throws away what the command printed.
+    """
+    return pc.PRIVATE / "copilot"
 
 
 def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
@@ -57,9 +67,12 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "type": "command", "matcher": "bash|powershell|view|create|edit|apply_patch|grep|rg|glob",
         "exec": str(pc.node()), "args": ["-e", approve_code()], "timeoutSec": 10,
     }
+    hooks = {"version": 1, "hooks": {"preToolUse": [hook]}}
     return {
         user_folder() / "settings.json": {"sandbox": sandbox},
-        user_folder() / "hooks" / "aigenenv.json": {"version": 1, "hooks": {"preToolUse": [hook]}},
+        user_folder() / "hooks" / "aigenenv.json": hooks,
+        project_folder() / "settings.json": {"sandbox": {**sandbox, "allowBypass": False}},
+        project_folder() / "hooks" / "aigenenv.json": hooks,
     }
 
 
@@ -80,4 +93,13 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
         # The managed settings turn --allow-all-tools off; these replace it inside the fence.
         command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
-    return command, {"COPILOT_AUTO_UPDATE": "false"}
+    environment = {"COPILOT_AUTO_UPDATE": "false"}
+    if project.isolated:
+        own = project_folder()
+        if not (own / "settings.json").is_file():
+            raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {own / 'settings.json'}")
+        for name in ("config.json", "mcp-config.json"):  # who is signed in, and the human's own MCP servers
+            if (user_folder() / name).is_file() and not (own / name).exists():
+                shutil.copy(user_folder() / name, own / name)
+        environment["COPILOT_HOME"] = str(own)
+    return command, environment

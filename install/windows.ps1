@@ -43,14 +43,17 @@ $ToolNames = [ordered]@{
     age        = '백업 파일을 암호로 잠글 때'
 }
 $Policies = [ordered]@{
-    copilot     = @{ From = 'hosts/copilot/managed-settings.json'; To = Join-Path $env:ProgramFiles 'GitHubCopilot\managed-settings.json' }
-    codex       = @{ From = 'hosts/codex/requirements.toml'; To = Join-Path $env:ProgramData 'OpenAI\Codex\requirements.toml' }
-    antigravity = @{ From = 'hosts/antigravity/admin_settings.json'; To = Join-Path $env:ProgramData 'Antigravity\admin_settings.json' }
+    copilot     = @(
+        @{ From = 'hosts/copilot/managed-settings.json'; To = Join-Path $env:ProgramFiles 'GitHubCopilot\managed-settings.json' }
+        @{ From = 'hosts/copilot/keep-projects-fenced.json'; To = Join-Path $env:ProgramData 'GitHub\Copilot\policy.d\aigenenv.json' }
+    )
+    codex       = @(@{ From = 'hosts/codex/requirements.toml'; To = Join-Path $env:ProgramData 'OpenAI\Codex\requirements.toml' })
+    antigravity = @(@{ From = 'hosts/antigravity/admin_settings.json'; To = Join-Path $env:ProgramData 'Antigravity\admin_settings.json' })
 }
 # What the half with administrator rights reads from AIGenEnv.
 $ElevatedSources = @(
     'install/windows.ps1', 'install/versions.json', 'hosts/windows-shell/bash.cs', 'hosts/windows-shell/sitecustomize.py',
-    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/codex/requirements.toml',
+    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/copilot/keep-projects-fenced.json', 'hosts/codex/requirements.toml',
     'hosts/antigravity/admin_settings.json'
 )
 
@@ -191,10 +194,10 @@ function Show-Cautions([string[]]$Chosen) {
         Write-Host '- Claude Code의 격리는 AIGenEnv로 준비한 프로젝트 폴더에만 걸립니다. 다른 폴더에서는 설치 전처럼 명령마다 승인을 묻고 격리 없이 실행합니다.'
     }
     if ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' }) {
-        Write-Host '- Codex, Copilot, Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다.'
+        Write-Host '- Codex, Copilot, Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. Codex와 Copilot은 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
     }
     if ('copilot' -in $Chosen) {
-        Write-Host '- Copilot이 실행하는 명령은 다른 폴더에서도 정해 둔 사이트에만 접속합니다. 더 필요한 사이트는 내 계정의 .copilot/settings.json에 더합니다.'
+        Write-Host '- Copilot은 다른 폴더에서 막힌 사이트나 파일을 만나면 승인을 묻습니다. AIGenEnv 프로젝트에서는 묻지 않고 거절합니다.'
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
@@ -326,9 +329,9 @@ function Protect-PolicyFolder([string]$Folder) {
 }
 
 function Write-Policies([string[]]$Chosen) {
-    foreach ($agent in $Chosen | Where-Object { $Policies.Contains($_) }) {
-        $file = $Policies[$agent].To
-        $text = Get-SourceText $Policies[$agent].From
+    foreach ($policy in $Chosen | Where-Object { $Policies.Contains($_) } | ForEach-Object { $Policies[$_] }) {
+        $file = $policy.To
+        $text = Get-SourceText $policy.From
         $ours = (Get-Content -LiteralPath $Record -Encoding UTF8 -ErrorAction SilentlyContinue) -contains "policy|$file"
         if ((Test-Path $file) -and -not $ours -and [IO.File]::ReadAllText($file) -ne $text) {
             throw "다른 곳에서 만든 관리 설정이 이미 있어 고치지 않았습니다. PC 관리자와 확인하세요: $file"

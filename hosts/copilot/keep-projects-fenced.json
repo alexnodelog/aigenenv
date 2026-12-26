@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "permissionRequest": [
+      {
+        "type": "command",
+        "bash": "case \"$(cat)\" in *'\"requestSandboxBypass\":true'*) d=\"$PWD\"; while :; do if [ -f \"$d/.aigenenv/project.json\" ]; then echo '{\"behavior\":\"deny\",\"message\":\"This command cannot run outside the fence in an AIGenEnv project. Start Copilot with the project shortcut to see what a stopped command printed.\"}'; break; fi; [ \"$d\" != / ] || break; d=\"$(dirname \"$d\")\"; done ;; esac",
+        "powershell": "$request = [Console]::In.ReadToEnd() | ConvertFrom-Json; $d = $request.cwd; if ($request.toolInput.requestSandboxBypass) { while ($d) { if (Test-Path -LiteralPath (Join-Path $d '.aigenenv/project.json')) { '{\"behavior\":\"deny\",\"message\":\"This command cannot run outside the fence in an AIGenEnv project. Start Copilot with the project shortcut to see what a stopped command printed.\"}'; break }; $d = Split-Path -Parent $d } }",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

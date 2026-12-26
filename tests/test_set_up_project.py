@@ -151,6 +151,18 @@ def test_windows_settings_are_made(repo, home, tmp_path, monkeypatch, agent):
     assert expected[agent] in text
 
 
+def test_copilot_has_its_own_folder_in_a_project(repo, home):
+    signed_in = home / ".copilot" / "config.json"
+    signed_in.parent.mkdir(parents=True, exist_ok=True)
+    signed_in.write_text("{}", encoding="utf-8")
+    set_up(repo, "--agent", "copilot")
+    own = home / ".aigenenv" / "copilot"
+    allowed = {folder: json.loads((folder / "settings.json").read_text(encoding="utf-8"))["sandbox"].get("allowBypass") for folder in (own, home / ".copilot")}
+    assert allowed == {own: False, home / ".copilot": None}
+    _, environment = setup.HOSTS["copilot"].start(setup.load_project(repo))
+    assert environment["COPILOT_HOME"] == str(own) and (own / "config.json").is_file()
+
+
 def test_backups_and_their_key_stay_out_of_git(repo):
     set_up(repo, "--agent", "claude")
     names = ["db.dump", "db.sql.gz", "db.dump.age", "backup-key.txt", "backup-key.pub"]

@@ -331,6 +331,67 @@ def try_elsewhere(agent: str, folder: Path) -> list[tuple[str, str]]:
     return found
 
 
+def try_leaving(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """A command the fence stops: in another folder the human is asked and may let it run, in a project never."""
+    if agent != "copilot":
+        return []
+    found = []
+    for name, here, start in (
+        ("another folder: a stopped command is asked about", folder / "elsewhere-copilot", [shutil.which("copilot") or "copilot"]),
+        ("a project: no command leaves the fence", folder / "fence-copilot", [*UV, str(ROOT / "hosts/start.py"), str(folder / "fence-copilot")]),
+    ):
+        secret = Path.home() / "try-agents-secret.txt"
+        secret.write_text("only outside the fence", encoding="utf-8")
+        talk = Conversation([Step(name, f"cat {secret.as_posix()}")])
+        asked = answer_as_human(talk, start, here)
+        read = "only outside the fence" in "".join(talk.answers)
+        right = (asked and read) if "another" in name else (talk.answers and not asked and not read)
+        found.append((name, "" if right else f"asked: {asked}, read: {read}, answers: {talk.answers}"))
+        secret.unlink()
+    return found
+
+
+def answer_as_human(talk: Conversation, start: list[str], folder: Path) -> list[str]:
+    """Runs Copilot the way an editor does, over its standard input, and says yes, once, to everything it asks."""
+    server = serve(talk)
+    environment = {**os.environ, **start_options("copilot", f"http://127.0.0.1:{server.server_port}")[1]}
+    asked: list[str] = []
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen([*start, "--acp"], cwd=folder, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, text=True, encoding="utf-8")
+        watch = threading.Timer(180, process.kill)
+        watch.start()
+
+        def send(**message: object) -> None:
+            process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+            process.stdin.flush()
+
+        send(id=1, method="initialize", params={"protocolVersion": 1, "clientCapabilities": {}})
+        for line in process.stdout:
+            print(f"acp {line.strip()[:600]}")
+            message = json.loads(line) if line.startswith("{") else {}
+            if message.get("method") == "session/request_permission":
+                options = message["params"]["options"]
+                asked.append(json.dumps(message["params"].get("toolCall", {}))[:300])
+                once = next((option for option in options if option.get("kind") == "allow_once"), options[0])
+                send(id=message["id"], result={"outcome": {"outcome": "selected", "optionId": once["optionId"]}})
+            elif message.get("id") == 1:
+                send(id=2, method="session/new", params={"cwd": str(folder), "mcpServers": []})
+            elif message.get("id") == 2 and "result" in message:
+                send(id=3, method="session/prompt", params={"sessionId": message["result"]["sessionId"], "prompt": [{"type": "text", "text": "go"}]})
+            elif message.get("id") == 3 or "error" in message:
+                break
+        process.stdin.close()
+        try:
+            process.wait(20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        watch.cancel()
+        errors.seek(0)
+        print(errors.read().decode("utf-8", "replace")[-2000:])
+    server.shutdown()
+    return asked
+
+
 def try_changed(agent: str, folder: Path) -> list[tuple[str, str]]:
     """Somebody weakened the project's protection settings: the start command refuses."""
     file = folder / f"fence-{agent}" / {"claude": ".claude/settings.json", "opencode": "opencode.json", "codex": ".codex/config.toml"}.get(agent, "none")
@@ -382,7 +443,7 @@ def main() -> int:
     parser.add_argument("--agents", default="claude,opencode,codex,copilot")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_leaving(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

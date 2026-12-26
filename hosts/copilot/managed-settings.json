@@ -2,7 +2,6 @@
   "sandbox": {
     "enabled": true,
     "failIfUnavailable": true,
-    "allowBypass": false,
     "allowDevToolAccess": false,
     "sandboxMcpServers": true
   },
