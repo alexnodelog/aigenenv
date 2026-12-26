@@ -28,7 +28,7 @@ Ok 'turned on by itself after a 20 s limit' $(if (Test-Path "$S\policy") { "OK, 
 $n = Now; Off "$n $($n+9000)"
 # an account without admin rights, as a coding agent's commands have on a person's PC
 $pw = 'Pl-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + 'aA1!'
-net user plainuser $pw /add | Out-Null
+New-LocalUser plainuser -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member plainuser
 $sid = (Get-LocalUser plainuser).SID.Value
 $inf = "$env:TEMP\r.inf"; secedit /export /cfg $inf /areas USER_RIGHTS | Out-Null
 $x = Get-Content $inf; if ($x -match '^SeBatchLogonRight') { $x = $x -replace '^(SeBatchLogonRight.*)$', "`$1,*$sid" } else { $x = $x -replace '^\[Privilege Rights\]', "[Privilege Rights]`r`nSeBatchLogonRight = *$sid" }

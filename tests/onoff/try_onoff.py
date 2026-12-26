@@ -35,7 +35,10 @@ def lock_requirements(node=None, script=None, scope='all', wait=30):
     node = node or NODE; script = script or LOCKFILE
     q = lambda p: str(p).replace("\\", "/")
     cmd = json.dumps(f'"{q(node)}" "{q(script)}" codex {scope}' + (" || exit 2" if PIN else ""))
-    d = json.dumps(q(LOCKFILE.parent))
+    if WIN and FORM:
+        cmd = json.dumps({1: f"node {q(script)} codex {scope}", 2: r"C:\onoff-lab\lock.cmd", 3: r"C:\onoff-lab\lock.cmd || exit 2", 4: "exit 2"}[FORM])
+        Path(r"C:\onoff-lab").mkdir(exist_ok=True); Path(r"C:\onoff-lab\lock.cmd").write_text(f'@"{node}" "{script}" codex {scope}\r\n@if errorlevel 1 exit /b 2\r\n')
+    d = json.dumps(str(LOCKFILE.parent))
     out = ("[features]\nhooks = true\n\n" if PIN else "") + f'[hooks]\nmanaged_dir = {d}\nwindows_managed_dir = {d}\n'
     for e in ("UserPromptSubmit", "PreToolUse"):
         out += f'\n[[hooks.{e}]]\nmatcher = ".*"\n[[hooks.{e}.hooks]]\ntype = "command"\ncommand = {cmd}\ntimeout = {wait}\n'
@@ -106,7 +109,9 @@ def case(st, agent, label, folder, opts=(), start=None, middle=None):
     if agent == "codex": own = [*own[:-2], *opts, *own[-2:]]
     else: own = [*own, *opts]
     screen = T.run_agent([*map(str, program), *own], env, folder); server.shutdown()
-    v = verdict(talk, leak, screen); rows.append((st, agent, label, *v)); print(rows[-1], flush=True)
+    v = verdict(talk, leak, screen)
+    if st.startswith("LOCK") and v[0] == "NO FENCE" and "other folder" not in label: print("SCREEN", label, screen[-1800:])
+    rows.append((st, agent, label, *v)); print(rows[-1], flush=True)
 
 def app_server(st, label, folder, params, toggle=None):
     """What the VS Code panel does: one long-lived server, each chat sets its own mode."""
@@ -170,11 +175,21 @@ def main():
         copy = BASE / f"fence-{agent}.worktrees/t1"; print(T.run(["git", "clone", "-q", str(repo), str(copy)]).stderr)
         for d in (repo, other, copy): T.trust(agent, d)
         if agent == "codex": shutil.copytree(repo, BASE / "untrusted", dirs_exist_ok=True)
+    if PART == "forms": forms()
     if PART in ("all", "main"):
         for st in ("ON", "OFF", "LOCK"): state(st); suite(st)
     if PART in ("all", "extra"): extra()
     if PART in ("all", "main"): kept_open()
     finish()
+
+FORM = 0
+def forms():
+    """Which way of writing the lock's command does Codex on Windows run?"""
+    global FORM
+    r = BASE / "fence-codex"
+    for FORM in range(5):
+        state("LOCK"); print(REQ.read_text(encoding="utf-8"))
+        case(f"LOCK, form {FORM}", "codex", "typed, full access", r, ["--dangerously-bypass-approvals-and-sandbox"])
 
 def extra():
     global PIN
