@@ -45,6 +45,9 @@ def drawn_lines(page: np.ndarray) -> tuple[list, list, np.ndarray]:
             a, b = (x, x + w) if flat else (y, y + h)
             if thick > 9:  # a letter or a shaded field
                 continue
+            above, below = ink[max(0, y - 5) : max(1, y - 3), x : x + w], ink[y + h + 3 : y + h + 5, x : x + w]
+            if flat and (above.mean() > 45 or below.mean() > 45):
+                continue  # the feet of a row of letters: a drawn line has empty paper above and below
             if not flat and not all(
                 any(abs(m - end) < 9 and p - 9 < middle < q + 9 for m, p, q in found[0]) for end in (a, b)
             ):
@@ -114,7 +117,7 @@ def read_scan(page: np.ndarray, engine, regions) -> list[dict]:
     grids = [g for g in (_grid(*group) for group in _groups(hs, vs)) if g and len(g.cells) > 1]
     grids.sort(key=lambda g: (g.box[2] - g.box[0]) * (g.box[3] - g.box[1]))
     areas = regions(page)
-    found = engine(clean, use_det=True, use_cls=True, use_rec=True, return_word_box=True)
+    found = engine(clean, use_det=True, use_cls=False, use_rec=True, return_word_box=True)
     gray = cv2.cvtColor(clean, cv2.COLOR_BGR2GRAY)
     words = (
         []

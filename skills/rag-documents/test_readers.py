@@ -1,6 +1,7 @@
 """The readers on documents made here. `readers` stands for the project's package `adapters/parsers/`."""
 
 import io
+from types import SimpleNamespace
 
 import cv2
 import docx
@@ -14,11 +15,11 @@ from hwpx import HwpxDocument
 from kiwipiepy import Kiwi
 from lxml import etree
 from pptx.util import Cm
-from readers.compare import change, side_by_side
-from readers.hwp import HwpBlock, read_hwp
+from readers.hwp import read_hwp
 from readers.office import read_docx, read_pptx, read_xlsx
 from readers.pdf import read_pdf
-from readers.scan import _minus
+from readers.photo import WIDE, _level, _sheet, is_photo, upright
+from readers.scan import _minus, drawn_lines
 
 
 def pdf(*pages: list) -> bytes:
@@ -199,23 +200,67 @@ def test_the_minus_triangle_of_a_scanned_number(sign):
     assert _minus(picture, "(25.1)") == ("(△25.1)" if sign else "(25.1)")
 
 
-def test_three_years_side_by_side():
-    def plan(*rows: tuple) -> list[dict]:
-        cells = [(r, c, 1, 1, w) for r, row in enumerate([("사업명", "예산"), *rows]) for c, w in enumerate(row)]
-        return [{"kind": "table", "text": "", "cells": cells, "page": 1}]
+def ruled_page() -> np.ndarray:
+    page = np.full((1000, 800, 3), 255, np.uint8)
+    for n in range(8):
+        cv2.line(page, (100, 200 + 80 * n), (700, 200 + 80 * n), (0, 0, 0), 2)
+    for n in range(4):
+        cv2.line(page, (100 + 200 * n, 200), (100 + 200 * n, 760), (0, 0, 0), 2)
+    return page
 
-    lines = side_by_side({
-        "2024": plan(("정보화 교육", "120"), ("홈페이지 개편", "200")),
-        "2025": plan(("정보화 교육", "150"), ("AI 활용 교육", "80")),
-        "2026": plan(("직원 정보화 교육", "135"), ("AI 활용 교육", "80")),
-    })  # fmt: skip
-    seen = {line.name: [change(line, "2024", "2025"), change(line, "2025", "2026")] for line in lines}
-    assert seen == {
-        "정보화 교육 | 예산": ["+30 (+25.0%)", "-15 (-10.0%)"],
-        "홈페이지 개편 | 예산": ["gone", ""],
-        "AI 활용 교육 | 예산": ["new", "same"],
-    }
-    assert [line.ask for line in lines] == [True, False, False]  # the renamed one is for the person to confirm
-    assert lines[0].places["2026"] == {"page": 1}
-    hwp = HwpBlock("table", 7, cells=plan(("정보화 교육", "120"))[0]["cells"])
-    assert [(x.name, x.places["2024"]) for x in side_by_side({"2024": [hwp]})] == [("정보화 교육 | 예산", {"paragraph": 7})]
+
+def test_a_bent_table_is_made_straight():
+    x, y = np.meshgrid(np.arange(800, dtype=np.float32), np.arange(1000, dtype=np.float32))
+    bent = cv2.remap(
+        ruled_page(), x, y + 14 * np.sin(x / 800 * np.pi), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+    )
+    assert len(drawn_lines(bent)[1]) < 4  # columns end in the air
+    across, down, _ = drawn_lines(_level(bent))
+    assert len(across) == 8 and len(down) == 4
+
+
+def test_a_row_of_letters_is_not_a_drawn_line():
+    page = ruled_page()
+    for x in range(120, 420, 15):  # letters with feet, close together
+        cv2.line(page, (x + 5, 90), (x + 5, 110), (0, 0, 0), 2)
+        cv2.line(page, (x, 110), (x + 10, 110), (0, 0, 0), 2)
+    across, _, clean = drawn_lines(page)
+    assert len(across) == 8
+    assert (clean[80:115] == page[80:115]).all()
+
+
+def test_a_shadow_tells_a_photo_from_a_scan():
+    page = ruled_page()
+    shadow = np.linspace(0.6, 1, 800)[None, :, None]
+    assert not is_photo(page)
+    assert is_photo((page * shadow).astype(np.uint8))
+
+
+@pytest.mark.parametrize("turns", [0, 1, 2, 3])
+def test_a_page_on_its_side_or_upside_down_is_turned(turns):
+    page = np.full((400, 300, 3), 255, np.uint8)
+    page[:40] = 0  # the top
+
+    def engine(
+        picture, **_
+    ):  # reads a line only when its top is up, and turns a tall box to the left first, as OCR does
+        dark = [picture[: len(picture) // 10].mean() < 99, picture[:, -picture.shape[1] // 10 :].mean() < 99]
+        tall = picture.shape[1] > picture.shape[0]
+        box = [[0, 0], [20, 0], [20, 200], [0, 200]] if tall else [[0, 0], [200, 0], [200, 20], [0, 20]]
+        return SimpleNamespace(
+            boxes=np.array([box]), txts=["a line of text, long enough"], scores=[0.95 if dark[tall] else 0.4]
+        )
+
+    assert (upright(np.rot90(page, turns).copy(), engine) == page).all()
+
+
+def test_the_sheet_is_taken_from_the_whole_photo():
+    photo = np.full((1200, 900, 3), 90, np.uint8)
+    photo[200:1000, 200:700] = 255
+    x, y = np.meshgrid(np.linspace(200, 699, 31) / 899 * 2 - 1, np.linspace(200, 999, 45) / 1199 * 2 - 1)
+    session = SimpleNamespace(
+        get_inputs=lambda: [SimpleNamespace(name="image")], run=lambda *_: [np.stack([x, y])[None].astype(np.float32)]
+    )
+    page = _sheet(photo, session)
+    assert page.shape[1] == WIDE and abs(page.shape[0] / WIDE - 1.57) < 0.01
+    assert (page[100:-100, 100:-100] == 255).all()

@@ -1,6 +1,6 @@
 ---
 name: rag-documents
-description: Put the ready-made document readers into a project under module-rag — PDF, scanned pages, HWP, HWPX, DOCX, XLSX and PPTX to headings, paragraphs, tables with merged cells, ticked boxes, footnotes and pictures, and the same tables of several years side by side, with their tests. Use when the first parser is written (S0, S1) or OCR is added (S10); when a file in adapters/parsers/ is made or changed; when a table comes out with missing or shifted columns, text twice, a broken paragraph, a lost heading, a lost "△" or an empty tick box; when a parser library is upgraded; when the app compares documents of several years or versions; or when someone proposes a finished conversion tool because "the PDF tables are wrong".
+description: Put the ready-made document readers into a project under module-rag — PDF, scanned and photographed pages, HWP, HWPX, DOCX, XLSX and PPTX to headings, paragraphs, tables with merged cells, ticked boxes, footnotes and pictures, with their tests. Use when the first parser is written (S0, S1) or OCR is added (S10); when a file in adapters/parsers/ is made or changed; when a table comes out with missing or shifted columns, text twice, a broken paragraph, a lost heading, a lost "△" or an empty tick box; when a page photographed with a phone is read badly; when a parser library is upgraded; or when someone proposes a finished conversion tool because "the PDF tables are wrong".
 ---
 
 # rag-documents
@@ -10,7 +10,7 @@ as they are. Writing them again from the libraries' examples loses what is liste
 
 ## 1. Put them in
 
-1. Dependencies: skill `rag-setup` §1. `pdf.py` needs pypdfium2, pdfplumber and the app's Kiwi; `scan.py` needs OpenCV and NumPy, which
+1. Dependencies: skill `rag-setup` §1. `pdf.py` needs pypdfium2, pdfplumber and the app's Kiwi; `scan.py` and `photo.py` need OpenCV and NumPy, which
    come with rapidocr.
 2. Copy, do not retype. `<skill>` is this folder, `<app>` the package:
 
@@ -18,16 +18,17 @@ as they are. Writing them again from the libraries' examples loses what is liste
 
    `uv run python -c "import shutil; shutil.copy(r'<skill>/test_readers.py', 'tests/test_readers.py')"`
 
-   In the test, `readers` becomes `<app>.adapters.parsers`. Before S10 leave out `scan.py` and its test.
+   In the test, `readers` becomes `<app>.adapters.parsers`. Before S10 leave out `scan.py`, `photo.py`, their tests, and
+   the test's imports of `cv2`, `numpy`, `photo` and `scan`.
 3. Run the tests before any other code uses the readers: `uv run pytest tests/test_readers.py`.
 
 | File | Function | Stage |
 |---|---|---|
 | `pdf.py` | `read_pdf(data, kiwi, scan=None, few, whole)` | S0 |
-| `office.py` | `read_docx(data)`, `read_xlsx(data)`, `read_pptx(data)` | S0 DOCX, S1 |
+| `office.py` | `read_docx(data)`, `read_xlsx(data)`, `read_pptx(data)` | S0 DOCX, S1 the others |
 | `hwp.py` | `read_hwp(data)`, `convert_old(data)`; which file is old: skill `rag-setup` §5 | S1 |
 | `scan.py` | `read_scan(page, engine, regions)` | S10 |
-| `compare.py` | `side_by_side(documents)`, `change(line, before, after)` | S8 |
+| `photo.py` | `is_photo(page)`, `flat_page(photo, sheet, engine)`, `upright(page, engine)` | S10 |
 
 Each returns the blocks and a count of what could not be read, which goes to the index status. All of it runs in the parser child
 (`rag-setup` §6). ODT, HTML, CSV and plain text are a few lines each with `zipfile`, lxml and `csv`.
@@ -46,7 +47,7 @@ every row and column it spans. A unit written above the table ("(단위: 백만�
 
 Header and footer blocks are kept out of the index; the header's text may serve as metadata.
 
-## 3. Scanned pages (S10)
+## 3. Scanned and photographed pages (S10)
 
 `read_pdf` calls `scan(page)` for a page with little text and much picture (rule §4.2). The adapter joins the parts:
 
@@ -54,15 +55,30 @@ Header and footer blocks are kept out of the index; the header's text may serve 
 def scan(page) -> list[dict]:
     picture = page.render(scale=DPI / 72).to_pil().convert("RGB")
     bgr = np.asarray(picture)[:, :, ::-1].copy()
-    return read_scan(bgr, engine, regions)
+    return read_picture(bgr)
+
+
+def read_picture(bgr) -> list[dict]:
+    page = flat_page(bgr, sheet, engine) if is_photo(bgr) else upright(bgr, engine)
+    return read_scan(page, engine, regions)
 ```
 
 - `engine` is `korean_ocr(...)` of skill `rag-setup` §2; `regions(bgr)` runs the layout model there and returns `(name, left, top, right, bottom)` in reading order.
-- An image file goes the same way, brought to about 200 dpi for an A4 page (1,650 pixels wide).
+- `sheet` is the ONNX session of the model that finds the sheet of paper (`rag-setup` §2).
+- An image file (PNG, JPG) goes to `read_picture`. First turn it as its EXIF data says: `ImageOps.exif_transpose` of Pillow. A photo keeps its
+  full size, `flat_page` makes it 1,654 pixels wide. A clean scan is brought to that width.
+- **Photographs of pages** are usual: a sheet on a desk, curved, in shadow, taken aslant or on its side. `is_photo` tells them from
+  scans by the light, so the person is not asked. `flat_page` finds the sheet and pulls it flat, turns it upright, takes the shadows away and
+  straightens the lines that are still bent. Without it most tables of a phone photo are lost. It adds a few seconds a page.
+- Still read badly, and shown with their low `ocr` value: crumpled paper in hard shadow, a table of nearly empty cells, a page that shows
+  through thin paper, a finger over the text. The message says what helps: "Lay the page flat in even light and take it again from above, or scan it."
 - **"△" before a number is a minus, and OCR leaves it out**: 106 of 119 were lost on test pages, so a loss reads as a
   gain. `scan.py` looks for the triangle itself; 109 were kept. Some are still lost, so a figure from a scanned table is always
   shown with "read from a picture, compare with the original" and the page beside it.
-- A stamp over text, handwriting and a photographed, curved page are read badly. Low `ocr` values are shown, never hidden.
+- **Handwriting** is read only in part: neat Korean notes came out with one letter in four wrong, quick ones with two in three. Such text is
+  still indexed, marked with its low `ocr` value, and the picture stands beside every citation. A document-reading model (rule §4.2, by ADR) does
+  somewhat better but takes minutes a page without a graphics card, so it is proposed when handwritten documents are a main source.
+- A stamp over text is read badly. Low `ocr` values are shown, never hidden.
 
 ## 4. What the readers do that a plain library call does not
 
@@ -95,15 +111,3 @@ become one.
 
 A finished conversion tool is not the answer to one wrong table: it brings mistakes of its own, which nobody here can repair, and
 often several GB. It is not proposed (skill `rag-techniques` §8).
-
-## 6. Documents of several years or versions
-
-"What changed between the last three plans?" is not a search question: search brings a few passages, not every change. When the person picks the documents:
-
-1. Tables: `side_by_side({"2024": blocks, "2025": blocks, "2026": blocks})` pairs equal rows by name (year and numbering
-   ignored) and `change` gives the difference, "new", "gone" or "changed". All of it is code; about 10 seconds for three long documents.
-2. A line with `ask` has names that only resemble each other ("정보화 교육", "직원 정보화 교육"). The person says whether it is one thing before
-   anything is concluded from it.
-3. Text: pair sections by heading with `plain`, then let the model describe one pair per call, each sentence with its source
-   (rule §4.9). A section without a partner is new or gone.
-4. Show the table first, the description below, each figure opening its place in its document.
