@@ -263,4 +263,4 @@ def test_the_sheet_is_taken_from_the_whole_photo():
     )
     page = _sheet(photo, session)
     assert page.shape[1] == WIDE and abs(page.shape[0] / WIDE - 1.57) < 0.01
-    assert (page[100:-100, 100:-100] == 255).all()
+    assert page[100:-100, 100:-100].min() >= 250  # white; processors round differently
