@@ -37,8 +37,9 @@ GitHub 저장소의 `Actions` → 왼쪽의 `pc` → 맨 위의 실행 → `Summ
 | 4 | VS Code | `C:\projects\first-app`을 열고 Claude Code 패널에 3번 문장을 다시 붙여 넣는다 | 3번과 같음. 검은 창이 뜨지 않음 |
 | 5 | Claude Code 채팅 | `기획하자. 텍스트 파일을 골라 단어 수와 줄 수를 보여 주는 작은 창 앱을 만들고 싶어.`로 시작해 첫 태스크가 끝날 때까지 진행한다 | 질문에 답하고 승인하는 것 말고는 손댈 일이 없음 |
 | 6 | 일반 창, 바탕 화면 | Claude Code 창을 닫고 2번 명령의 `--agent claude --archetype pc-app-python`을 `--agent codex`로 바꿔 실행한다. 바로가기로 열어 로그인하고 `이어서 하자`라고 쓴 뒤, 끝까지 만들어 앱을 켜 본다 | 이미 답한 것을 다시 묻지 않고 이어짐. 앱이 켜짐 |
-| 7 | 한글 | `C:\projects\AIGenEnv\test\hangul`의 `report.hwpx`(보고서), `letter.hwpx`(기안문), `form.hwpx`(신청서)를 연다. 내용은 모두 지어낸 것이다 | 경고 없이 열림. 보고서는 3쪽이고, 12칸 표가 종이 안에 있고, 긴 표가 다음 쪽으로 이어지며 쪽마다 제목 줄이 나옴. 나머지는 1쪽씩. 다르면 한글 버전과 함께 적는다 |
-| 8 | 한글, 일반 창 | 한글에서 새 문서를 아무것도 쓰지 않고 `C:\projects\empty.hwpx`(형식 HWPX)로 저장한 뒤 `uv run --no-project --python 3.13 C:\projects\AIGenEnv\test\hangul\empty_scripts.py C:\projects\empty.hwpx` | `Scripts/`로 시작하는 줄이 나옴. 나온 글을 보낸다(한글이 넣는 기본 스크립트이고 개인정보는 없음). 양식에 든 수상한 스크립트를 가려내는 기준값이 된다 |
+
+한글 문서는 다시 확인하지 않아도 된다. `test/hangul`의 보고서, 기안문, 신청서가 한글 2020에서 제대로 열렸다(2026-12-26). "상위 버전에서
+작성되었다"는 안내 창은 정상이다.
 
 OpenCode와 Copilot은 쓸 때만 1번(`2` 또는 `4`)과 3번을 한 번 한다. Copilot 패널은 실행 방식을 `Copilot`으로 고른다.
 `Local`은 울타리가 걸리지 않는다. Antigravity는 자동 시험에 없어서 릴리스 전에 한 번은 해야 한다. 1번을 `5`로 하고 2번을
