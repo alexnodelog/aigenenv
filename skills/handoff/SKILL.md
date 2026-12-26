@@ -28,7 +28,7 @@ begins and ends in one session has no `state.md` and does not create one.
 
 ## 2. Before writing
 
-Commands in this skill are for bash; on Windows they run in WSL2.
+Each command is one line that runs the same in Git Bash and in PowerShell.
 
 1. `git status --porcelain state.md`. If it shows changes this session did not make, stop
    and ask: they are the human's.
@@ -58,7 +58,7 @@ Uncommitted: <paths and what they are | none>
 Status: drafting | awaiting approval | approved | blocked
 Target: <the branch tasks merge into>
 Needs: <the open decisions | none>
-Model: planner deep → <alias | session>
+Model: planner deep → <model | session>
 
 ## Tasks
 ### <task id>
@@ -66,7 +66,7 @@ Status: <one task state>
 Branch: task/<id>  Worktree: <path relative to the repository root>
 Base: <full SHA>  Last commit: <full SHA | none>
 Effort: <light | standard | deep>, from PLAN.md | raised by the human YYYY-MM-DD
-Model: builder <tier> → <alias | session>; reviewer <tier> → <alias | session>
+Model: builder <tier> → <model | session>; reviewer <tier> → <model | session>
 Baseline: <command → exit code for each check failing at Base | none>
 Review: <verdict> @ <full SHA>, <mode> | none
 Findings:
@@ -82,7 +82,7 @@ Merged: <merge commit SHA>; check: <verdict stands | re-review (other commits | 
 Status: <one acceptance state>
 Base: <full SHA: the Target's HEAD when the plan was first approved>
 Review: <verdict> @ <full SHA>, check | none
-Model: reviewer standard → <alias | session>
+Model: reviewer standard → <model | session>
 Findings:
 - <severity> <file:line> <what> → <the human's decision: new task | known-issues | pending>
 Try-it: <full SHA tried | none>
@@ -98,6 +98,7 @@ Human:
 - YYYY-MM-DD <what landed> @ <full SHA>; verified by <checks or verdict>
 - YYYY-MM-DD task <id> done: approved @ <full SHA>, merged @ <full SHA>; check: <verdict stands | re-review: verdict>
 - YYYY-MM-DD acceptance passed @ <full SHA>; deferred: <requirement ids | none>
+- YYYY-MM-DD released v<version> @ <full SHA>; installer tried on <OS>; not tried on <OS | none>
 ```
 
 - `## Next` is always first and always one action. A list of next steps is a plan, and plans
@@ -121,8 +122,8 @@ Human:
   `not tried`. A later round rewrites the line of each check it asks again.
 - `Effort` is copied from `PLAN.md`. It changes only by a plan amendment, or by the human's
   direction after `STRUCK_OUT`, recorded under `Human` as `effort: <tier>` with the date.
-- `Model` records the tier and what was passed at the latest spawn of each role: the alias,
-  or `session` when none was passed.
+- `Model` records the tier and the model of the latest spawn of each role, as written in the tier
+  table, or `session` when it ran on the session's model.
 - `Baseline` is copied from the first builder's return and never changed afterwards.
 - `Attempts` and `Human` keep every entry across sessions; a new session never clears them.
 - Only a `done` task is folded: its section is replaced by one `## History` line with the
@@ -143,7 +144,7 @@ Human:
 
 Run these now; do not reuse values from earlier in the session.
 
-```bash
+```
 git rev-parse --abbrev-ref HEAD
 git rev-parse HEAD
 git status --porcelain
@@ -178,7 +179,7 @@ means stop and ask.
 
 ## 6. Check and commit
 
-1. Read `state.md` back. Every SHA resolves (`git rev-parse --verify --quiet "<SHA>^{commit}"`).
+1. Read `state.md` back. Every SHA resolves (`git rev-parse --verify --quiet '<SHA>^{commit}'`).
    For each task in `spawned`, `built` or `reviewing`, its copy appears in
    `copy_repo.py list` and `Last commit` equals `git rev-parse task/<id>`. For each task in
    `approved`, the `Review` SHA equals `Last commit`: a verdict covers one commit only.

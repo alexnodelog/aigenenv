@@ -12,10 +12,8 @@ Steps marked **Cloudflare** or **GitHub Pages** apply to that host only.
 
 ## 1. Machine setup (rule §2)
 
-1. Install pnpm standalone, first. It needs no Node.
-   - macOS / Linux: `curl -fsSL https://get.pnpm.io | PNPM_VERSION=<v> sh -`
-   - Windows (PowerShell): `$env:PNPM_VERSION='<v>'; iwr https://get.pnpm.io/ps1 -useb | iex`
-   - Open a new terminal. Check: `pnpm --version` prints `<v>`.
+1. pnpm, first; it needs no Node. A missing tool: skill `project-setup` §3. Check, in a new
+   terminal inside the project: `pnpm --version` prints `<v>`.
 2. Node is not installed separately. `package.json` declares an exact LTS version:
 
    ```json
@@ -38,7 +36,7 @@ deployed to the real host (rule §5.2).
 ### 2.1 Dependencies
 
 ```
-pnpm add -D -E vite vitest @vitest/browser-playwright playwright tailwindcss @tailwindcss/vite typescript @biomejs/biome @types/node
+pnpm add -D -E vite vitest '@vitest/browser-playwright' playwright tailwindcss '@tailwindcss/vite' typescript '@biomejs/biome' '@types/node'
 pnpm exec biome init
 ```
 
@@ -318,10 +316,10 @@ On a project site every path above starts with `/<repo>/`.
 No account beyond GitHub and no secret. The human sets these; the agent checks them
 read-only and reports any that differ.
 
-1. The repository is public: `gh api repos/{owner}/{repo} --jq .visibility` prints
+1. The repository is public: `gh api 'repos/{owner}/{repo}' --jq .visibility` prints
    `public`.
 2. Settings → Pages → Build and deployment → Source: **GitHub Actions**. Check:
-   `gh api repos/{owner}/{repo}/pages --jq .build_type` prints `workflow`. A 404 means
+   `gh api 'repos/{owner}/{repo}/pages' --jq .build_type` prints `workflow`. A 404 means
    Pages is not enabled yet.
 3. Settings → Environments → `github-pages` → Deployment branches and tags: **Selected
    branches and tags**, one rule, tag `v*`; remove the default-branch rule. Required
@@ -333,8 +331,8 @@ read-only and reports any that differ.
 
 ## 5. CI workflow
 
-Every `uses:` is pinned to a full commit SHA with the tag as a comment. Look the SHA up with
-`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>^{}`.
+Every `uses:` is pinned to a full commit SHA with the tag as a comment. Look the SHA up as
+skill `ci-setup` §2 says.
 
 ```yaml
 permissions:

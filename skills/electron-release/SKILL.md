@@ -1,6 +1,6 @@
 ---
 name: electron-release
-description: Set up, build, test, package and release a pc-app-electron app. Use when creating a pc-app-electron project or its walking skeleton; when creating or changing package.json scripts, pnpm-workspace.yaml, electron.vite.config.ts, electron-builder.yml, src/main/index.ts (protocol handler, --self-check, E2E data dir), src/preload/index.ts, playwright.config.ts, tests/app/, scripts/check-fuses.sh or .github/workflows/; when upgrading electron, electron-vite, electron-builder or better-sqlite3; when pnpm install fails with ERR_PNPM_IGNORED_BUILDS; when electron-builder fails rebuilding better-sqlite3 with node-gyp; when --self-check or a Playwright Electron test hangs or fails; or when cutting a release.
+description: Set up, build, test, package and release a pc-app-electron app. Use when creating a pc-app-electron project or its walking skeleton; when creating or changing package.json scripts, pnpm-workspace.yaml, electron.vite.config.ts, electron-builder.yml, src/main/index.ts (protocol handler, --self-check, E2E data dir), src/preload/index.ts, playwright.config.ts, tests/app/, scripts/check-fuses.mjs or .github/workflows/; when upgrading electron, electron-vite, electron-builder or better-sqlite3; when pnpm install fails with ERR_PNPM_IGNORED_BUILDS; when electron-builder fails rebuilding better-sqlite3 with node-gyp; when --self-check or a Playwright Electron test hangs or fails; or when cutting a release.
 ---
 
 # electron-release
@@ -178,27 +178,32 @@ publish: null
 "package": "electron-builder --publish never"
 ```
 
-`scripts/check-fuses.sh`:
+`scripts/check-fuses.mjs`:
 
-```bash
-#!/usr/bin/env bash
-# Usage: scripts/check-fuses.sh <packaged executable or .app>
-set -euo pipefail
-out=$(pnpm exec electron-fuses read --app "$1")
-echo "$out"
-for line in \
-  "RunAsNode is Disabled" \
-  "EnableCookieEncryption is Enabled" \
-  "EnableNodeOptionsEnvironmentVariable is Disabled" \
-  "EnableNodeCliInspectArguments is Disabled" \
-  "EnableEmbeddedAsarIntegrityValidation is Enabled" \
-  "OnlyLoadAppFromAsar is Enabled" \
-  "GrantFileProtocolExtraPrivileges is Disabled"; do
-  grep -Fxq "  $line" <<<"$out" || { echo "fuse mismatch: expected '$line'" >&2; exit 1; }
-done
+```js
+// node scripts/check-fuses.mjs <packaged executable or .app>
+import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
+
+const wanted = {
+  RunAsNode: false,
+  EnableCookieEncryption: true,
+  EnableNodeOptionsEnvironmentVariable: false,
+  EnableNodeCliInspectArguments: false,
+  EnableEmbeddedAsarIntegrityValidation: true,
+  OnlyLoadAppFromAsar: true,
+  GrantFileProtocolExtraPrivileges: false,
+};
+const wire = await getCurrentFuseWire(process.argv[2]);
+for (const [name, on] of Object.entries(wanted)) {
+  const found = wire[FuseV1Options[name]];
+  if (found === (on ? FuseState.ENABLE : FuseState.DISABLE)) continue;
+  console.error(`fuse mismatch: ${name} has to be ${on ? "enabled" : "disabled"}, found ${FuseState[found]}`);
+  process.exitCode = 1;
+}
 ```
 
-Run it once against `node_modules/electron/dist/electron`: it must fail there. A script
+Run it once against the unpackaged Electron (`node_modules/electron/dist/electron`,
+`electron.exe` on Windows): it must fail there. A script
 that passes on an unfused binary checks nothing.
 
 ## 5. Self-check (rule §5.3)
@@ -243,7 +248,7 @@ function finish(code: number, reason: string): void {
   until the process ends: a recursive `rmSync` there throws `ENOTEMPTY` or the dir comes
   back. A throw before `app.exit` leaves the process idle forever, so `app.exit` sits in
   `finally`. The next self-check removes the leftover dir.
-- Local run: `pnpm build && pnpm package`, then the packaged executable of §4 with
+- Local run: `pnpm build`, then `pnpm package`, then the packaged executable of §4 with
   `--self-check`. Linux without a display: `xvfb-run -a <executable> --self-check`.
   AppImage: `<file>.AppImage --appimage-extract-and-run --self-check`.
 - Running as root (containers) needs `--no-sandbox`. Never add it anywhere else.
@@ -315,8 +320,8 @@ off instead is PROHIBITED.
   - Start with the opening checks of rule module-deployment §5.3.
   - Run a matrix over the declared OSes, OS version labels only (for example
     `ubuntu-24.04`, `windows-2025`, `macos-26`).
-  - Each matrix job: tests, `pnpm build`, `pnpm package`, `scripts/check-fuses.sh` on the
-    packaged executable (`shell: bash`, macOS on the `.app`), the self-check, then
+  - Each matrix job: tests, `pnpm build`, `pnpm package`,
+    `node scripts/check-fuses.mjs` on the packaged executable (macOS on the `.app`), the self-check, then
     `actions/upload-artifact` of its installer.
   - Linux and macOS self-check: run the executable with `--self-check` (Linux: the
     AppImage with `--appimage-extract-and-run`, under `xvfb-run -a`).
@@ -342,24 +347,25 @@ off instead is PROHIBITED.
     1. Download the artifacts and write `SHA256SUMS` with `sha256sum`.
     2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
     3. `gh release upload "$TAG" <files> SHA256SUMS`.
-    4. `gh release edit "$TAG" --draft=false`.
-    5. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
+    4. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
 
+    It stops at the draft: the human publishes it (§8).
     Only this job gets `contents: write`.
 
 ## 8. Release
 
 1. Follow the version proposal of rule module-deployment §5.4.
 2. Bump `version` in `package.json` and commit.
-3. Tag locally and confirm `git rev-parse v<version>^{commit}` is the approved SHA before
+3. Tag locally and confirm that
+   `git describe --exact-match --match 'v<version>' <approved SHA>` prints `v<version>` before
    pushing. The tag workflow fails unless the tag is `v` + `package.json`'s `version`:
 
    ```bash
    test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
    ```
 
-4. Confirm the release page lists one installer per declared OS plus `SHA256SUMS`, and that
-   a downloaded app shows the tag's version.
+4. Confirm the draft holds one installer per declared OS plus `SHA256SUMS`. Then the human
+   tries the installer and publishes: skill `ci-setup` §10.
 5. The Linux install section of `README.md` tells Ubuntu 24.04+ users that the AppImage
    needs unprivileged user namespaces allowed for it (an AppArmor profile for that file, or
    the sysctl above). It never suggests `--no-sandbox`.

@@ -55,7 +55,7 @@ the thing they protect exists. They are marked **[safety]**.
 | Models: answers, embeddings, reranking | Through the ports of `module-ai-api.md` | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; files uploaded to a server | A document store, web pages or a database, each behind its own `DocumentSource` | — |
 | ONNX Runtime | The CPU package, for OCR, page layout and the named-entity model | The same runtime for learned sparse and multi-vector models; the package for the declared graphics card (onnxruntime-gpu, -openvino or -windowsml) instead of the CPU one | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling or page-image search accepts it |
-| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
+| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom's automation of Hangul (free for personal non-commercial use only); a finished document-reading or search tool as a dependency |
 | HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
 | DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads `.xls` | — |
@@ -425,6 +425,9 @@ results uses the same text. Change both or neither.
 - The output guard (`module-ai-api.md` §4.5) runs on the final text, whatever route made it.
 
 ### 4.10 Screens, records, resources — S0 skeleton, S11 complete
+
+These parts belong to the requirement that questions are answered, so `PRD.md` need not name them. One the human
+declines, or `PRD.md` rules out, is not built, and `DECISIONS.md` says so.
 
 - **Index status**: documents indexed; failed ones with the reason and what to do; those searchable by
   keyword only; time of the last update; work in progress with a pause button.

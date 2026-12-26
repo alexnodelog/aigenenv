@@ -959,7 +959,7 @@ and an ADR.
 | Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; uploaded files | A document store, web pages, a database, each behind an adapter | — |
 | ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse and multi-vector models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling or page-image search accepts it |
-| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
+| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom's automation of Hangul (free for personal non-commercial use only); kordoc or another finished document-reading or search tool as a dependency |
 | HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
 | DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads the old `.xls` | — |
@@ -1180,7 +1180,7 @@ release: a workflow that only runs tests still executes third-party code with a 
 | SBOM | Production level: Syft over the tagged checkout, CycloneDX JSON attached to the release | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary, version and SHA-256 in `DECISIONS.md` | Betterleaks | gitleaks-action |
 | Backup encryption | age, tagged release binary, version and SHA-256 in `DECISIONS.md`; CI holds only the recipient public key | — | A passphrase or private key stored as a CI secret |
-| Release record | GitHub Release, immutable, drafted, assets and `SHA256SUMS` attached, then published | — | Assets added or replaced after publish |
+| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by the human once its installer has been tried | — | Assets added or replaced after publish |
 | Versioning | SemVer from Conventional Commits; the agent proposes the version, the human approves | — | semantic-release and any tool that tags or publishes on merge |
 
 **Why age for backups.** A backup job encrypts with a public key only, so neither CI nor
@@ -1362,7 +1362,7 @@ search.
 |---|---|---|---|
 | Archetypes | `pc-app-python`, `web-python`, `web-api` | — | A second engine in TypeScript |
 | Who writes the file | Code, from a typed manuscript the model wrote | — | A model that writes XML or layout |
-| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom COM automation; python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
 | `.hwp` output | None | python-hwpx's writer, experimental | — |
 | `.hwp` input | The person saves it as HWPX | python-hwpx's conversion, losses shown | A silent conversion |
 | DOCX | python-docx (MIT) | docxtpl (LGPL-2.1) with Jinja's sandbox | docxtpl without it |
@@ -1381,7 +1381,10 @@ text (not reproduced here). The format is the same every time, so code owns it.
 Python 3.12 and 3.13. Its licence is Apache-2.0 in its package and `lxml` is its only dependency. Hangul
 refuses files for reasons no specification lists — stale line positions, definitions out of
 order, a table higher than the page — and the library carries those lessons. Its author reports
-opening 1,352 patched files in Hangul 2024 on Windows; that was not repeated here. Tried here:
+opening 1,352 patched files in Hangul 2024 on Windows; that was not repeated here. On 26 December 2026
+the three samples of `test/hangul/` were opened in Hangul 2020 by a person: all correct (12-column table, an
+80-row table over several pages with its heading row repeated, a filled form), after a notice that they were made in
+a newer version. The library's empty document is marked 5.1.1.0 (Hangul 2024); Hangul 2020 writes 5.1.0.1. Tried here:
 slots split over runs, copying sample paragraphs and tables, 200-row tables that flow, filling
 fields with the other parts unchanged, removing author and preview, and a PyInstaller build, for
 which it brings its own hook. Two things to guard against were found. It asks pypi.org for a newer
@@ -1392,8 +1395,13 @@ last version kept as a fork.
 
 **Finished tools.** korean-report-hwpx (Upstage, MIT) and python-hwpx-automation (same author as the
 engine) do much of this module's job. As dependencies they would take the decisions the app has to
-prove, like kordoc in §7.1. Their documentation was read; nothing was copied. On the development PC they may be used to
-compare results; what never ships is not a part of the app.
+prove, like kordoc in §7.1. Their documentation was read; nothing was copied. They are no measure of quality either:
+a document is held against its own facts and the organization's form, never against another tool's output.
+
+**Hancom's automation of Hangul** would give the exact page count and Hangul's own PDF. Hancom's developer page
+(developer.hancom.com/hwpautomation, read 26 December 2026) allows free use to individuals for non-commercial purposes;
+anything else needs a licence of its own, with no price shown. So it fails the rule on free parts for work and
+public institutions, and it runs only on Windows with Hangul installed. The person does these two steps in Hangul.
 
 **pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Work at a
 public institution is not covered either way.
@@ -1427,12 +1435,27 @@ statistic):
 | Part by part, compared by code, failed parts sent back | Every figure right and every gap marked in all 60 documents. Read closely, 4B put right figures into wrong sentences: a monthly average called a daily one, a rate called a share of the budget |
 | The same, with checks for such words and a second look at the meaning | The look found most of the rest: causes the facts do not hold, one count called another. On 18 chosen sentences Gemma found 7 of 8 wrong ones and doubted none of 10 right ones; 4B found 5 and doubted 2. 9B passed two invented effects of its own |
 
-Reading notes: asked for all facts, small models ran on until the limit; asked for the kind's own names, passage by passage, Gemma got 56 of 61
-values from four made-up memos, and the rest were empty, incomplete or shown as two.
+Reading notes: asked for all facts, small models ran on until the limit; asked for the kind's own names, passage by passage, Gemma got 59 of 61
+values from four made-up memos after empty names were asked once more (56 before), and two were incomplete.
 
 Missing values: small models dropped the mark or wrote "[확인 필요: 이름]", so code writes that sentence. A page and a half took
 Gemma 1 to 2 minutes to write and 1.5 to 2.5 to look over; 4B 4 to 7 in all; 9B 5 to 10. Of the small ones Gemma wrote and judged
 best here. The rules name no model.
+
+Larger Gemma 4 models, 26 December 2026, same processor, 15 GB of memory, one report each and 30 new sentences (14 wrong, 16
+right); one run, so a direction:
+
+| Model (4-bit, developer's QAT file) | Write one report | Look it over | Wrong sentences found | Right ones doubted |
+|---|---|---|---|---|
+| E4B, 5 GB | 68 s | 106 s | 14 of 14 | 1 of 16 |
+| 12B, 6.7 GB | 133 s | 139 s | 14 of 14 | 1 of 16 |
+| 26B A4B, 14 GB | 122 s | 125 s | 14 of 14 | 0 of 16 |
+
+The larger ones wrote smoother, more connected sentences, and each made one that the facts do not hold ("후원금을 포함하여 집행"),
+which its own look marked. 26B did not start with default settings on 15 GB (out of memory) and ran with
+`--no-repack`, so 32 GB is the comfortable size. 31B was not run: 17.5 GB and dense. On this kind of PC the larger
+models double the time for little; with a graphics card or more memory they are worth a try. Smaller steps and
+checks by code did more than size.
 
 **Style examples** help structured writing more than free prose, and more examples add little
 (arXiv 2509.14543). Hence three to start with.
@@ -1563,7 +1586,7 @@ Actions matrix with real runners per OS instead of Wine or equivalents.
 | Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
 | Streamlit Community Cloud account | Account — Track A, personal practice only | Free, non-commercial (§6) |
 | OIDC client registration | Account — Track A with login | Google, Microsoft or another provider; client ID and secret kept out of Git |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 
 No Node.js in the project. If a project in this archetype reaches for npm, it has outgrown the archetype
 and should move to `web-ts` or `web-api`.
@@ -1580,7 +1603,7 @@ and should move to `web-ts` or `web-api`.
 | Render account | Account — work or revenue use | Free tier sleeps after idle |
 | Vercel account | Account — personal use | Hobby, personal non-commercial only (§6) |
 | Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version at or above the server's |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version the same as the server's |
 
 ### 9.7 Web — Split
 
@@ -1649,7 +1672,7 @@ session on every host the plugin claims to support.
 | Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Candidates in §7.1; the first project that needs one decides by ADR |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
-| age | System and CI — apps whose data users cannot recreate | Tagged release, version, SHA-256 and the backup public key recorded in `DECISIONS.md`. The private key stays on the human's machine with one offline copy |
+| age | System and CI — apps whose data users cannot recreate | Tagged release, 1.4 or newer; version and SHA-256 recorded in `DECISIONS.md`, the public key committed as `backup-key.pub`. The private key stays on the human's machine with one offline copy |
 
 ### 9.11 OS build toolchain summary
 

@@ -19,8 +19,10 @@ Steps 1 and 2 come before the plan is written, because the answers decide its ta
 1. Unless `DECISIONS.md` has an `Evaluation:` line: ask whether writing quality is to be measured, with the
    explanation in skill `docgen-eval` §6, and write `Evaluation: yes` or `Evaluation: none`.
 2. Ask what the app gets beyond the basics, in the human's language, each line as "term: plain words", and write
-   `Advanced documents: all` or the chosen names. `all` means
-   every line of the first list. What the app leaves out of it, and why, is told in one line and recorded.
+   `Advanced documents: all` or the chosen names. `all` means every line of the first list. **When the project
+   has `module-rag`**, material from search is not a question: move that line up to "Always built" and write it
+   into `Advanced documents:` whatever is chosen. What the app leaves out of it, and why, is told in one line
+   and recorded.
 
    ```
    Always built: one kind of document written from your notes, in your organization's form, with every figure checked.
@@ -107,10 +109,16 @@ With the human, in Hangul:
    row, `{{td}}` in both of the second.
 6. Type each slot in one go, without changing the font in the middle: the first letter's format is used for the
    whole value.
-7. Save, and also save one empty new document as HWPX: its two script files are the "empty script" of the rule,
-   and their SHA-256 values go into `DECISIONS.md` as `empty_scripts`.
+7. Save. Only when the check below names a script: save one empty new document as HWPX too, and put the SHA-256 values
+   of its files under `Scripts/` into `DECISIONS.md` as `empty_scripts`.
 
-A template the agent makes instead follows the same names and is opened by the human before it is used:
+Hangul writes the account name of whoever saved a file into it. Clear it, with the two `clear_` calls of `make()`
+below, before a template or an empty document goes into Git.
+
+A template the agent makes instead follows the same names and is opened by the human before it is used. The library's
+own empty document is marked as Hangul 2024, so Hangul 2020 says "made in a newer version" and opens it correctly:
+that is normal and needs no work. Only when the human wants the notice gone, pass an empty HWPX saved in their Hangul
+as `empty`:
 
 ```python
 import os
@@ -123,8 +131,8 @@ LINES = [("{{title}}", "CENTER", 18, True), ("{{date}}  {{dept}}", "RIGHT", 10, 
          ("{{h1}}", "LEFT", 14, True), ("{{item1}}", "JUSTIFY", 11, False), ("{{caption}}", "CENTER", 10, False)]
 
 
-def make(path: str) -> None:
-    doc = HwpxDocument.new()
+def make(path: str, empty: str | None = None) -> None:
+    doc = HwpxDocument.open(empty) if empty else HwpxDocument.new()  # new(): marked as Hangul 2024
     for text, alignment, size, bold in LINES:
         paragraph = doc.add_paragraph(text)
         paragraph.alignment = alignment  # each one: a new paragraph takes over what the one before it has
@@ -134,6 +142,8 @@ def make(path: str) -> None:
     for r, text in enumerate(("{{th}}", "{{td}}")):
         for c in (0, 1):
             table.cell(r, c).text = text
+    doc.parts.clear_document_metadata(keep=())  # the name of whoever saved the empty document
+    doc.parts.clear_preview()
     doc.save(path)
 ```
 
@@ -163,8 +173,11 @@ def problems(path: str, required: set[str], allowed: set[str], empty_scripts: se
         if "META-INF/manifest.xml" in names and b"encryption-data" in z.read("META-INF/manifest.xml"):
             return ["encrypted or distribution-protected"]
         found = [f"embedded object: {n}" for n in names if n.startswith("BinData/") and z.read(n)[:8] == OLE]
-        found += [f"script: {n}" for n in names if n.startswith("Scripts/")
-                  and hashlib.sha256(z.read(n)).hexdigest() not in empty_scripts]
+        for n in names:
+            if n.startswith("Scripts/"):
+                script = z.read(n)
+                if script.strip(b"\x00\xff\xfe\r\n\t ") and hashlib.sha256(script).hexdigest() not in empty_scripts:
+                    found.append(f"script: {n}")
     doc = HwpxDocument.open(path)
     for what, there in (("memos", doc.notes.memos), ("tracked changes", doc.tracking.changes), ("history", doc.parts.histories)):
         if there:
@@ -446,6 +459,8 @@ def replace(path: Path, confirmed: tuple[int, int], data: bytes) -> None:
   1. 경고 없이 열리나요?  2. 표가 종이 밖으로 나가거나 납작하지 않나요?  3. 글꼴과 간격이 기관 문서와 같나요?
   4. 몇 쪽인가요? (앱의 추정: <n>쪽)
   ```
+
+  "Made in a newer version" is not damage: it is the version mark (§3).
 
   Record in `DECISIONS.md`: template, library version, Hangul version, date, answer.
 

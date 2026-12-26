@@ -1,6 +1,6 @@
 ---
 name: ci-setup
-description: Set up and change GitHub Actions for any archetype, and prepare a release. Use when adding the first file under .github/workflows/; when creating or changing ci.yml, release.yml, .github/dependabot.yml or .gitleaks.toml; when adding or updating a uses: line or an action SHA; when zizmor or Gitleaks fails; when checking repository settings (SHA pinning, workflow permissions, immutable releases, the release environment); when a job fails with "Resource not accessible by integration"; or when proposing a version, tagging, or resuming a failed release.
+description: Set up and change GitHub Actions for any archetype, and prepare a release. Use when adding the first file under .github/workflows/; when creating or changing ci.yml, release.yml, .github/dependabot.yml or .gitleaks.toml; when adding or updating a uses: line or an action SHA; when zizmor or Gitleaks fails; when checking repository settings (SHA pinning, workflow permissions, immutable releases, the release environment); when a job fails with "Resource not accessible by integration"; when proposing a version, tagging, or resuming a failed release; or when a draft release of a desktop or mobile app waits for a person to try its installer.
 ---
 
 # ci-setup
@@ -15,29 +15,28 @@ Before the first workflow lands, read each setting with `gh api` (read-only), fr
 the repository. Report every one that is not as expected. The human changes settings; the
 agent never does.
 
-```bash
-gh api repos/{owner}/{repo}/actions/permissions --jq '.sha_pinning_required'
+```
+gh api 'repos/{owner}/{repo}/actions/permissions' --jq '.sha_pinning_required'
 # expected: true
 
-gh api repos/{owner}/{repo}/actions/permissions/workflow \
-  --jq '[.default_workflow_permissions, .can_approve_pull_request_reviews]'
+gh api 'repos/{owner}/{repo}/actions/permissions/workflow' --jq '[.default_workflow_permissions, .can_approve_pull_request_reviews]'
 # expected: ["read", false]
 
-gh api repos/{owner}/{repo}/immutable-releases --jq '.enabled'
+gh api 'repos/{owner}/{repo}/immutable-releases' --jq '.enabled'
 # archetypes that publish GitHub Release files; expected: true (404 means not enabled)
 
-gh api repos/{owner}/{repo} --jq '[.visibility, .permissions.push]'
+gh api 'repos/{owner}/{repo}' --jq '[.visibility, .permissions.push]'
 # visibility decides the next two checks; .permissions.push is the agent credential's
 ```
 
+`{owner}` and `{repo}` are typed as they are, inside single quotes: `gh` fills them in.
+
 - **Public repository:** check the `release` environment.
 
-  ```bash
-  gh api repos/{owner}/{repo}/environments/release \
-    --jq '[.deployment_branch_policy, [.protection_rules[] | .type]]'
+  ```
+  gh api 'repos/{owner}/{repo}/environments/release' --jq '[.deployment_branch_policy, [.protection_rules[] | .type]]'
   # expected: {"protected_branches":false,"custom_branch_policies":true} and "required_reviewers" listed
-  gh api repos/{owner}/{repo}/environments/release/deployment-branch-policies \
-    --jq '[.branch_policies[] | [.name, .type]]'
+  gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies' --jq '[.branch_policies[] | [.name, .type]]'
   # expected: [["v*","tag"]] and nothing else
   ```
 
@@ -55,12 +54,12 @@ gh api repos/{owner}/{repo} --jq '[.visibility, .permissions.push]'
    repository's URL, never a fork's.
 2. Resolve the tag to a commit:
 
-   ```bash
-   git ls-remote https://github.com/<owner>/<action> "refs/tags/<tag>" "refs/tags/<tag>^{}" | awk '{print $1}' | tail -1
+   ```
+   git ls-remote 'https://github.com/<owner>/<action>' 'refs/tags/<tag>' 'refs/tags/<tag>^{}'
    ```
 
-   - An annotated tag prints two lines; the `^{}` line is the commit, and it comes last.
-     The first line of an annotated tag is the tag object, which is not a commit.
+   - Two lines: an annotated tag. The commit is on the line that ends in `^{}`; the other is
+     the tag object, which is not a commit. One line: that is the commit.
    - An empty result means the tag does not exist there. Stop and report.
 3. Write `uses: <owner>/<action>@<40-char sha> # <tag>`.
 
@@ -209,7 +208,7 @@ jobs:
 In the publish job, after the artifacts are downloaded into `out/`:
 
 ```yaml
-- name: Draft, attach, publish, verify
+- name: Draft, attach, verify
   env:
     GH_TOKEN: ${{ github.token }}
     GH_REPO: ${{ github.repository }}
@@ -221,13 +220,16 @@ In the publish job, after the artifacts are downloaded into `out/`:
     PRE=""; case "$TAG" in v0.0.*) PRE="--prerelease" ;; esac  # the walking skeleton
     gh release create "$TAG" --draft --verify-tag $PRE --title "$TAG" --notes-file ../notes.md
     gh release upload "$TAG" -- *
-    gh release edit "$TAG" --draft=false
     mkdir ../check && cd ../check
     gh release download "$TAG"
     sha256sum -c SHA256SUMS
 ```
 
-- `notes.md` comes from the approved version proposal (§8). Write it into an artifact of
+- For an archetype whose release file a person installs (`pc-app-python`, `pc-app-electron`,
+  `mobile`), the job ends here, at a draft only people with write access can see. The human
+  tries it and publishes it (§10). For any other archetype that attaches files, the last line
+  of the step is `gh release edit "$TAG" --draft=false`.
+- `notes.md` comes from the approved version proposal (§9). Write it into an artifact of
   the gate job, or check out the tag to read it.
 - If a release for the tag already exists as a draft (a resumed run, §9), skip
   `gh release create` and upload only the files it lacks. If it is already published,
@@ -278,12 +280,14 @@ One file per entry, anchored with `^` and `$`. A directory or pattern entry is P
 
 Propose:
 
-```bash
-prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo "")
-range=${prev:+$prev..}HEAD
-git log "$range" --format='%H %s'
-git log "$range" --format='%B' | grep -E '^BREAKING CHANGE:' || true
 ```
+git describe --tags --abbrev=0 --match 'v[0-9]*'
+git log '<prev>..HEAD' --format='%H %s'
+git log '<prev>..HEAD' --grep='^BREAKING CHANGE:' --format='%H %s'
+```
+
+`<prev>` is the tag the first line prints. If it fails because there is none, use `HEAD`
+in place of `<prev>..HEAD`.
 
 - No previous tag: `v0.0.1` for the walking skeleton (rule §5.4), with the same number in the project's version field; `v0.1.0` when
   the archetype releases no skeleton. After a `v0.0.z` the first real release is `v0.1.0`.
@@ -291,28 +295,64 @@ git log "$range" --format='%B' | grep -E '^BREAKING CHANGE:' || true
   footer raises major. Before 1.0.0 it raises minor instead.
 - Otherwise any `feat` raises minor, and anything else raises patch.
 - Give the human the version, `git rev-parse HEAD`, the notes grouped as Breaking,
-  Features, Fixes, Other, and every change to `release.yml` since `prev`
-  (`git diff "$prev" -- .github/workflows/release.yml`).
+  Features, Fixes, Other, and every change to `release.yml` since `<prev>`
+  (`git diff <prev> -- .github/workflows/release.yml`).
 
 After approval of that version and that SHA:
 
-```bash
-git tag -a "v<version>" "<approved sha>" -m "v<version>"
-test "$(git rev-parse "v<version>^{commit}")" = "<approved sha>"
-git push origin "v<version>"
 ```
+git tag -a v<version> <approved sha> -m "v<version>"
+git describe --exact-match --match 'v<version>' <approved sha>
+git push origin v<version>
+```
+
+The second line must print `v<version>`: the tag is on the approved commit. Otherwise do not
+push.
 
 In a private repository on GitHub Free the human runs the push.
 
-One release at a time: do not propose the next tag until this run has succeeded, or the
+One release at a time: do not propose the next tag until this one is published, or the
 human has abandoned it (draft deleted, reason in `known-issues.md`).
 
 Resume a failed run, with the human's approval:
 
-```bash
+```
 gh run list --workflow release.yml --limit 5
-gh release view "v<version>" --json isDraft --jq .isDraft   # must print true, or fail with "release not found"
+gh release view v<version> --json isDraft --jq .isDraft   # must print true, or fail with "release not found"
 gh run rerun <run-id> --failed
 ```
 
 Never delete or move the tag, and never push a new tag for the same version.
+
+## 10. Try the installer, then publish (rule §5.4)
+
+For `pc-app-python`, `pc-app-electron` and `mobile`, the walking skeleton included. `try-it`
+ran the source; this is the first time a person runs what users will get, and a published file
+can never be replaced.
+
+1. The run has succeeded, and `gh release view v<version> --json isDraft,assets --jq '[.isDraft, [.assets[].name]]'`
+   prints `true` and every expected file.
+2. Send the human to the repository's Releases page, to the draft `v<version>`, and name the
+   one file for their computer. Give the steps in their language, in plain words:
+   1. Download the file in the browser and open it, as a user would. Say which warning will
+      come, since the app is unsigned: SmartScreen on Windows, Gatekeeper on macOS, "unknown
+      apps" on Android; and what to press.
+   2. Install and start it from the Start menu, the applications list or the home screen.
+   3. The version in the app's About is `<version>`.
+   4. One `Acceptance` example of `PRD.md` with made-up data. The skeleton: its one screen.
+   5. Close it and start it again: what was typed is still there.
+   6. From the second release on: do 1 and 2 on a computer that still has the previous
+      version and its data, without removing it first. The data is still there.
+   7. Remove it the usual way. It asks, or leaves the data; it never deletes it unasked. Skip
+      this on a computer where the human goes on using the app.
+3. Ask for the answers one step at a time. "I did not try that" is an answer: record it.
+4. Every declared OS the human has no computer for: add `Not tried by a person: <OS>` to the
+   notes, before publishing: `gh release edit v<version> --notes-file <notes file>`. Its
+   self-check ran in CI, and nothing more is known.
+5. **All as expected.** The human publishes, since it cannot be undone: on the draft's page,
+   Edit → Publish release; or in their terminal, `gh release edit v<version> --draft=false`.
+   Then record in `state.md` `## History`, with skill `handoff`:
+   `- YYYY-MM-DD released v<version> @ <full SHA>; installer tried on <OS>; not tried on <OS | none>`.
+6. **Something is wrong.** Nothing is published. The human deletes the draft on its page; the
+   tag stays where it is. Record what they saw in `known-issues.md` as the reason, make it a
+   fix task, and release the fix as the next patch version.

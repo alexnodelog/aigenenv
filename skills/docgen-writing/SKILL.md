@@ -272,10 +272,11 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from .facts import NUMBER, one_form
+from .facts import NUMBER, numbers, one_form
 
+COUNT = re.compile(r"(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열) ?(?:번|회|차례|개|명|곳|건|달|주|해)")
 READ = (
-    "글에서 보고서에 쓸 값을 찾아 옮기는 일을 한다. 목록에 있는 이름의 값만 찾고, 값은 글에 적힌 그대로 옮긴다. "
+    "글에서 보고서에 쓸 값을 찾아 옮기는 일을 한다. 목록에 있는 이름의 값만 찾고, 값은 글에 적힌 그대로 옮긴다('한 번'은 '한 번'). "
     "글에 없거나 아직 정하지 않았다고 한 것은 적지 않는다. 취소되거나 바뀌기 전의 값, "
     "지난해나 다른 곳의 값은 그 이름이 아니면 적지 않는다."
 )
@@ -304,33 +305,87 @@ def plain(text: str) -> str:
     return re.sub(r"[\s,.~()·]", "", one_form(text))
 
 
+@dataclass(frozen=True)
+class Seen:
+    value: str
+    passage: int  # its number in passages(notes): the screen shows and marks it there
+
+
+def passages(notes: str) -> list[str]:
+    return [p for p in notes.split("\n") if p.strip()]
+
+
+def stands_in(value: str, passage: str, figure: bool) -> bool:
+    """Copied, not made up. "A과, B과" may stand as "A과랑 B과". A figure may be a word: "한 번"."""
+    pieces = [plain(p) for p in re.split(r",\s+|·", value)]
+    return all(p and p in plain(passage) for p in pieces) and (not figure or bool(NUMBER.search(value) or COUNT.search(value)))
+
+
+def taken(value: str, name: str, found: dict[str, list[Seen]]) -> bool:
+    """Asked again for an empty name, a model reaches for a value that belongs to another one."""
+    mine = plain(value)
+    others = [plain(s.value) for other, seen in found.items() if other != name for s in seen]
+    return any(mine in other or other in mine for other in others)
+
+
 def collect(look: Callable[[str, str, int], str], title: str, wants: list[Want],
-            notes: str) -> tuple[dict[str, list[str]], list[str]]:
-    """Values found for each name, and the passages that could not be read. No value: a gap. Two: the person chooses."""
-    names = [w.name for w in wants]
-    figure = {w.name: w.figure for w in wants}
-    found: dict[str, list[str]] = {name: [] for name in names}
-    unread = []
-    asked = f"문서 제목: {title}\n\n찾을 이름:\n" + "\n".join(f"- {n}" for n in names) + "\n\n글:\n"
-    for passage in [p for p in notes.split("\n") if p.strip()]:
-        try:
-            items = json.loads(look(READ, asked + passage, len(names)))["found"]
-        except (OSError, ValueError, KeyError, TypeError):
-            unread.append(passage)
-            continue
-        for one in items:
-            name, value = one["name"], one["value"].strip()
-            if not plain(value) or plain(value) not in plain(passage) or (figure[name] and not NUMBER.search(value)):
-                continue  # not in the text, or no figure where one is due ("협의 중")
-            if all(plain(value) != plain(old) for old in found[name]):
-                found[name].append(value)
-    return found, unread
+            notes: str) -> tuple[dict[str, list[Seen]], list[int]]:
+    """Values found for each name with their passage, and the numbers of passages that could not be read.
+
+    Names left empty are asked once more, by themselves. Still no value: a gap. Two values: the person chooses.
+    """
+    found: dict[str, list[Seen]] = {w.name: [] for w in wants}
+    unread = set()
+    for again in (False, True):
+        left = {w.name: w.figure for w in wants if not found[w.name]}
+        if not left:
+            break
+        asked = f"문서 제목: {title}\n\n찾을 이름:\n" + "\n".join(f"- {n}" for n in left) + "\n\n글:\n"
+        for number, passage in enumerate(passages(notes)):
+            try:
+                items = json.loads(look(READ, asked + passage, len(left)))["found"]
+            except (OSError, ValueError, KeyError, TypeError):
+                unread.add(number)
+                continue
+            unread.discard(number)
+            for one in items:
+                name, value = one["name"], one["value"].strip()
+                if (name in left and stands_in(value, passage, left[name]) and not (again and taken(value, name, found))
+                        and all(plain(value) != plain(old.value) for old in found[name])):
+                    found[name].append(Seen(value, number))
+    return found, sorted(unread)
+
+
+def unused(title: str, notes: str, found: dict[str, list[Seen]]) -> list[tuple[int, str, list[str]]]:
+    """Sentences with a figure that no value took, and those figures: what the model left out, found without a model."""
+    used = set(numbers(one_form(" ".join([title, *found, *(s.value for seen in found.values() for s in seen)]))))
+    left = []
+    for number, passage in enumerate(passages(notes)):
+        for sentence in re.split(r"(?<=[가-힣)%]\.) ", passage):
+            if over := [n for n in numbers(one_form(sentence)) if n not in used]:
+                left.append((number, sentence.strip(), over))
+    return left
+
+
+def marks(value: str, passage: str) -> list[tuple[int, int]]:
+    """Where the value stands in the passage, for the screen to mark. Not inside a longer number."""
+    found = []
+    for piece in re.split(r",\s+|·", value):
+        letters = [re.escape(c) for c in re.sub(r"[\s,.~()·]", "", piece)]
+        if letters and (m := re.search(r"(?<![\d,.])" + r"[\s,.~()·]*".join(letters) + r"(?!\d)", passage)):
+            found.append(m.span())
+    return found
 ```
 
 - `Want` lines are the kind's definition; `Fact`s are made from them once the person has confirmed the values.
   `look`'s longest output is about 40 tokens a name and 60 more.
-- The person sees every name with its value or empty, chooses where two were found, and is told how many
-  passages could not be read. A date without its year ("10월 17일 토요일") is completed here.
+- The screen has the list on one side and the notes on the other. Choosing a value scrolls to
+  `passages(notes)[seen.passage]` and colours `marks(seen.value, that passage)`. First come empty names, names
+  with two values and `unread` passages, then the sentences of `unused(title, notes, found)` under "Not used":
+  the person sees there what the model left out, or gives it to a name.
+- A date without its year ("10월 17일 토요일") is completed here.
+- The review of the draft uses the same: the facts whose figures stand in the chosen sentence, each with its
+  passage marked. Keep the `Seen` of a confirmed value with its fact.
 - A kind without a list: the model proposes names first, the person edits them, then the same call runs.
 - Longer than about 500 characters without a line break: cut at a sentence end.
 
@@ -346,9 +401,11 @@ official. Examples, not a statistic; a project's own documents decide.
   wrote right figures in wrong sentences: "일평균 1,340건" for a monthly average, "전체 예산의 94.5%" for a rate. `lost`
   came from these.
 - **The look at the meaning.** On 18 sentences chosen for the purpose, 8 of them wrong, Gemma found 7 and
-  doubted no right one; 4B found 5 and doubted 2. In whole documents it found invented causes ("야외 행사 취소가 자료 구입비
-  집행률에 영향") and 1,427명 called those who finished. It misses some: 9B passed its own "삶의 질을 향상시키고" and "준공 예정일까지
-  완료되지 못해".
+  doubted no right one; 4B found 5 and doubted 2. On 30 new sentences, 14 of them wrong, Gemma found all 14 and
+  doubted one right one. A second question, for words that are not in the facts, found nothing more and took
+  half as long again: one look is enough. In whole documents it found invented causes ("야외 행사 취소가 자료 구입비 집행률에
+  영향") and 1,427명 called those who finished. It misses some: 9B passed its own "삶의 질을 향상시키고" and "준공 예정일까지 완료되지
+  못해".
 - **Unclear names.** "지난 대회 참여: 1,196명" became "참가자 중 지난 대회에 참여한 인원" in every run of Gemma. Named "지난해 제7회 대회
   참여", it did not. "업무 편람 쪽수: 84쪽" became "84쪽을 참고한다"; "업무 편람 분량: 모두 84쪽" came out right.
 - **Tense.** A report on a finished event said "개최된다" until its kind added the line about the past to `RULES`.
@@ -357,10 +414,11 @@ official. Examples, not a statistic; a project's own documents decide.
   adds beyond the facts is marked by the look.
 - Time on four cores for a page and a half: 1 to 2 minutes of writing and 1.5 to 2.5 of looking with Gemma, 2 to
   5 and 2 with 4B, 2 to 6 and 3 to 4 with 9B, which wrote no better than Gemma. Show the part being written.
-- **Notes to facts**, Gemma, four made-up memos with other years', other towns' and dropped values among them:
-  56 of 61 values right, none wrong without a question. Of the other five, one was found twice and left to the
-  person, one was cut short, one lacked its year, two were empty: the person confirms every value. A minute and
-  a half per memo.
+- **Notes to facts**, Gemma, four made-up memos with other years', other towns' and dropped values among them.
+  One pass: 56 of 61 values right, two empty. With the second pass for empty names and values in words: 59 of
+  61, none empty; one lacked its year, one was cut short and its rest stood under "Not used". Without `taken`,
+  the second pass put the date of this event under "next event", which the notes leave open. Two minutes per
+  memo.
 - **A small app built from these skills** (notes, facts, draft, review, HWPX, packaged) showed what the parts
   alone had not: "아침 9시" in a fact against "09:00" in a sentence cost two minutes of refused answers, a stopped
   server ended the run, and three sentences came as one item. The code above has the repairs.

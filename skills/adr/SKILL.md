@@ -43,8 +43,9 @@ Append at the end of the file:
   the change, or the reason the entry no longer holds; why the rule's Default and
   Alternatives do not meet it; what the replaced entry guarded against and how the project
   handles that now; and, for a tool outside the rule, its licence, terms and last release,
-  each with its source. Add one line to `CLAUDE.md`:
-  `<category>: <new choice> instead of <old> (ADR-NNNN)`.
+  each with its source. Add one line under `## Stack replacements` of
+  `.aigenenv/entry.md`, `<category>: <new choice> instead of <old> (ADR-NNNN)`, and run
+  `uv run .aigenenv/scripts/build_entry.py`.
 - A deliberately broken rule or an overridden check: name the rule or check, the reason,
   and what exposure remains.
 - Sensitive personal data: why it is needed, what is kept and where, how it is protected,

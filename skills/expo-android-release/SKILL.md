@@ -11,8 +11,7 @@ major from rule §1.
 
 ## 1. Toolchain setup (rule §2)
 
-1. Install pnpm standalone (the exact version in `packageManager`). `pnpm install` then
-   installs the Node version in `devEngines.runtime`.
+1. pnpm: a missing tool, skill `project-setup` §3. `pnpm install` then installs the Node version in `devEngines.runtime`.
 2. Install JDK 17 and Android Studio. In Android Studio's SDK Manager install SDK Platform
    36, Build-Tools, Platform-Tools and the Emulator, and create one emulator.
 3. Set `JAVA_HOME` to the JDK 17 directory and `ANDROID_HOME` (Windows:
@@ -36,10 +35,10 @@ major from rule §1.
 6. In the project:
 
    ```
-   echo n | node scripts/reset-project.js
+   node -e "require('node:child_process').execFileSync(process.execPath, ['scripts/reset-project.js'], { input: 'n\n', stdio: ['pipe', 'inherit', 'inherit'] })"
    ```
 
-   This deletes the example screens and creates an empty `src/app/`. Then remove the
+   It answers "n" to the script's question. This deletes the example screens and creates an empty `src/app/`. Then remove the
    `reset-project` script from `package.json`. The example files fail `tsc --noEmit`.
 7. `pnpm-workspace.yaml`:
 
@@ -56,11 +55,12 @@ major from rule §1.
    - The default `isolated` linker works: `pnpm expo export --platform android` bundles
      the template.
 8. Add packages with `pnpm expo install <package>` (dev: `pnpm expo install -- -D <package>`).
+   - A name that starts with `@` goes in single quotes: PowerShell reads `@` as its own.
    - It picks the SDK's version for packages the SDK knows, such as `jest-expo`. For any
      other package, such as `jest` or `@testing-library/react-native`, it falls back to a
      plain `pnpm add`.
    - Start with `expo-dev-client`, `expo-sqlite`, `expo-secure-store`,
-     `expo-build-properties`, then `-D jest-expo jest @testing-library/react-native @types/jest`.
+     `expo-build-properties`, then `-D jest-expo jest '@testing-library/react-native' '@types/jest'`.
    - Without network access to Expo's API it fails. `EXPO_OFFLINE=1` uses the SDK's bundled
      version list instead.
 9. Delete `app.json`; `app.config.ts` (§2) replaces it. In `tsconfig.json`, set
@@ -155,14 +155,15 @@ Once, on the developer's machine, outside the repository:
 keytool -genkeypair -v -storetype PKCS12 -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-It is one line, so it runs unchanged in CMD, PowerShell and Bash.
+It is one line, so it runs unchanged in PowerShell and Bash.
 
 - Back up the file and both passwords to a place off this machine before the first
   release. Record where in `DECISIONS.md`: the location, never the passwords.
-- Fingerprint to pin in `release.yml`, as lowercase hex with no colons:
+- Fingerprint to pin in `release.yml`: the `SHA256:` line that this prints, as lowercase hex
+  with no colons. It asks for the password, so the human runs it and gives you that line.
 
-  ```bash
-  keytool -list -v -keystore upload.keystore -alias upload | grep 'SHA256:' | sed 's/.*SHA256: //' | tr -d ':' | tr 'A-F' 'a-f'
+  ```
+  keytool -list -v -keystore upload.keystore -alias upload
   ```
 
 - CI secrets: `ANDROID_KEYSTORE_BASE64` (the file, base64), `ANDROID_KEYSTORE_PASSWORD`,
@@ -356,11 +357,12 @@ appId: <reverse.domain.app>
   `adb shell svc data disable`):
 
   ```
-  timeout 120 maestro test -e APP_VERSION=<version> maestro/flows/
+  maestro test -e APP_VERSION=<version> maestro/flows/
   ```
 
   `maestro test` accepts a folder and runs the flow files in it; it does not descend into
-  subfolders. `timeout` exits non-zero when rule §5.3's 120 s run out.
+  subfolders. In CI the line starts with `timeout 120`, which exits non-zero when rule §5.3's
+  120 s run out.
 
 Upgrade flow (rule §6), from the second release on:
 
@@ -418,9 +420,9 @@ Upgrade flow (rule §6), from the second release on:
      1. `sha256sum` the APK into `SHA256SUMS`.
      2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
      3. `gh release upload "$TAG" <apk> SHA256SUMS`.
-     4. `gh release edit "$TAG" --draft=false`.
-     5. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
+     4. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
 
+     It stops at the draft: the human publishes it (§8).
      The AAB stays a workflow artifact and never goes on the release. Only this job gets
      `contents: write`.
 
@@ -428,9 +430,10 @@ Upgrade flow (rule §6), from the second release on:
 
 1. Follow the version proposal of rule module-deployment §5.4.
 2. Bump `version` in `package.json` and commit.
-3. Tag locally and confirm `git rev-parse v<version>^{commit}` is the approved SHA before
+3. Tag locally and confirm that
+   `git describe --exact-match --match 'v<version>' <approved SHA>` prints `v<version>` before
    pushing.
-4. Download the APK from the release page, check it with `SHA256SUMS`, install it on a
-   device or emulator, and confirm the about screen shows the tag's version.
+4. The human tries the APK from the draft on their own phone, or on the emulator, and
+   publishes: skill `ci-setup` §10.
 5. Store release: the human uploads the AAB to Google Play. A new personal Play account
    first runs the closed test the account requires.

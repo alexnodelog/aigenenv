@@ -322,7 +322,8 @@ with the reason.
   Playwright against `out/` under Xvfb.
 - Version tag: one job per declared target OS — tests, build, package, read the packaged
   binary's fuses and fail if any differs from §5.2, `--self-check` on the packaged app.
-  The release is published to GitHub Releases only if every OS job succeeds.
+  The draft release is made only if every OS job succeeds; the human tries its installer and
+  publishes it (`rules/module-deployment.md` §5.4).
 
 ---
 

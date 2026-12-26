@@ -7,24 +7,25 @@ description: Set up the two toolchains, generate the API contract, configure nex
 
 Procedures for `rules/web-api.md` §2, §4 and §5. `<app>` is the Python package under
 `src/`; the Next.js app lives in `frontend/`. The pnpm version is the one in
-`frontend/package.json` `packageManager`. Shell steps that pipe one command into another
-run with `set -o pipefail`; without it a failed `pg_dump` piped into an encrypter exits 0
-and leaves a useless file that looks like a backup.
+`frontend/package.json` `packageManager`. CI steps that pipe one command into another
+run with `shell: bash`; without pipefail a failed `pg_dump` exits 0 and leaves a useless file
+that looks like a backup. On a person's machine,
+`.aigenenv/scripts/back_up.py` does the piping, the same way in every shell.
 
 ## 1. Toolchain setup (rule §2)
 
-1. Install pnpm standalone (`curl -fsSL https://get.pnpm.io | PNPM_VERSION=<v> sh -`, or on
-   Windows `$env:PNPM_VERSION='<v>'; iwr https://get.pnpm.io/ps1 -useb | iex`). In
-   `frontend/`, `pnpm install` installs the Node of `devEngines.runtime`.
-2. `cd frontend && pnpm exec playwright install chromium`, once.
-3. PostgreSQL projects: `pg_dump`, `pg_restore`, `psql` with a major version at or above
-   the server's.
+1. pnpm: a missing tool, skill `project-setup` §3. `pnpm --dir frontend install` installs the
+   Node of `devEngines.runtime`.
+2. `pnpm --dir frontend exec playwright install chromium`, once.
+3. PostgreSQL projects: `pg_dump`, `pg_restore` and `psql`, major version the same as the server's;
+   a newer `pg_dump` writes files the older server may refuse. Missing tools: skill
+   `project-setup` §3. Check: `uv run .aigenenv/scripts/back_up.py check`.
 4. Apps whose data users cannot recreate: age, as in §10.
 
 ## 2. Frontend skeleton
 
 ```
-pnpm create next-app@<exact version> frontend --ts --app --src-dir --tailwind --biome --use-pnpm --import-alias "@/*" --no-agents-md --no-agent-feedback --disable-git
+pnpm create next-app@<exact version> frontend --ts --app --src-dir --tailwind --biome --use-pnpm --import-alias '@/*' --no-agents-md --no-agent-feedback --disable-git
 ```
 
 - The generator writes `cacheComponents: true` and `partialPrefetching: true`; §3 replaces
@@ -41,8 +42,9 @@ pnpm create next-app@<exact version> frontend --ts --app --src-dir --tailwind --
     unrs-resolver: false
   ```
 
-- `pnpm add -E openapi-fetch @tanstack/react-query` and
-  `pnpm add -D -E openapi-typescript shadcn`, then `pnpm exec shadcn init --base radix`.
+- `pnpm --dir frontend add -E openapi-fetch '@tanstack/react-query'` and
+  `pnpm --dir frontend add -D -E openapi-typescript shadcn`, then
+  `pnpm --dir frontend exec shadcn init --base radix`.
 - The generated layout loads Google fonts through `next/font/google` at build time. On a
   network that blocks it, use `next/font/local`.
 
@@ -91,12 +93,13 @@ export default function config(phase: string): NextConfig {
 ## 4. API contract (rule §5.2)
 
 ```
-uv run python -m <app>.api.export_openapi > openapi.json
-cd frontend && pnpm exec openapi-typescript ../openapi.json -o src/api/schema.d.ts
+uv run python -m <app>.api.export_openapi openapi.json
+pnpm --dir frontend exec openapi-typescript ../openapi.json -o src/api/schema.d.ts
 ```
 
-`export_openapi` builds the app with test placeholder settings and prints
-`json.dumps(app.openapi())`; it opens no connection.
+`export_openapi` builds the app with test placeholder settings and writes
+`json.dumps(app.openapi())` to the file it is given, as UTF-8 with `\n` line ends; it opens no
+connection. It writes the file itself because Windows PowerShell's `>` changes the encoding.
 
 `frontend/src/api/client.ts` creates the one client, base URL `/`, with the custom
 forgery-defence header of rule §4.1 on every request:
@@ -116,7 +119,7 @@ Two terminals:
 
 ```
 uv run --env-file .env uvicorn <app>.main:create_app --factory --reload --port 8000
-cd frontend && pnpm dev
+pnpm --dir frontend dev
 ```
 
 The backend runs without `FRONTEND_DIR` in development and serves the API only. Open the
@@ -203,9 +206,8 @@ class BodySizeLimit:
         await send({"type": "http.response.body", "body": b"Request body too large"})
 ```
 
-The tests of rule §6 run it against Uvicorn as well as `TestClient`;
-`curl -H 'Transfer-Encoding: chunked' --data-binary @file` sends a body without
-`Content-Length`.
+The tests of rule §6 run it against Uvicorn as well as `TestClient`; `http.client` sends an
+iterable body in chunks, without `Content-Length`.
 
 Behind Render's proxy:
 
@@ -290,11 +292,23 @@ with `-eo pipefail`.
 
 ## 10. Keys for backups
 
-Once, on the human's machine: install a tagged release of `FiloSottile/age`;
-`age-keygen -o backup-key.txt` prints the public key (`age1…`). The file holds the private
-key: keep it on that machine and one offline copy, never in the repository, CI or the
-backup store. Record the release, its SHA-256 and the public key in `DECISIONS.md` (skill
-`adr`). Losing the private key makes every backup unreadable.
+1. `age` on the human's machine, 1.4 or newer: a missing tool, skill `project-setup` §3. In
+   CI, download a tagged release of `FiloSottile/age` and check its SHA-256 against
+   `DECISIONS.md` before it runs.
+2. Once, the human, in a terminal window opened in a folder outside the repository, such as
+   `backup-keys/<project>` in their home folder:
+
+   ```
+   age-keygen -o backup-key.txt
+   age-keygen -y -o backup-key.pub backup-key.txt
+   ```
+
+   `backup-key.txt` holds the private key: it stays on that machine with one offline copy,
+   never in the repository, CI or the backup store. `backup-key.pub` is the public key: copy
+   it to the repository's root and commit it. CI and every dump lock with that file.
+3. Record in `DECISIONS.md` (skill `adr`) the release, its SHA-256, that the key is
+   `backup-key.pub`, and where the offline copy is. Losing the private key makes every backup
+   unreadable.
 
 ## 11. Deploy carrying a migration (rule §4.3, §5.4)
 
@@ -305,34 +319,41 @@ document which commit it builds on resume. So the human migrates the database fi
 while nothing runs; after that, any older commit Render starts finds a revision it does
 not know and refuses to start (rule §4.3).
 
-On the human's machine, at the tag, with `DIRECT_URL` the database owner's **direct** (not
-pooled) Neon URL, held on this machine only:
+The human runs these in their own terminal window, in the repository, at the tag. Each line
+that needs a database asks for its URL without showing it: `DATABASE_URL` is the database
+owner's **direct** (not pooled) Neon URL, and `RESTORE_URL` the empty database's. They are
+typed there only, never into this chat, a file or a command.
 
 1. `git checkout v<version>` and `uv sync --locked`.
 2. Suspend the service on Render, and stop anything else that writes to the database.
    Check that the site no longer answers.
-3. Dump into encryption:
+3. Compare the versions, then dump into an encrypted file; no unencrypted file is written:
 
-   ```bash
-   set -o pipefail
-   pg_dump --format=custom --no-owner "$DIRECT_URL" | age -r "<public key>" > backup-v<version>.dump.age
+   ```
+   uv run .aigenenv/scripts/back_up.py check
+   uv run .aigenenv/scripts/back_up.py dump backup-v<version>.dump.age --key backup-key.pub
    ```
 
-4. Restore into an empty database (a new Neon branch, or a local PostgreSQL):
+   `DIFF` means the PostgreSQL tools on this machine are another major version than the
+   server: stop, and install the server's (manual 09).
+4. Restore into an empty database (a new database in the Neon project, or a local PostgreSQL
+   of the server's major version). It refuses a database that
+   holds a table:
 
-   ```bash
-   set -o pipefail
-   age -d -i backup-key.txt backup-v<version>.dump.age | pg_restore --no-owner --no-acl --exit-on-error -d "$EMPTY_URL"
+   ```
+   uv run .aigenenv/scripts/back_up.py restore backup-v<version>.dump.age --key <path of backup-key.txt>
    ```
 
-   A non-zero exit stops the release: resume the service; it comes back on the old
-   version with the database unchanged.
-5. Migrate production: `DATABASE_URL="$DIRECT_URL" uv run python -m <app>.adapters.migrate`.
-   On failure, check `alembic current` against the previous head. Unchanged: resume and
-   report. Changed: stop; restoring the dump is the human's decision (§13).
+   Anything but `OK` stops the release: resume the service; it comes back on the old version
+   with the database unchanged.
+5. Migrate production: `uv run .aigenenv/scripts/run_with_secret.py DATABASE_URL uv run python -m <app>.adapters.migrate`.
+   On failure, compare the revision that
+   `uv run .aigenenv/scripts/run_with_secret.py DATABASE_URL uv run alembic current` prints
+   with the previous head. Unchanged: resume and report. Changed: stop; restoring the dump is
+   the human's decision (§13).
 6. Resume the service on Render.
-7. Call the deploy hook with `&ref=<tagged commit SHA>`. 200 means the deploy started; 409
-   means the service is still suspended.
+7. Deploy the tagged commit on Render: the service's Deploys page, Manual Deploy → Deploy a
+   specific commit, with the tagged commit's SHA. It needs the service resumed.
 8. §14.
 9. Keep only the encrypted dump, under the retention in `DECISIONS.md`. Delete the
    restore-test database or branch.
@@ -340,7 +361,7 @@ pooled) Neon URL, held on this machine only:
 ## 12. Scheduled backup (rule §4.3)
 
 Only for an app holding data its users cannot recreate. A GitHub Actions workflow on a
-`schedule`; install the PostgreSQL client at or above the server's major, and the age
+`schedule`; install the PostgreSQL client of the server's major version, and the age
 release checked against its SHA-256. `BACKUP_DATABASE_URL`, the direct URL, is set on the
 backup job's environment only. CI holds only the public key, so it checks the dump before
 encrypting it, in steps with `shell: bash`:
@@ -349,7 +370,7 @@ encrypting it, in steps with `shell: bash`:
 2. `pg_restore --no-owner --no-acl --exit-on-error` of that file into a PostgreSQL service
    container; fail unless its `alembic_version` equals production's and every table the
    models define exists.
-3. `age -r "<public key>" -o "$RUNNER_TEMP/db.dump.age" "$RUNNER_TEMP/db.dump"`, then
+3. `age -R backup-key.pub -o "$RUNNER_TEMP/db.dump.age" "$RUNNER_TEMP/db.dump"`, then
    upload `db.dump.age` to the store the ADR names.
 4. Delete `$RUNNER_TEMP/db.dump` in a step with `if: always()`.
 
@@ -368,7 +389,7 @@ encrypting it, in steps with `shell: bash`:
 
 1. Check whether `migrations/versions/` changed between the previous tag and the deployed
    one.
-2. No change: call the deploy hook with `&ref=<previous tag's commit SHA>`.
+2. No change: deploy the previous tag's commit as in §11 step 7.
 3. Changed: do not redeploy yet; the old code refuses to start on the new revision. Decide
    with the human: fix forward with a new revision, or restore the pre-deploy dump and
    then redeploy the previous tag. Restoring discards every write since the dump. Before

@@ -121,7 +121,8 @@ server is not 18, say so and give manual 09 instead.
 
 Edit `.aigenenv/entry.md`. Every command is one line that works in Git Bash and in
 PowerShell: one of `git`, `gh`, `uv`, `uvx`, `pnpm`, `node`, with no `|`, `&&`, `>` or
-variable. `<app>` is the package name.
+variable. Where a line of `## Run` needs several, write them as `` `a` · `b` ``. `<app>` is
+the package name.
 
 `## Checks`, in this order. Drop a line whose folder this project will never have.
 

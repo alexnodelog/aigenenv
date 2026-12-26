@@ -187,7 +187,8 @@ a one-line reason, approved with the plan. A reviewer runs at `deep` in `adversa
 and `standard` in `check` mode, merge checks and the acceptance review included. Which model
 a tier means is per machine and per coding agent: `.aigenenv/model-tiers.local.md`, git-ignored,
 copied into the project by `project-setup` from `hosts/<agent>/model-tiers.md`. Before each spawn the
-orchestrator reads it and passes the alias for the tier; with no file or no line it passes
+orchestrator reads it and passes the alias for the tier, or spawns the definition made for that
+tier where the model is in the file (§10.3); with no file or no line it passes
 nothing and the subagent runs on the session's model. The tier and what was passed are
 recorded in `state.md`. The orchestrator never raises a tier because something failed: a
 builder's tier changes only by the human's direction after `STRUCK_OUT`, recorded in
@@ -223,13 +224,17 @@ the target branch's HEAD recorded when the plan was first approved, head the tar
 branch's HEAD now, and as its claim every requirement in `PRD.md` with its Acceptance
 examples, limits and errors. When it approves, the human tries the product in a `try-it`
 session. The app runs from a copy of the reviewed commit, made with `git archive` in the
-worktrees folder, which the session may already write, with its home folders moved into
-the copy so that its own data can be deleted with it; isolation itself is the OS sandbox,
-which confines the app too, and `try-it` stops if the project's settings do not keep it on.
-In non-isolated mode (§10.6) the app starts only after the human approves its start command,
-as every command there does, and the record says the run was not isolated. What is tried is
-the source run on the human's PC, not the installer a release builds, and the record says
-so. An item that
+worktrees folder, with its home folders moved into the copy so that its own data can be
+deleted with it. The human starts it, with one line in their own terminal: an app started
+inside the fence cannot be used by a person (on Linux no browser outside reaches it, and it
+ends with the command that started it, on every system), and after a release it will run
+outside the fence anyway. What stays inside is `Setup`, which downloads and runs other
+people's code; the script lets `uv` and `pnpm` download nothing outside, and hands the app no
+variable that looks like a secret. An Android build is the exception, since its build tool
+downloads by itself. What is tried is the source run on the human's PC, not the installer a
+release builds, and the record says so. A desktop or mobile release is therefore tried once
+more: CI stops at a draft, the human installs that file on their own computer, and only then
+publishes it (`rules/module-deployment.md` §5.4, skill `ci-setup` §10). An item that
 needs a live service cannot be tried there, since the copy reaches none. Each Acceptance example becomes a
 plain-language check, and the human answers works, odd, or could not try. An odd item is
 asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
@@ -550,8 +555,8 @@ agent also keeps a switch (§10.7) free of surprises.
   another account, and git refuses to read a repository that another account owns.
 - The orchestrator never resets, or deletes a branch or a copy, to clear a failure; it records
   the state and hands it to the human.
-- The `try-it` copy, `try-<short SHA>` in the same folder, is a different thing: plain files
-  from `git archive`, with no `.git`, which its session removes, with the human's yes,
+- The `try-it` copy, `try-<12 characters of the SHA>` in the same folder, is a different thing: plain files
+  from `git archive`, with no `.git`, made by `try_app.py`, which its session removes, with the human's yes,
   when it ends.
 - Procedure: skill `orchestrate`.
 
@@ -712,15 +717,15 @@ section, never by editing someone else's text.
 
 **try-it**
 - Starts only when the acceptance review approved a commit and nothing but `state.md` and
-  `known-issues.md` changed after it, the project's settings keep the isolation on with no
-  way out of it — or the project is in non-isolated mode and the human approves the start
-  command — and no `.env` file is committed at that commit.
-- Runs the app from a copy of that commit, never from the main checkout or a task copy,
-  with the test configuration the project documents and its home folders inside the copy,
-  in a session of its own whose group id the app writes itself. Every way the session
-  ends — finished, failed start, stopped early — stops that group and removes the copy,
-  with the human's yes; what cannot be removed is recorded.
-- Says what was tried: the source on the human's PC, not the installer a release builds.
+  `known-issues.md` changed after it, and no `.env` file is committed at that commit.
+- Runs the app from a copy of that commit, never from the main checkout or a task copy, with
+  the test configuration the project documents and its home folders inside the copy. The
+  agent makes the copy and installs its libraries inside the fence; the human starts and
+  stops the app in their own terminal with one line of `try_app.py`; the agent reads the log.
+  Every way the session ends — finished, failed start, stopped early — asks the human to stop
+  the app and removes the copy, with the human's yes; what cannot be removed is recorded.
+- Says what was tried: the source on the human's PC, not the installer a release builds,
+  which skill `ci-setup` §10 has the human try before publishing.
 - An item that needs a service in `PLAN.md`'s live checks is not tried; the human decides
   what happens to it.
 - Reports an error in the app's log to the human as a fact, without judging the item.
@@ -827,19 +832,19 @@ chosen archetype, a switch and an update. The script:
 Its re-test in the test project adds: dependencies install in a task copy with that
 allowlist while a host not on it is still refused; a `try-it` copy can be written to and
 removed from the worktrees folder; with `HOME` and the `XDG_*` folders (on Windows
-`USERPROFILE`, `APPDATA` and `LOCALAPPDATA`) moved into the copy, `Setup` installs and the app
-writes nothing outside it; an app started there can be opened by the human — a window
-appears on the desktop, or a local URL opens in the browser; the model passed with a spawn
+`USERPROFILE`, `APPDATA` and `LOCALAPPDATA`) moved into the copy, `Setup` installs; the human's
+line starts the app and it can be opened, as a window or a local URL; the model passed with a spawn
 is the one the subagent runs on. Any of these failing changes this design before the files
 derived from it are deployed.
 
 Tools manual (step 8): editing `.aigenenv/model-tiers.local.md` and the template;
 `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` overriding every passed model.
 
-Skills already written that this revision changes (step 9-2): `orchestrate` and `try-it` read
-the tier table and the `## Run` section from the new places (`.aigenenv/model-tiers.local.md`,
-the entry file); `try-it` §2 step 3 checks the isolation settings of the project's coding
-agent (§10.4) instead of `.claude/settings.json` alone, or confirms non-isolated mode.
+Skills already written that this revision changed (step 9-2, done): `orchestrate` and `try-it`
+read the tier table, the checks and `## Run` from the new places (`.aigenenv/model-tiers.local.md`,
+`.aigenenv/entry.md`), and `orchestrate` finds the definition files and passes the model as each
+coding agent needs (§10.3). `try-it` no longer checks isolation settings: the app runs outside
+the fence, started by the human.
 
 ---
 
@@ -1177,8 +1182,9 @@ into PowerShell is not relied on: a check translated wrongly can pass when it sh
 | Location | `scripts/<name>.py` in this repository; `.aigenenv/scripts/<name>.py` in a project, the same path under every coding agent and OS (skill folders differ per coding agent) |
 | Copy | `project-setup` copies them with the skills and records the source commit in `.aigenenv/project.json`; an update shows the diff and waits for approval |
 | Name | Lowercase words joined by `_`, verb first (`check_scope.py`), so a test can import it |
-| Code | Standard library only, no network, Python as `uv` provides it |
+| Code | Standard library only, no network of its own, Python as `uv` provides it |
 | Output | `OK`, or one `DIFF: <what differs>` line for each difference, or `ERROR: <why it could not check>`, and the exit code: 0 for OK, 1 for a difference, 2 for an error |
+| For the human | A script a person runs in their own terminal (`try_app.py run`, `back_up.py`, `run_with_secret.py`) asks for a secret without showing it, and never takes one as an argument |
 | Tests | Each script has tests run by GitHub Actions on Windows, Ubuntu and macOS in this repository |
 
 **Python and the uv cache under the fence** (default until the test that checks it):

@@ -78,7 +78,7 @@ Ruff's `extend-exclude` lists the folders `project-setup` copies, `.aigenenv` an
 | Docker or Podman | System. Optional on the developer's machine; required in CI (§5.5) |
 | Host account | Render, Oracle Cloud, or Streamlit Community Cloud — whichever `DECISIONS.md` names |
 | Neon account | Account, only when the app keeps durable data. Before first use, confirm in Neon's current terms that the free plan permits commercial use, and confirm the data region if the app holds personal data; record both in `DECISIONS.md` |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 | OIDC client registration | Account, Track A with login. Client ID and secret go in `.streamlit/secrets.toml`, never in Git |
 
 ---

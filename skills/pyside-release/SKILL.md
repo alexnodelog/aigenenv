@@ -245,6 +245,7 @@ If the ADR chose a tarball: `tar -czf dist/<app>-<version>-linux-x86_64.tar.gz -
   mypy → pytest with `QT_QPA_PLATFORM=offscreen` (includes the boundary check).
 - Version tag, one job per target OS in `README.md`: §1 check → `uv sync --locked --group
   build` → tests → §4 build → `uv run python scripts/package.py` (self-check, then package) →
-  upload the artifact. A last job, which needs all OS jobs, creates the GitHub Release with
-  every artifact. No OS job publishes on its own.
+  upload the artifact. A last job, which needs all OS jobs, makes the draft
+  GitHub Release with every artifact (skill `ci-setup` §5). No OS job makes one on its own.
+  The human then tries the installer and publishes: skill `ci-setup` §10.
 - A job whose §1 check fails stops there and reports the missing item.

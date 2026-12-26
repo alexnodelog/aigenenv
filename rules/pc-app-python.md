@@ -252,7 +252,8 @@ reason, is written to the report file: a Windows build has no console to print t
 - Push / PR: one Linux job — `uv sync --locked`, Ruff, mypy, pytest offscreen including the
   boundary check.
 - Version tag: one job per declared target OS — test, build, `--self-check`, package. The
-  release is published only if every OS job succeeds.
+  draft release is made only if every OS job succeeds; the human tries its installer and
+  publishes it (`rules/module-deployment.md` §5.4).
 
 ---
 

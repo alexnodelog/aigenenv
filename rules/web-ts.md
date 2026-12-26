@@ -65,7 +65,7 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 | Host account | Vercel, Render or Oracle Cloud — whichever `DECISIONS.md` names |
 | Vercel token | Account, Vercel only. Scoped to the one project; stored only as a CI secret, with the team and project ids |
 | Neon account | Account, only when the app keeps durable data. Created at Neon; where Vercel is the host, its connection string is set in Vercel's environment variables by hand. The region is fixed at creation and recorded in `DECISIONS.md`; there is no Korean region |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System, only when the app keeps durable data. Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System, only when the app keeps durable data. Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 
 ---
 

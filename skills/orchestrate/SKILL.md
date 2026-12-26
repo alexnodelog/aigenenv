@@ -13,8 +13,8 @@ The one exception: answers a module rule wants before the plan (`rag-setup` §11
 `state.md` is written with skill `handoff`, at every transition, and committed before the
 step it records is taken.
 
-Commands are for bash; on Windows they run in WSL2. The checkout stays on the target branch
-— the branch tasks merge into — for the whole session.
+Each command is one line that runs the same in Git Bash and in PowerShell. The checkout stays
+on the target branch — the branch tasks merge into — for the whole session.
 
 Every builder and reviewer works in a **copy**: a whole repository of its own in
 `../<repo>.worktrees/`, so a commit there writes nothing in the main checkout. Copies are made,
@@ -24,9 +24,19 @@ checkout, never with `git clone`, `git worktree` or a delete command. It prints 
 in the copy could start a program when git runs there: run no git command in that copy, and
 take it to the human. "Clean" means `git status --porcelain` is empty.
 
-Each subagent's return schema is the
-Return section of `.claude/agents/<name>.md`. An agent is "still running" when it was
-spawned in this session and its return message has not arrived.
+Each subagent's return schema is the Return section of its definition file, which depends on
+`agent` in `.aigenenv/project.json`:
+
+| `agent` | Definition file | Model of a spawn |
+|---|---|---|
+| `claude` | `.claude/agents/<name>.md` | passed with the spawn |
+| `antigravity` | `.agents/agents/<name>/agent.md` | always the session's |
+| `opencode` | `.opencode/agents/<name>.md` | in a definition of its own, `<name>-<tier>` |
+| `codex` | `.codex/agents/<name>.toml` | the same |
+| `copilot` | `.github/agents/<name>.agent.md` | the same |
+
+An agent is "still running" when it was spawned in this session and its return message has
+not arrived.
 
 ## 1. Start of a session
 
@@ -34,13 +44,14 @@ spawned in this session and its return message has not arrived.
    before anything else.
 2. If `## Plan` records a `Target`, the checkout is on it (`git rev-parse --abbrev-ref HEAD`).
    Otherwise stop and ask.
-3. Read the check commands from `CLAUDE.md`. If it lists none and no task is `done`, go on: the first task sets up the tools
+3. Read the check commands from `## Checks` of `.aigenenv/entry.md`. If it lists none and no task is `done`, go on: the first task sets up the tools
    of the archetype rule's §1 and writes the commands down. If it lists none later, stop and ask. Confirm
-   `.claude/agents/planner.md`, `builder.md` and `reviewer.md` exist, each with a Return
-   section; if not, stop: nothing can be spawned. Confirm `CLAUDE.md` imports an
-   archetype rule (`@rules/<archetype>.md`) or the project's own `rules/<project>.md`; if
-   it imports neither, stop: `project-setup` comes first, since subagents receive rules
-   only through `CLAUDE.md`.
+   the definition files of `planner`, `builder` and `reviewer` exist, each with a Return
+   section; if not, stop: nothing can be spawned. Confirm that `rules` in
+   `.aigenenv/project.json` names an archetype rule or the project's own
+   `rules/<project>.md`, and that `uv run .aigenenv/scripts/build_entry.py --check` prints
+   `OK`. No such rule → stop: `project-setup` comes first. `DIFF` → run it without
+   `--check` and commit what it wrote: subagents receive the rules only through those files.
 4. `PRD.md` has an approval line, and `git diff --quiet <SHA> -- PRD.md` exits 0. Otherwise
    stop: discover comes first.
 5. Continue from `state.md`: no `PLAN.md` or plan `drafting` → §2; plan `blocked` → §11;
@@ -163,10 +174,15 @@ in this session, for the return check. If the session ends before the return, §
    Reviewer: `deep` in `adversarial` mode, `standard` in `check` mode, which includes merge
    checks and the acceptance review.
 2. Read `.aigenenv/model-tiers.local.md` if it exists, and take its line `<tier>: <value>`.
-   Pass the value as the spawn's model only when it is one lowercase word
-   (`^[a-z]+$`) — an alias. A full model id, or anything else, is not passed; tell the
-   human that line is malformed. No file, or no line for the tier → pass no model: the
-   subagent runs on the session's model.
+   No file, or no line for the tier → spawn `<name>` and pass no model: the subagent runs on
+   the session's model. Otherwise, by the table above:
+   - `claude`: pass the value as the spawn's model, only when it is one lowercase word
+     (`^[a-z]+$`), an alias. A full model id, or anything else, is not passed; tell the
+     human that line is malformed.
+   - `opencode`, `codex`, `copilot`: spawn `<name>-<tier>` instead of `<name>`; its file holds
+     the model. If that file does not exist, spawn `<name>`, and tell the human that the
+     set-up command in `.aigenenv/setup-command.local.md` has to run again.
+   - `antigravity`: as with no line.
 3. Record it with the spawn: `Model: <role> <tier> → <value | session>` on the task, or under
    `## Acceptance`.
 
@@ -258,9 +274,8 @@ Record the verdict with its commit and mode, `NOT REACHED`, and every finding; c
 3. Give the human the command. The first `-m` is theirs to word; `--no-ff` and the
    `Reviewed:` line are required:
 
-   ```bash
-   git merge --no-ff task/<id> -m "merge: task <id> <title>" \
-     -m "Reviewed: approved @ <approved commit> (<mode>)"
+   ```
+   git merge --no-ff task/<id> -m "merge: task <id> <title>" -m "Reviewed: approved @ <approved commit> (<mode>)"
    ```
 
 **If the merge stops on a conflict** — the human says so, or `MERGE_HEAD` exists: touch

@@ -6,9 +6,10 @@ description: Set up, build, deploy, back up and roll back a web-ts project (Next
 # next-web-release
 
 Procedures for `rules/web-ts.md` §2, §4 and §5. The pnpm version is the one in
-`package.json` `packageManager`. Shell steps that pipe one command into another run with
-`set -o pipefail`; without it a failed `pg_dump` piped into an encrypter exits 0 and
-leaves a useless file that looks like a backup.
+`package.json` `packageManager`. CI steps that pipe one command into another
+run with `shell: bash`; without pipefail a failed `pg_dump` exits 0 and leaves a useless file
+that looks like a backup. On a person's machine,
+`.aigenenv/scripts/back_up.py` does the piping, the same way in every shell.
 
 The host is the one `DECISIONS.md` names: Vercel for personal use, Render (or an Oracle VM)
 otherwise. Steps marked **Vercel** or **Container** apply to that host only; Container
@@ -16,14 +17,14 @@ steps are written for Render.
 
 ## 1. First setup on a developer machine
 
-1. Install pnpm standalone (`curl -fsSL https://get.pnpm.io | PNPM_VERSION=<v> sh -`, or on
-   Windows `$env:PNPM_VERSION='<v>'; iwr https://get.pnpm.io/ps1 -useb | iex`). Check:
-   `pnpm --version` equals `packageManager`.
+1. pnpm: a missing tool, skill `project-setup` §3. Check, in the project: `pnpm --version`
+   equals `packageManager`.
 2. `pnpm install`. pnpm downloads Node from `devEngines.runtime`. Check:
    `pnpm exec node --version`.
 3. `pnpm exec playwright install chromium`, once; tests then run offline.
 4. Copy `.env.example` to `.env.local`: `DATABASE_URL=pglite:./.data/dev`,
-   `BETTER_AUTH_SECRET` from `openssl rand -base64 32`,
+   `BETTER_AUTH_SECRET` from
+   `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`,
    `BETTER_AUTH_URL=http://localhost:3000`. `.data/` and `.env.local` are gitignored.
 5. `pnpm db:migrate`, then `pnpm dev`.
 
@@ -32,7 +33,7 @@ steps are written for Render.
 ### 2.1 Create
 
 ```
-pnpm create next-app@<exact version> <name> --ts --app --src-dir --tailwind --biome --use-pnpm --import-alias "@/*" --no-agents-md --no-agent-feedback --disable-git
+pnpm create next-app@<exact version> <name> --ts --app --src-dir --tailwind --biome --use-pnpm --import-alias '@/*' --no-agents-md --no-agent-feedback --disable-git
 ```
 
 Then:
@@ -147,12 +148,12 @@ the repository.
 ### 2.5 Tools
 
 - shadcn/ui: `pnpm add -D -E shadcn`, then `pnpm exec shadcn init --base radix`.
-- Drizzle: `pnpm add -E drizzle-orm pg @electric-sql/pglite` and
-  `pnpm add -D -E drizzle-kit esbuild @types/pg`.
+- Drizzle: `pnpm add -E drizzle-orm pg '@electric-sql/pglite'` and
+  `pnpm add -D -E drizzle-kit esbuild '@types/pg'`.
 - Better Auth: `pnpm add -E better-auth` and `pnpm add -D -E auth`. `auth` is the Better
   Auth CLI, released with the same version as `better-auth`. `@better-auth/cli` is its
   old name; do not add it.
-- **Vercel:** `pnpm add -E @vercel/functions` and `pnpm add -D -E vercel` (the Vercel CLI).
+- **Vercel:** `pnpm add -E '@vercel/functions'` and `pnpm add -D -E vercel` (the Vercel CLI).
 
 ### 2.6 Database files
 
@@ -417,37 +418,41 @@ does not know and refuses to start (rule §4.3).
 **Vercel:** the new deployment already exists from §6 and does not serve. Old code has no
 start check, so it must not serve after the migration.
 
-On the human's machine, at the tag, with `DIRECT_URL` the database owner's direct Neon
-URL, held on this machine only:
+The human runs these in their own terminal window, in the repository, at the tag. Each line
+that needs a database asks for its URL without showing it: `DATABASE_URL` is the database
+owner's **direct** (not pooled) Neon URL, and `RESTORE_URL` the empty database's. They are
+typed there only, never into this chat, a file or a command.
 
 1. `git checkout v<version>` and `pnpm install --frozen-lockfile`.
 2. Stop the service, and stop anything else that writes to the database. **Container:**
    suspend the service on Render. **Vercel:** Settings → General → Pause Project. Check
    that the site no longer answers.
-3. Dump into encryption with the public key of §8:
+3. Compare the versions, then dump into an encrypted file; no unencrypted file is written:
 
-   ```bash
-   set -o pipefail
-   pg_dump --format=custom --no-owner "$DIRECT_URL" | age -r "<public key>" > backup-v<version>.dump.age
+   ```
+   uv run .aigenenv/scripts/back_up.py check
+   uv run .aigenenv/scripts/back_up.py dump backup-v<version>.dump.age --key backup-key.pub
    ```
 
-4. Restore into an empty database (a new Neon branch, or a local PostgreSQL):
+   `DIFF` means the PostgreSQL tools on this machine are another major version than the
+   server: stop, and install the server's (manual 09).
+4. Restore into an empty database (a new database in the Neon project, or a local PostgreSQL
+   of the server's major version). It refuses a database that
+   holds a table:
 
-   ```bash
-   set -o pipefail
-   age -d -i backup-key.txt backup-v<version>.dump.age | pg_restore --no-owner --no-acl --exit-on-error -d "$EMPTY_URL"
+   ```
+   uv run .aigenenv/scripts/back_up.py restore backup-v<version>.dump.age --key <path of backup-key.txt>
    ```
 
-   A non-zero exit stops the release: resume the service; it comes back on the old
-   version with the database unchanged.
-5. Migrate production: `DATABASE_URL="$DIRECT_URL" node src/adapters/db/migrate.ts`. On
-   failure, compare `drizzle.__drizzle_migrations` with the previous tag's `drizzle/`.
+   Anything but `OK` stops the release: resume the service; it comes back on the old version
+   with the database unchanged.
+5. Migrate production: `uv run .aigenenv/scripts/run_with_secret.py DATABASE_URL node src/adapters/db/migrate.ts`.
+   On failure, compare `drizzle.__drizzle_migrations` with the previous tag's `drizzle/`.
    Unchanged: resume and report. Changed: stop; restoring the dump is the human's decision
    (§10).
 6. Serve the new version:
-   - **Container:** resume the service on Render, then call the deploy hook with
-     `&ref=<tagged commit SHA>`. 200 means the deploy started; 409 means the service is
-     still suspended.
+   - **Container:** resume the service on Render, then deploy the tagged commit: the service's
+     Deploys page, Manual Deploy → Deploy a specific commit, with the tagged commit's SHA.
    - **Vercel:** Deployments → the deployment from §6 → Promote; then resume the project.
      If promoting is refused while the project is paused, resume and promote at once.
 7. §9.
@@ -458,14 +463,30 @@ URL, held on this machine only:
 
 Only for an app holding data its users cannot recreate (rule §4.3).
 
-Keys, once, on the human's machine: install a tagged release of `FiloSottile/age`;
-`age-keygen -o backup-key.txt` prints the public key (`age1…`). The file holds the private
-key: keep it on that machine and one offline copy, never in the repository, CI or the
-backup store. Record the release, its SHA-256 and the public key in `DECISIONS.md`.
-Losing the private key makes every backup unreadable.
+Tools and keys:
 
-A GitHub Actions workflow on a `schedule`. Install the PostgreSQL client at or above the
-server's major, and the age release, checked against its SHA-256.
+1. `age` on the human's machine, 1.4 or newer: a missing tool, skill `project-setup` §3. In
+   CI, download a tagged release of `FiloSottile/age` and check its SHA-256 against
+   `DECISIONS.md` before it runs.
+2. Once, the human, in a terminal window opened in a folder outside the repository, such as
+   `backup-keys/<project>` in their home folder:
+
+   ```
+   age-keygen -o backup-key.txt
+   age-keygen -y -o backup-key.pub backup-key.txt
+   ```
+
+   `backup-key.txt` holds the private key: it stays on that machine with one offline copy,
+   never in the repository, CI or the backup store. `backup-key.pub` is the public key: copy
+   it to the repository's root and commit it. CI and every dump lock with that file.
+3. Record in `DECISIONS.md` (skill `adr`) the release, its SHA-256, that the key is
+   `backup-key.pub`, and where the offline copy is. Losing the private key makes every backup
+   unreadable.
+4. `pg_dump`, `pg_restore` and `psql`, major version the same as the server's: a missing tool as
+   well. Check: `uv run .aigenenv/scripts/back_up.py check`.
+
+A GitHub Actions workflow on a `schedule`. Install the PostgreSQL client of the server's
+major version, and the age release, checked against its SHA-256.
 `BACKUP_DATABASE_URL`, the direct URL, is set on the backup job's environment only. CI
 holds only the public key, so it checks the dump before encrypting it, in steps with
 `shell: bash` (GitHub runs those with `-eo pipefail`):
@@ -474,7 +495,7 @@ holds only the public key, so it checks the dump before encrypting it, in steps 
 2. `pg_restore --no-owner --no-acl --exit-on-error` of that file into a PostgreSQL service
    container; fail unless its latest migration equals production's and every table the
    schema defines exists.
-3. `age -r "<public key>" -o "$RUNNER_TEMP/db.dump.age" "$RUNNER_TEMP/db.dump"`, then
+3. `age -R backup-key.pub -o "$RUNNER_TEMP/db.dump.age" "$RUNNER_TEMP/db.dump"`, then
    upload `db.dump.age` to the store the ADR names.
 4. Delete `$RUNNER_TEMP/db.dump` in a step with `if: always()`.
 
@@ -504,7 +525,7 @@ redeploy.
 ## 10. Rollback
 
 1. Check whether `drizzle/` changed between the previous tag and the deployed one.
-2. No change — **Container:** call the deploy hook with `&ref=<previous tag's commit SHA>`.
+2. No change — **Container:** deploy the previous tag's commit as in §7 step 6.
    **Vercel:** Deployments → the previous tag's production deployment → Promote.
 3. Changed: do not go back yet; the old code expects the old schema. Decide with the
    human: fix forward with a new migration, or restore the pre-deploy dump and then return

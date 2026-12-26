@@ -46,7 +46,7 @@ stage and are marked **[safety]**.
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | Who writes the file | Code, from a typed manuscript | — | A model that writes XML, HTML, layout or file-making code |
-| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib, except in a hobby project (non-commercial licence); Hancom COM automation; a finished document tool as a dependency (python-hwpx-automation, korean-report-hwpx, kordoc) |
+| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib, except in a hobby project (non-commercial licence); Hancom's automation of Hangul (free for personal non-commercial use only); a finished document-making tool as a dependency |
 | HWP (`.hwp`) output | None. HWPX is the open format | python-hwpx's writer, shown as experimental; the person opens each kind in Hangul before its first use | — |
 | `.hwp` template or form | The person saves it as HWPX in Hangul | python-hwpx's conversion, with everything it could not carry over shown | A silent conversion |
 | DOCX | python-docx | docxtpl with Jinja's sandboxed environment, when the organization already has templates written for it | docxtpl without the sandbox: a template can run code |
@@ -76,7 +76,7 @@ Procedures: skill `docgen-setup`; writing with a model, before G2 work: skill `d
 |---|---|
 | `PRD.md` | Which kinds of document, for whom; what each must contain; where the material comes from; which forms are given; output formats. A planner that finds one missing returns `BLOCKED` with a question starting `PRD:` |
 | A template per kind of document, as HWPX | From the human, or made by code and approved by the human in Hangul |
-| `Evaluation:` and `Advanced documents:` lines in `DECISIONS.md` | The human's two choices at the start (skill `docgen-setup` §1). A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section. The plan has a task for each job and technique chosen |
+| `Evaluation:` and `Advanced documents:` lines in `DECISIONS.md` | The human's two choices at the start (skill `docgen-setup` §1). With `module-rag` in the project, material from its search is part of the app without being chosen. A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section. The plan has a task for each job and technique chosen |
 | Hangul on one PC | The human's, to open results for approval. Never a requirement of the app or of a test |
 | A model server with the role `answer` | From G2. G0 and G1 need none |
 
@@ -191,8 +191,8 @@ Every rule below that a program can check has a test in §6, listed under the sa
   outline only for a kind without fixed parts, or beyond the recorded length (G4).
 - **From notes or files, facts first.** The model never writes a part straight from raw material: a call per
   passage looks for the names on the kind's list, never for "all facts"; a value that is not in the passage is
-  dropped; the user confirms the list, chooses where two values were found, and is told which passages could not
-  be read. Then the parts are written.
+  dropped; names left empty are asked once more by themselves. The user confirms the list on a screen that shows the
+  original beside it (§4.9), then the parts are written.
 - **The size of a call** is limited by the smaller of two values: the recorded share of the model's context, and
   what the connected server reads within the recorded wait; its reading speed is measured from its answers, and
   until there is one the recorded first budget is used. More facts than the recorded number for one call split
@@ -317,6 +317,13 @@ ever evaluated. Each result is passed, or failed with the place.
 
 - The result is a **draft** until a person approves it. The screen shows the draft, its marks (gap, unsupported,
   personal data) and, for each sentence, its source. The model's part and the person's are told apart.
+- **The original stands beside what is to be checked**; the person never has to look for it.
+  Before writing: the list of names and values on one side, the notes or the page of the file on the other. Choosing
+  a value shows its passage with the value marked. Two values, an empty name and a passage that could not be read
+  stand first, and every sentence of the material whose figure no value took is listed as "not used", found by code.
+  After writing: choosing a sentence shows the facts it rests on, their passages with the value marked, and the
+  reason of a mark. A figure in the sentence and in the passage is marked the same way. The app counts what is still
+  unread, not as an obstacle but so that it is seen.
 - Editing happens in the manuscript: change, delete, move, write again with an instruction. Checks run
   again on what changed. A person may also finish in Hangul; the app then does not claim to know the text.
 - **Finalise** is refused while a gap, a failed figure or an undecided personal datum is open. The person can
@@ -457,7 +464,8 @@ answers come from a stand-in.
 | §4.3 facts | A figure without a fact, a changed figure, a fact not in its passage, two facts' values exchanged (last year's and this year's), a rate without its name, a monthly average called a daily one: each caught; particles after numbers, Hangul, Latin letters and brackets |
 | §4.3 gaps | A missing required fact is asked for, then marked; nothing invents it; the mark carries the fact's name even when the model leaves it out; two values are shown to the user |
 | §4.4 writing | With stand-ins that answer empty, cut off, late, always wrong, or not at all: each step is taken in order and a document comes out; no call holds another part's facts or passes the budget; a slow stand-in shrinks it; a failure in part 3 keeps parts 1 and 2; an edited part stays; repeats stop at the limit; a rewrite that breaks a check is dropped; a name from a style example is caught |
-| §4.4 notes | A value that is not in its passage, or "협의 중" where a figure is due, is dropped; two values are both shown; a passage that could not be read is counted |
+| §4.4 notes | A value that is not in its passage, or "협의 중" where a figure is due, is dropped; two values are both shown; a passage that could not be read is counted; a figure of the notes that no value took is listed as not used |
+| §4.9 originals | Each value and each sentence leads to its passage, and the marked text is the value; with the same figure in two passages, the right one |
 | §4.4 meaning | A doubted sentence is marked with its reason and not changed; a look that fails or is switched off is said on the review screen |
 | §4.5 evidence | A number not given, a changed figure, a changed date, a sentence without a source: each marked in place, and finalising is refused |
 | §4.5 scope | A document made from a source limited to this PC reaches no remote stand-in; made-up personal data in a cell, a header and the properties is listed |

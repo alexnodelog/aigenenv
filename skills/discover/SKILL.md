@@ -219,8 +219,8 @@ without asking anyone.
    "should be fine" — is answered by asking once whether that is approval.
 4. When they approve, record it with skill `handoff` §5, on the branch tasks will merge
    into, and set `## Next`:
-   - `Run project-setup to choose the archetype` when `CLAUDE.md` imports no archetype
-     rule and no `rules/<project>.md`, or when this version changed who uses it, where it
+   - `Run project-setup to choose the archetype` when `rules` in `.aigenenv/project.json` names
+     no archetype rule and no `rules/<project>.md`, or when this version changed who uses it, where it
      runs, its network need, its use, its code visibility or `institution adoption is
      possible`;
    - otherwise `Start orchestrate in a new session`.
