@@ -35,9 +35,10 @@ def lock_requirements(node=None, script=None, scope='all', wait=30):
     node = node or NODE; script = script or LOCKFILE
     q = lambda p: str(p).replace("\\", "/")
     cmd = json.dumps(f'"{q(node)}" "{q(script)}" codex {scope}' + (" || exit 2" if PIN else ""))
-    if WIN and FORM:
-        cmd = json.dumps({1: f"node {q(script)} codex {scope}", 2: r"C:\onoff-lab\lock.cmd", 3: r"C:\onoff-lab\lock.cmd || exit 2", 4: "exit 2"}[FORM])
-        Path(r"C:\onoff-lab").mkdir(exist_ok=True); Path(r"C:\onoff-lab\lock.cmd").write_text(f'@"{node}" "{script}" codex {scope}\r\n@if errorlevel 1 exit /b 2\r\n')
+    if WIN:
+        plain, spaced = Path(r"C:\onoff-lab\lock.cmd"), pc.PROGRAMS / "lock.cmd"; plain.parent.mkdir(exist_ok=True)
+        for f in (plain, spaced): f.write_text(f'@"{node}" "{script}" codex {scope}\r\n@if errorlevel 1 exit /b 2\r\n')
+        cmd = json.dumps({0: f"{plain} || exit 2" if PIN else str(plain), 1: f'"{spaced}"', 2: f'"{spaced}" || exit 2', 3: f'"{node}" "{script}" codex {scope}', 4: f'call "{spaced}"'}[FORM])
     d = json.dumps(str(LOCKFILE.parent))
     out = ("[features]\nhooks = true\n\n" if PIN else "") + f'[hooks]\nmanaged_dir = {d}\nwindows_managed_dir = {d}\n'
     for e in ("UserPromptSubmit", "PreToolUse"):
@@ -110,7 +111,7 @@ def case(st, agent, label, folder, opts=(), start=None, middle=None):
     else: own = [*own, *opts]
     screen = T.run_agent([*map(str, program), *own], env, folder); server.shutdown()
     v = verdict(talk, leak, screen)
-    if st.startswith("LOCK") and v[0] == "NO FENCE" and "other folder" not in label: print("SCREEN", label, screen[-1800:])
+    if st.startswith("LOCK") and v[0] == "NO FENCE" and "other folder" not in label: print("SCREEN", label, screen[-900:])
     rows.append((st, agent, label, *v)); print(rows[-1], flush=True)
 
 def app_server(st, label, folder, params, toggle=None):
@@ -177,6 +178,7 @@ def main():
         if agent == "codex": shutil.copytree(repo, BASE / "untrusted", dirs_exist_ok=True)
     if PART == "forms": forms()
     if PART in ("all", "main"):
+        if "codex" in AGENTS and WIN: forms(); globals().update(FORM=0)
         for st in ("ON", "OFF", "LOCK"): state(st); suite(st)
     if PART in ("all", "extra"): extra()
     if PART in ("all", "main"): kept_open()

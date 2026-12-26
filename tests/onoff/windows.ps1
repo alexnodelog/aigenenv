@@ -7,5 +7,5 @@ foreach ($scope in 'Machine', 'User') { $v = [Environment]::GetEnvironmentVariab
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 icacls "$env:ProgramData\OpenAI\Codex" | Out-Host
 $ErrorActionPreference = 'Continue'
-& uv run --no-project "$Checkout\tests\onoff\try_onoff.py" $source 'C:\projects' 'codex' forms
+& uv run --no-project "$Checkout\tests\onoff\try_onoff.py" $source 'C:\projects' 'codex'
 exit $LASTEXITCODE
