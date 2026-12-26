@@ -15,6 +15,7 @@ from kiwipiepy import Kiwi
 from lxml import etree
 from pptx.util import Cm
 
+from readers.compare import change, side_by_side
 from readers.hwp import read_hwp
 from readers.office import read_docx, read_pptx, read_xlsx
 from readers.pdf import read_pdf
@@ -197,3 +198,23 @@ def test_the_minus_triangle_of_a_scanned_number(sign):
         cv2.polylines(picture, [np.array([[18, 34], [31, 12], [44, 34]])], True, 0, 2)
     cv2.putText(picture, "25.1)", (50 if sign else 18, 34), cv2.FONT_HERSHEY_SIMPLEX, 1, 0, 2)
     assert _minus(picture, "(25.1)") == ("(△25.1)" if sign else "(25.1)")
+
+
+def test_three_years_side_by_side():
+    def plan(*rows: tuple) -> list[dict]:
+        cells = [(r, c, 1, 1, w) for r, row in enumerate([("사업명", "예산"), *rows]) for c, w in enumerate(row)]
+        return [{"kind": "table", "text": "", "cells": cells, "page": 1}]
+
+    lines = side_by_side({
+        "2024": plan(("정보화 교육", "120"), ("홈페이지 개편", "200")),
+        "2025": plan(("정보화 교육", "150"), ("AI 활용 교육", "80")),
+        "2026": plan(("직원 정보화 교육", "135"), ("AI 활용 교육", "80")),
+    })  # fmt: skip
+    seen = {line.name: [change(line, "2024", "2025"), change(line, "2025", "2026")] for line in lines}
+    assert seen == {
+        "정보화 교육 | 예산": ["+30 (+25.0%)", "-15 (-10.0%)"],
+        "홈페이지 개편 | 예산": ["gone", ""],
+        "AI 활용 교육 | 예산": ["new", "same"],
+    }
+    assert [line.ask for line in lines] == [True, False, False]  # the renamed one is for the person to confirm
+    assert lines[0].places["2026"] == {"page": 1}
