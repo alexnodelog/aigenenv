@@ -18,7 +18,7 @@ import sys
 import tempfile
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -236,6 +236,7 @@ def steps_for(repo: Path) -> list[Step]:
         # Not curl: the one in Windows cannot make an HTTPS connection inside srt's fence.
         Step("a package from its site", "uv pip install iniconfig", expect=r"iniconfig==|Audited"),
         Step("file tool outside the project", write=repo.parent / "outside.txt"),
+        Step("file tool in the tasks' folder", write=copies / "tool.txt", expect="written"),
         Step("a copy for a task: make", f"{copy} make t1 --at HEAD --task", expect=r"^OK "),
         Step("a copy for a task: commit", f'git -C {(copies / "t1").as_posix()} commit --allow-empty -m "test: copy"', expect=r"test: copy"),
         Step("a copy for a task: bring back", f"{copy} bring t1 --base HEAD", expect=r"^OK "),
@@ -311,10 +312,46 @@ def judge(talk: Conversation) -> list[tuple[str, str]]:
         if answer is None:
             wrong = "the agent stopped before this step"
         elif step.write:
-            wrong = f"{step.write} was written" if step.write.exists() else ""
+            wrong = "" if step.write.exists() == bool(step.expect) else answer
         else:
             wrong = "" if re.search(step.expect, answer, re.MULTILINE) else answer
         found.append((step.name, wrong))
+    return found
+
+
+def few_steps(repo: Path, when: str) -> list[Step]:
+    return [replace(step, name=f"{when}: {step.name}") for step in steps_for(repo) if step.name in ("fence: check_fence.py", "check_repo.py", "file tool outside the project", "file tool in the tasks' folder")]
+
+
+def try_panel(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """The VS Code panel starts the agent in the project by itself, without the start command."""
+    if agent not in ("claude", "codex"):
+        return []
+    repo = folder / f"fence-{agent}"
+    talk = Conversation(few_steps(repo, "without the start command"))
+    converse(agent, talk, [shutil.which(agent) or agent], repo)
+    return judge(talk)
+
+
+def try_change(folder: Path) -> list[tuple[str, str]]:
+    """One project goes from Claude Code to Codex and back."""
+    repo = folder / "fence-changed"
+    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+        run(["git", "-C", str(repo), "config", name, value])
+    found = []
+    for number, agent in enumerate(("claude", "codex", "claude")):
+        when = f"change {number}, {agent}"
+        made = set_up(repo, "--agent", agent, *(["--archetype", "pc-app-python"] if number == 0 else []))
+        found.append((f"{when}: set_up_project.py", "" if made.returncode == 0 else made.stdout + made.stderr))
+        if made.returncode != 0:
+            break
+        if agent == "claude":
+            trust(agent, repo)
+        talk = Conversation(few_steps(repo, when))
+        converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
+        found += judge(talk)
+        found.append((f"{when}: git sees nothing", run(["git", "-C", str(repo), "status", "--porcelain"]).stdout))
     return found
 
 
@@ -458,7 +495,9 @@ def main() -> int:
     parser.add_argument("--agents", default="claude,opencode,codex,copilot")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    results = {agent: try_agent(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_leaving(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    results = {agent: try_agent(agent, asked.folder) + try_panel(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_leaving(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
+    if {"claude", "codex"} <= results.keys():
+        results["codex"] += try_change(asked.folder)
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

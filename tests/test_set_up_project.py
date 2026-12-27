@@ -88,7 +88,8 @@ def test_switching_leaves_only_the_new_agents_files(tmp_path, home, previous, ag
     set_up(switched, "--agent", previous)
     set_up(switched, "--agent", agent)
     set_up(fresh, "--agent", agent)
-    assert files_of(switched) == files_of(fresh)
+    # Claude Code keeps this person's own answers in that file too, so it stays.
+    assert files_of(switched) - {".claude/settings.local.json"} == files_of(fresh) - {".claude/settings.local.json"}
     assert status(switched) == ""
 
 
@@ -98,6 +99,15 @@ def test_a_file_of_the_humans_own_is_not_overwritten(repo):
     with pytest.raises(pc.SetupError, match="CLAUDE.md"):
         set_up(repo, "--agent", "claude")
     assert (repo / "CLAUDE.md").read_text() == "mine"
+
+
+def test_claude_gets_the_tasks_folder_from_its_file_for_one_pc(repo):
+    local = repo / ".claude" / "settings.local.json"
+    set_up(repo, "--agent", "claude")
+    local.write_text('{"permissions": {"allow": ["WebSearch"]}}')
+    set_up(repo)
+    assert json.loads(local.read_text())["permissions"] == {"allow": ["WebSearch"], "additionalDirectories": [f"{repo}.worktrees"]}
+    assert status(repo) == ""
 
 
 def test_uncommitted_change_stops_the_run(repo):
