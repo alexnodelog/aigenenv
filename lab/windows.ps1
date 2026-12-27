@@ -6,5 +6,5 @@ $source = 'C:\projects\AIGenEnv'; New-Item -ItemType Directory -Force C:\project
 foreach ($scope in 'Machine', 'User') { $v = [Environment]::GetEnvironmentVariables($scope); foreach ($n in $v.Keys) { if ($n -notin 'Path', 'TEMP', 'TMP', 'USERNAME', 'PSModulePath', 'PROCESSOR_ARCHITECTURE') { Set-Item "env:$n" $v[$n] } } }
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $ErrorActionPreference = 'Continue'
-& uv run --no-project "$Checkout\lab\cp.py" $source 'C:\projects'
+& uv run --no-project "$Checkout\lab\panel.py" $source 'C:\projects'
 exit $LASTEXITCODE

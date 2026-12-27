@@ -1,9 +1,3 @@
 {
-  "sandbox": {
-    "enabled": true,
-    "failIfUnavailable": true,
-    "allowDevToolAccess": false,
-    "sandboxMcpServers": true
-  },
   "permissions": { "disableBypassPermissionsMode": "disable" }
 }

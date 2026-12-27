@@ -193,11 +193,11 @@ function Show-Cautions([string[]]$Chosen) {
     if ('claude' -in $Chosen) {
         Write-Host '- Claude Code의 격리는 AIGenEnv로 준비한 프로젝트 폴더에만 걸립니다. 다른 폴더에서는 설치 전처럼 명령마다 승인을 묻고 격리 없이 실행합니다.'
     }
-    if ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' }) {
-        Write-Host '- Codex, Copilot, Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. Codex와 Copilot은 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
+    if ($Chosen | Where-Object { $_ -in 'codex', 'antigravity' }) {
+        Write-Host '- Codex와 Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. Codex는 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
     }
     if ('copilot' -in $Chosen) {
-        Write-Host '- Copilot은 다른 폴더에서 막힌 사이트나 파일을 만나면 승인을 묻습니다. AIGenEnv 프로젝트에서는 묻지 않고 거절합니다.'
+        Write-Host '- Copilot의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 쓰지만, 승인을 모두 건너뛰는 방식(--yolo)은 쓸 수 없습니다.'
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'

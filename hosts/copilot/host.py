@@ -20,8 +20,8 @@ def user_folder() -> Path:
 def project_folder() -> Path:
     """Copilot's own folder while it works in a project, one for all projects.
 
-    Only there does allowBypass: false belong. With it Copilot never asks to repeat a stopped command outside the
-    fence. The administrator's hook refuses that too, but Copilot then throws away what the command printed.
+    The fence is set only here, so in any other folder Copilot is as it was before AIGenEnv. A project opened without
+    the start command does not get this folder; there the administrator's hook lets nothing run.
     """
     return pc.PRIVATE / "copilot"
 
@@ -53,6 +53,8 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
     # so one entry serves every project and gives none of them another project's folder.
     sandbox = {
         "enabled": True,
+        "failIfUnavailable": True,
+        "allowBypass": False,  # never ask to repeat a stopped command outside the fence
         "allowDevToolAccess": False,
         "userPolicy": {
             "filesystem": {
@@ -67,12 +69,9 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "type": "command", "matcher": "bash|powershell|view|create|edit|apply_patch|grep|rg|glob",
         "exec": str(pc.node()), "args": ["-e", approve_code()], "timeoutSec": 10,
     }
-    hooks = {"version": 1, "hooks": {"preToolUse": [hook]}}
     return {
-        user_folder() / "settings.json": {"sandbox": sandbox},
-        user_folder() / "hooks" / "aigenenv.json": hooks,
-        project_folder() / "settings.json": {"sandbox": {**sandbox, "allowBypass": False}},
-        project_folder() / "hooks" / "aigenenv.json": hooks,
+        project_folder() / "settings.json": {"sandbox": sandbox},
+        project_folder() / "hooks" / "aigenenv.json": {"version": 1, "hooks": {"preToolUse": [hook]}},
     }
 
 
@@ -84,7 +83,7 @@ def approve_code() -> str:
     """
     lines = Path(__file__).with_name("approve-fenced.js").read_text(encoding="utf-8").splitlines()
     code = " ".join(line.strip() for line in lines if line.strip() and not line.strip().startswith("//"))
-    return code.replace("__SETTINGS__", (user_folder() / "settings.json").as_posix())
+    return code.replace("__SETTINGS__", (project_folder() / "settings.json").as_posix())
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:

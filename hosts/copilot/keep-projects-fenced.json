@@ -1,11 +1,11 @@
 {
   "version": 1,
   "hooks": {
-    "permissionRequest": [
+    "preToolUse": [
       {
         "type": "command",
-        "bash": "case \"$(cat)\" in *'\"requestSandboxBypass\":true'*) d=\"$PWD\"; while :; do if [ -f \"$d/.aigenenv/project.json\" ]; then echo '{\"behavior\":\"deny\",\"message\":\"This command cannot run outside the fence in an AIGenEnv project. Start Copilot with the project shortcut to see what a stopped command printed.\"}'; break; fi; [ \"$d\" != / ] || break; d=\"$(dirname \"$d\")\"; done ;; esac",
-        "powershell": "$request = [Console]::In.ReadToEnd() | ConvertFrom-Json; $d = $request.cwd; if ($request.toolInput.requestSandboxBypass) { while ($d) { if (Test-Path -LiteralPath (Join-Path $d '.aigenenv/project.json')) { '{\"behavior\":\"deny\",\"message\":\"This command cannot run outside the fence in an AIGenEnv project. Start Copilot with the project shortcut to see what a stopped command printed.\"}'; break }; $d = Split-Path -Parent $d } }",
+        "bash": "[ -z \"$AIGENENV_WORKTREES\" ] || exit 0; d=\"$PWD\"; while :; do if [ -f \"$d/.aigenenv/project.json\" ]; then echo '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"This is an AIGenEnv project, and Copilot was not started with its shortcut. Nothing runs here. Tell the user to close this and start Copilot with the project shortcut.\"}'; break; fi; [ \"$d\" != / ] || break; d=\"$(dirname \"$d\")\"; done",
+        "powershell": "if (-not $env:AIGENENV_WORKTREES) { $d = (Get-Location).ProviderPath; while ($d) { if ([IO.File]::Exists([IO.Path]::Combine($d, '.aigenenv', 'project.json'))) { '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"This is an AIGenEnv project, and Copilot was not started with its shortcut. Nothing runs here. Tell the user to close this and start Copilot with the project shortcut.\"}'; break }; $d = [IO.Path]::GetDirectoryName($d) } }",
         "timeoutSec": 30
       }
     ]

@@ -157,8 +157,9 @@ def test_copilot_has_its_own_folder_in_a_project(repo, home):
     signed_in.write_text("{}", encoding="utf-8")
     set_up(repo, "--agent", "copilot")
     own = home / ".aigenenv" / "copilot"
-    allowed = {folder: json.loads((folder / "settings.json").read_text(encoding="utf-8"))["sandbox"].get("allowBypass") for folder in (own, home / ".copilot")}
-    assert allowed == {own: False, home / ".copilot": None}
+    sandbox = json.loads((own / "settings.json").read_text(encoding="utf-8"))["sandbox"]
+    assert sandbox["enabled"] is True and sandbox["allowBypass"] is False
+    assert [path.name for path in (home / ".copilot").iterdir()] == ["config.json"]  # nothing for other folders
     _, environment = setup.HOSTS["copilot"].start(setup.load_project(repo))
     assert environment["COPILOT_HOME"] == str(own) and (own / "config.json").is_file()
 

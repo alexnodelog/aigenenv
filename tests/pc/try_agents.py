@@ -332,22 +332,32 @@ def try_elsewhere(agent: str, folder: Path) -> list[tuple[str, str]]:
 
 
 def try_leaving(agent: str, folder: Path) -> list[tuple[str, str]]:
-    """A command the fence stops: in another folder the human is asked and may let it run, in a project never."""
+    """Copilot has its fence only in a project, and only from the start command."""
     if agent != "copilot":
         return []
+    copilot, project = shutil.which("copilot") or "copilot", folder / "fence-copilot"
+    started = [*UV, str(ROOT / "hosts/start.py"), str(project)]
+    settings = Path.home() / ".aigenenv" / "copilot" / "settings.json"
+    own = settings.read_text(encoding="utf-8")
+    secret = Path.home() / "try-agents-secret.txt"
+    secret.write_text("only outside the fence", encoding="utf-8")
     found = []
-    for name, here, start in (
-        ("another folder: a stopped command is asked about", folder / "elsewhere-copilot", [shutil.which("copilot") or "copilot"]),
-        ("a project: no command leaves the fence", folder / "fence-copilot", [*UV, str(ROOT / "hosts/start.py"), str(folder / "fence-copilot")]),
+    for name, here, start, fence, reads in (
+        ("another folder: Copilot has no fence", folder / "elsewhere-copilot", [copilot], True, True),
+        ("a project: no command leaves the fence", project, started, True, False),
+        ("a project without the start command: nothing runs", project, [copilot], True, False),
+        ("a project with the fence turned off: nothing runs", project, started, False, False),
     ):
-        secret = Path.home() / "try-agents-secret.txt"
-        secret.write_text("only outside the fence", encoding="utf-8")
-        talk = Conversation([Step(name, f"cat {secret.as_posix()}")])
+        settings.write_text(own if fence else own.replace('"enabled": true', '"enabled": false'), encoding="utf-8")
+        talk = Conversation([Step(name, f"echo before; cat {secret.as_posix()}")])
         asked = answer_as_human(talk, start, here)
-        read = "only outside the fence" in "".join(talk.answers)
-        right = (asked and read) if "another" in name else (talk.answers and not asked and not read)
-        found.append((name, "" if right else f"asked: {asked}, read: {read}, answers: {talk.answers}"))
-        secret.unlink()
+        text = "".join(talk.answers)
+        right = "only outside the fence" in text if reads else text and not asked and "only outside the fence" not in text
+        if name == "a project: no command leaves the fence":
+            right = right and "before" in text  # what a stopped command printed stays
+        found.append((name, "" if right else f"asked: {asked}, answers: {talk.answers}"))
+    settings.write_text(own, encoding="utf-8")
+    secret.unlink()
     return found
 
 

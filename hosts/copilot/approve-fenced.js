@@ -1,7 +1,8 @@
 // preToolUse hook of Copilot: answers for the human where the fence already decides.
 // Shell: Copilot asks about a command it cannot take apart, even with --allow-tool=shell. Still asked: removing files.
 // Files: only those in the task folders, and not a patch that deletes one.
-// The settings folder cannot be read inside the fence. That is how the hook knows the fence is there; without it, silence.
+// The settings folder cannot be read inside the fence. That is how the hook knows the fence is there. Without it, as after
+// "/sandbox disable", no command runs.
 const fs = require('fs');
 const path = require('path');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -12,7 +13,8 @@ try { given = JSON.parse(given) } catch {}
 given = Object(given);
 const isText = function (value) { return typeof value === 'string' };
 let answer = false;
-if (['bash', 'powershell'].includes(input.toolName)) {
+const shell = ['bash', 'powershell'].includes(input.toolName);
+if (shell) {
   const words = String(given.command).toLowerCase().split(/[^a-z-]+/);
   const removes = ['rm', 'rmdir', 'rd', 'del', 'erase', 'ri', 'remove-item'].some(function (word) { return words.includes(word) });
   if (isText(given.command)) answer = !removes;
@@ -29,3 +31,4 @@ if (['bash', 'powershell'].includes(input.toolName)) {
   if (files.length) if (inside) answer = !deletes;
 }
 if (answer) if (fenced) console.log(JSON.stringify({ permissionDecision: 'allow' }));
+if (shell) if (!fenced) console.log(JSON.stringify({ permissionDecision: 'deny', permissionDecisionReason: 'The fence is off, so no command runs in this project. Tell the user to turn it on with /sandbox enable.' }));

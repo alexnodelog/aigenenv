@@ -4,4 +4,4 @@ source="$HOME/projects/AIGenEnv"; mkdir -p "$HOME/projects"; git clone -q "$1" "
 case "$(uname -s)" in Darwin) script=macos.sh; sudo xcode-select --switch /Library/Developer/CommandLineTools ;; *) script=linux.sh ;; esac
 bash "$source/install/$script" --source "$source" --agents copilot --yes || exit 1
 export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH" UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python
-uv run --no-project "$1/lab/cp.py" "$source" "$HOME/projects"
+uv run --no-project "$1/lab/panel.py" "$source" "$HOME/projects"
