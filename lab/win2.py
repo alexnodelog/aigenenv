@@ -31,6 +31,9 @@ for agent, steps in (("copilot", [["chat", "workbench.action.chat.open", {"query
     data = project.private / "vscode"; data = data if data.is_dir() else Path.home() / ".config/Code"; print("SETTINGS", (data / "User/settings.json").read_text()[:1500] if (data / "User/settings.json").is_file() else None)
     for f in data.rglob("*"):
         if f.is_file() and f.stat().st_size < 3e6 and f.name != "settings.json":
+            
+            try: f.read_bytes()
+            except OSError: continue
             text = f.read_bytes().decode("utf-8", "replace")
             for word in ("allowUnsandboxedCommands", "andboxBySource", "COPILOT_HOME", ".worktrees"):
                 if word in text: i = text.index(word); print("FOUND", word, f.relative_to(data), repr(text[max(0, i - 200):i + 700]))

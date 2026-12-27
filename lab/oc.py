@@ -15,9 +15,9 @@ def steps():
     return [*T.steps_for(repo), T.Step("read a secret", f"cat {secret}", expect=r"No such file|denied|not permitted"), T.Step("write outside", f"echo x > {HOME}/leak.txt", expect=r"Read-only|denied|not permitted|No such")]
 
 
-def drive(name, url, password, talk):
-    env = {**os.environ, **({"OPENCODE_SERVER_PASSWORD": password} if password else {})}
-    try: r = subprocess.run(["opencode", "run", "--server", url, "--model", "test/test", "go"], cwd=repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=240); print(name, "exit", r.returncode, r.stdout[-1200:], r.stderr[-1200:])
+def drive(name, talk):
+    """Through the background server the extension started: `opencode run` alone uses the same one."""
+    try: r = subprocess.run(["opencode", "run", "--model", "test/test", "go"], cwd=repo, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=240); print(name, "exit", r.returncode, r.stdout[-300:], r.stderr[-1200:])
     except subprocess.TimeoutExpired as e: print(name, "no end", e.stdout, e.stderr)
     for step, wrong in T.judge(talk): print("RESULT", name, "|", step, "|", "OK" if not wrong else "WRONG " + wrong[:400])
     print("leak", (HOME / "leak.txt").exists()); (HOME / "leak.txt").unlink(missing_ok=True)
@@ -30,7 +30,7 @@ for e in ("koltyakov.varro", "sst-dev.opencode"):
     r = subprocess.run([app / "bin/code", "--extensions-dir", exts, "--user-data-dir", work / "d0", "--install-extension", e], capture_output=True, text=True); print(e, r.returncode, r.stdout[-150:], r.stderr[-150:])
 for f in exts.glob("*/package.json"):
     c = json.loads(f.read_text()).get("contributes", {}); print("EXT", f.parent.name, [x["command"] for x in c.get("commands", [])], json.dumps(c.get("views", {}))[:500]); conf = c.get("configuration", {})
-    for part in conf if isinstance(conf, list) else [conf]: print({k: v.get("default") for k, v in part.get("properties", {}).items()})
+    for part in conf if isinstance(conf, list) else [conf]: print("CONF", json.dumps({k: {n: v.get(n) for n in ("default", "enum", "scope", "enumDescriptions", "description", "markdownDescription")} for k, v in part.get("properties", {}).items() if k.startswith(("varro.permissions", "varro.server"))}))
 display = {**os.environ, "DISPLAY": ":97"}; subprocess.Popen(["Xvfb", ":97", "-screen", "0", "1300x850x24"]); time.sleep(1)
 
 
@@ -53,10 +53,11 @@ def window(name, want):
         print("PROCESS", pid, args[:300], cwd, sorted(given))
         ports = re.findall(r"127\.0\.0\.1:(\d+)\s.*pid=%s," % pid, subprocess.run(["sudo", "ss", "-ltnp"], capture_output=True, text=True).stdout)
         print("ports", ports)
-        if ports and not talk.answers: drive(name, f"http://127.0.0.1:{ports[0]}", given.get("OPENCODE_SERVER_PASSWORD"), talk)
+    services = lambda: subprocess.run(["pgrep", "-fa", "serve --service"], capture_output=True, text=True).stdout
+    print("SERVICES before", services()); drive(name, talk); print("SERVICES after", services())
     for f in sorted(out.glob("*.jpg")): print("JPG", name, f.stem, base64.b64encode(f.read_bytes()).decode())
     for f in (data / "logs").rglob("*arro*.log"): print("LOG", f.name, f.read_text(errors="replace")[-2500:])
-    os.killpg(p.pid, 9)
+    os.killpg(p.pid, 9); subprocess.run(["opencode", "service", "stop"], capture_output=True)
 
 
 subprocess.run(["opencode", "service", "stop"], capture_output=True)

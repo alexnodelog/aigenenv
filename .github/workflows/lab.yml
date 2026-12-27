@@ -4,7 +4,7 @@ on: { push: { branches: [claude/agents-check], paths: ["lab/**"] } }
 permissions: {}
 jobs:
   window:
-    strategy: { fail-fast: false, matrix: { include: [{ os: ubuntu-24.04, scope: everywhere }, { os: ubuntu-24.04, scope: projects }, { os: ubuntu-24.04, scope: projects, harness: "yes" }, { os: windows-11-arm, scope: everywhere }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-11-arm, scope: everywhere }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions: { contents: read }
@@ -19,6 +19,7 @@ jobs:
       - if: runner.os != 'Windows'
         run: SCOPE=${{ matrix.scope }} HARNESS=${{ matrix.harness }} bash lab/unix.sh "$GITHUB_WORKSPACE" copilot,antigravity win2.py
   opencode:
+    strategy: { fail-fast: false, matrix: { scope: [projects, everywhere] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions: { contents: read }
@@ -26,4 +27,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick xvfb >/dev/null
-      - run: bash lab/unix.sh "$GITHUB_WORKSPACE" opencode oc.py
+      - run: SCOPE=${{ matrix.scope }} bash lab/unix.sh "$GITHUB_WORKSPACE" opencode oc.py
