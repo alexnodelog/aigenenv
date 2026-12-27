@@ -77,7 +77,7 @@ def run_check(name: str, version: str, command: list[str], folder: Path) -> int:
     note = {
         "check": name, "command": short(shlex.join(command), 400), "tool_version": short(said.splitlines()[0]) if said else "", "exit_code": code,
         "started": f"{started:%Y-%m-%dT%H:%M:%SZ}", "seconds": round((datetime.now(UTC) - started).total_seconds()), "runner": machine,
-        "languages": {tool: text for tool, program in LANGUAGE_TOOLS.items() if (text := short(output_of([program, "--version"]), 40))},
+        "languages": {tool: found[0] for tool, program in LANGUAGE_TOOLS.items() if (found := re.findall(r"\d+\.[\w.]+", output_of([program, "--version"])))},
     }
     slug = re.sub(r"[^a-z0-9]+", "-", f"{name} {machine}".lower()).strip("-")
     (folder / f"{slug}.check.json").write_text(json.dumps(note, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
