@@ -1,10 +1,10 @@
-"""Opens a project in a VS Code window of its own, where Copilot's or Antigravity's panel gets the project's fence.
+"""Opens a project in VS Code. A second desktop icon runs this.
 
     uv run --no-project <AIGenEnv>/hosts/window.py <project folder>
 
-Needed only where the agents also work in other folders. There the fence comes from the start command, and the usual
-VS Code window does not get it. This window has its own settings folder, so it also starts beside a usual one that is
-open already. The extensions are the same in both.
+Copilot's and Antigravity's panels take no fence from a project, only from VS Code's settings and environment. With one
+of these agents the project opens in a window with a settings folder of its own, which gives the panel the fence of the
+start command. It also starts beside a usual window that is open already. The extensions are the same in both.
 """
 
 import os
@@ -65,6 +65,19 @@ def prepare(project: pc.Project) -> list[str]:
     return ["--user-data-dir", str(data), str(opened)]
 
 
+def find_code() -> str:
+    """VS Code's command. Its installer puts it on the Path only on Windows and Linux."""
+    programs = [Path(os.environ.get(name, "-")) for name in ("LOCALAPPDATA", "ProgramFiles")]
+    usual = (
+        [programs[0] / "Programs" / "Microsoft VS Code" / "bin" / "code.cmd", programs[1] / "Microsoft VS Code" / "bin" / "code.cmd"] if pc.WINDOWS
+        else [Path("/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code")] if pc.MACOS else []
+    )
+    found = shutil.which("code") or next((str(path) for path in usual if path.is_file()), None)
+    if not found:
+        raise pc.SetupError("VS Code가 없습니다. code.visualstudio.com에서 받아 설치하세요(매뉴얼 03).")
+    return found
+
+
 def main(arguments: list[str]) -> int:
     if len(arguments) != 1:
         print(__doc__)
@@ -73,13 +86,11 @@ def main(arguments: list[str]) -> int:
         project = load_project(Path(arguments[0]).resolve())
         own: dict[str, str] = {}
         options = [str(project.repo)]
-        if project.agent in SETTINGS and project.isolated and not pc.only_projects():
+        if project.agent in SETTINGS and project.isolated:
             start.check(project)
             own = pc.start_environment(project) | HOSTS[project.agent].start(project)[1]
             options = prepare(project)
-        code = shutil.which("code")
-        if not code:
-            raise pc.SetupError("VS Code가 없습니다. code.visualstudio.com에서 받아 설치하세요(매뉴얼 03).")
+        code = find_code()
     except pc.SetupError as error:
         print(f"오류: {error}", file=sys.stderr)
         if sys.stdin.isatty():

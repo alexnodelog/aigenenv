@@ -236,15 +236,11 @@ def package_settings(project: pc.Project) -> dict[str, str]:
 def editor_settings(project: pc.Project) -> dict[str, str]:
     """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
 
-    That chat is also Copilot's panel, which works in a project only where the fence is on for the whole PC. The
-    managed settings that turn it on there leave VS Code without Local.
+    That chat is also Copilot's panel. window.py opens a window where it is on, with the project's fence and without Local.
     """
     repo = project.repo
     file = repo / ".vscode" / "settings.json"
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
-    if project.agent == "copilot" and pc.only_projects():
-        without = re.sub(r'(?<=\{)\n  "chat\.disableAIFeatures": true,?', "", text, count=1)
-        return {".vscode/settings.json": without} if without != text else {}
     if '"chat.disableAIFeatures"' in text:
         return {}  # already there, or the human decided otherwise
     line = '  "chat.disableAIFeatures": true'
@@ -500,6 +496,8 @@ def run(arguments: argparse.Namespace) -> None:
     log(plan)
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
+        window = Path(__file__).with_name("window.py")
+        print(f"VS Code로 여는 바로가기: {shortcut.make_link(f'{repo.name} VS Code', window, [str(repo)])}")
     print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
 
 

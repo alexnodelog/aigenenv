@@ -214,9 +214,9 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
         if (-not (Test-Path $Record) -and (Test-Path $place)) { Write-Host "- $($AgentNames[$agent]): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다." }
     }
     if ('claude' -in $Chosen) { Write-Host '- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다.' }
-    if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code 옆 패널은 지원하지 않습니다. 바로가기를 누르면 열리는 터미널 창에서 씁니다.' }
+    if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code에서는 공식 확장을 설치하면 편집기 옆 칸에 열립니다(매뉴얼 03).' }
     if ('codex' -in $Chosen) { Write-Host '- Codex: 전체 접근 방식을 쓸 수 없습니다.' }
-    if ('copilot' -in $Chosen) { Write-Host '- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다.' }
+    if ('copilot' -in $Chosen) { Write-Host '- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code 패널은 프로젝트의 VS Code용 바로가기로 연 창에서만 됩니다.' }
     if ('antigravity' -in $Chosen) { Write-Host '- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다.' }
     if ($Scope -eq 'projects') {
         Write-Host '- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다.'
@@ -226,8 +226,8 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
         Write-Host '- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
         if ('opencode' -in $Chosen) { Write-Host '- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다.' }
         if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
-        if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다.' }
-        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다.' }
+        if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다.' }
+        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다.' }
         if ($Chosen | Where-Object { $_ -in 'copilot', 'antigravity' }) {
             Write-Host "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project `"$Here\hosts\start.py`" ."
         }
@@ -561,10 +561,10 @@ AIGenEnv 설치
 먼저 볼 것 2: 코딩 에이전트를 쓰는 곳
   1. AIGenEnv 전용 (기본)
      AIGenEnv 프로젝트에서만 코딩 에이전트를 씁니다. 다른 폴더에서는 일하지 않습니다. 가장 안전합니다.
-     프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 되고, OpenCode를 뺀 넷은 VS Code 패널로도 됩니다.
+     프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널용과 VS Code용이 하나씩 있습니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 됩니다.
   2. AIGenEnv + 일반 폴더 함께 사용
      다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
-     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기로만 열 수 있습니다. 직접 치거나 패널로 열면 명령이 실행되지 않습니다.
+     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기(터미널용, VS Code용)로 엽니다. 다르게 열면 명령이 실행되지 않습니다.
 '@
 }
 
