@@ -283,6 +283,9 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
     talk = Conversation(steps_for(repo))
     converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
     found = [("set_up_project.py", ""), *judge(talk)]
+    # orchestrate starts only in a clean checkout. uv.lock is from this test's own "uv sync".
+    left = [line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock")]
+    found.append(("the fence leaves nothing for git to see", "\n".join(left)))
     rule = (repo / "rules/pc-app-python.md").read_text(encoding="utf-8")
     title = next(line for line in rule.splitlines() if line.startswith("# ")).removeprefix("# ")
     found.append(("the rules reach the model", "" if title in talk.first else f"not in the first request: {title}"))
