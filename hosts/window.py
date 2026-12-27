@@ -36,6 +36,9 @@ def copilot_settings(project: pc.Project) -> dict:
         "chat.agent.sandbox.network.allowedDomains": policy["network"]["allowedHosts"],
         # VS Code's own way to run an agent obeys no hook of ours.
         "chat.editor.localAgent.enabled": False,
+        # The other agents in that chat's list would run without this project's fence. They have panels of their own.
+        "chat.agentHost.claudeAgent.enabled": False,
+        "chat.agentHost.codexAgent.enabled": False,
     }
 
 

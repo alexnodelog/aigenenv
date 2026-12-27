@@ -8,4 +8,5 @@ if [ -n "${AGY_PLACE:-}" ]; then
   mkdir -p "$HOME/.gemini/bin"; cp "$HOME/.local/bin/agy" "$HOME/$AGY_PLACE"
   if [ -n "${RULE:-}" ]; then sed "s#profile aigenenv-antigravity \"[^\"]*\"#profile aigenenv-antigravity-panel \"$HOME/$AGY_PLACE\"#; s#local/aigenenv-antigravity#local/aigenenv-antigravity-panel#" /etc/apparmor.d/aigenenv-antigravity | sudo tee /etc/apparmor.d/aigenenv-antigravity-panel; sudo systemctl reload apparmor; fi
 fi
+[ ! -d "$HOME/.config/opencode" ] || sudo chown -R "$(id -u)" "$HOME/.config/opencode"
 uv run --no-project "$1/lab/$3" "$source" "$HOME/projects"
