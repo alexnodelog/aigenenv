@@ -160,6 +160,10 @@ def _grid(hs: list, vs: list) -> Grid | None:
         floors.setdefault(_near(ys, y), []).append((a, b))
     taken = [[False] * cols for _ in range(rows)]
     cells = []
+
+    def beside(k: int, r: int) -> bool:
+        return k in (0, cols) or _covered(walls.get(k, []), ys[r], ys[r + 1])
+
     for r in range(rows):
         for c in range(cols):
             if taken[r][c]:
@@ -172,6 +176,8 @@ def _grid(hs: list, vs: list) -> Grid | None:
             high = 1
             while (
                 r + high < rows
+                and beside(c, r + high) >= beside(c, r)  # a cell keeps its width: no line below its side, no cell below
+                and beside(c + wide, r + high) >= beside(c + wide, r)
                 and not any(
                     taken[r + high][k] or _covered(floors.get(r + high, []), xs[k], xs[k + 1])
                     for k in range(c, c + wide)

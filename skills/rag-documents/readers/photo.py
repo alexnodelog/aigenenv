@@ -45,8 +45,8 @@ def _sheet(photo: np.ndarray, session) -> np.ndarray:
 
 
 def upright(page: np.ndarray, engine) -> np.ndarray:
-    """The page turned so that its text can be read. OCR says it: a line on its side has a tall box, one upside down is hardly
-    recognized."""
+    """The page turned so that its text can be read. OCR says it: a line on its side has a tall box, one upside
+    down is hardly recognized."""
     best, tall, letters = _legible(page, engine)
     if tall:
         page = np.rot90(page).copy()

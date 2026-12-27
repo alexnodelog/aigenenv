@@ -1,6 +1,6 @@
 ---
 name: rag-documents
-description: Put the ready-made document readers into a project under module-rag — PDF, scanned and photographed pages, HWP, HWPX, DOCX, XLSX and PPTX to headings, paragraphs, tables with merged cells, ticked boxes, footnotes and pictures, with their tests. Use when the first parser is written (S0, S1) or OCR is added (S10); when a file in adapters/parsers/ is made or changed; when a table comes out with missing or shifted columns, text twice, a broken paragraph, a lost heading, a lost "△" or an empty tick box; when a page photographed with a phone is read badly; when a parser library is upgraded; or when someone proposes a finished conversion tool because "the PDF tables are wrong".
+description: Put the ready-made document readers into a project under module-rag — PDF, scanned and photographed pages, HWP, HWPX, DOCX, XLSX and PPTX to headings, paragraphs, tables with merged cells, ticked boxes, footnotes and pictures, with their tests. Use when the first parser is written (S0) or the other formats and OCR are added (S1); when a file in adapters/parsers/ is made or changed; when a table comes out with missing or shifted columns, text twice, a broken paragraph, a lost heading, a lost "△" or an empty tick box; when a page photographed with a phone is read badly; when a parser library is upgraded; or when someone proposes a finished conversion tool because "the PDF tables are wrong".
 ---
 
 # rag-documents
@@ -18,8 +18,8 @@ as they are. Writing them again from the libraries' examples loses what is liste
 
    `uv run python -c "import shutil; shutil.copy(r'<skill>/test_readers.py', 'tests/test_readers.py')"`
 
-   In the test, `readers` becomes `<app>.adapters.parsers`. Before S10 leave out `scan.py`, `photo.py`, their tests, and
-   the test's imports of `cv2`, `numpy`, `photo` and `scan`.
+   In the test, `readers` becomes `<app>.adapters.parsers`. In S0 leave out `scan.py`, `photo.py`, their tests, and
+   the test's imports of `cv2`, `numpy`, `photo` and `scan`; S1 adds them in every app.
 3. Run the tests before any other code uses the readers: `uv run pytest tests/test_readers.py`.
 
 | File | Function | Stage |
@@ -27,8 +27,8 @@ as they are. Writing them again from the libraries' examples loses what is liste
 | `pdf.py` | `read_pdf(data, kiwi, scan=None, few, whole)` | S0 |
 | `office.py` | `read_docx(data)`, `read_xlsx(data)`, `read_pptx(data)` | S0 DOCX, S1 the others |
 | `hwp.py` | `read_hwp(data)`, `convert_old(data)`; which file is old: skill `rag-setup` §5 | S1 |
-| `scan.py` | `read_scan(page, engine, regions)` | S10 |
-| `photo.py` | `is_photo(page)`, `flat_page(photo, sheet, engine)`, `upright(page, engine)` | S10 |
+| `scan.py` | `read_scan(page, engine, regions)` | S1 |
+| `photo.py` | `is_photo(page)`, `flat_page(photo, sheet, engine)`, `upright(page, engine)` | S1 |
 
 Each returns the blocks and a count of what could not be read, which goes to the index status. All of it runs in the parser child
 (`rag-setup` §6). ODT, HTML, CSV and plain text are a few lines each with `zipfile`, lxml and `csv`.
@@ -47,7 +47,7 @@ every row and column it spans. A unit written above the table ("(단위: 백만�
 
 Header and footer blocks are kept out of the index; the header's text may serve as metadata.
 
-## 3. Scanned and photographed pages (S10)
+## 3. Scanned and photographed pages (S1)
 
 `read_pdf` calls `scan(page)` for a page with little text and much picture (rule §4.2). The adapter joins the parts:
 
@@ -63,6 +63,8 @@ def read_picture(bgr) -> list[dict]:
     return read_scan(page, engine, regions)
 ```
 
+- Built into every app that reads documents. OCR and models take about 0.5 GB on the disk. They are loaded in the parser child at the first page
+  that needs them, in 2 to 3 seconds and 0.4 GB of memory; an app that meets no such page never loads them.
 - `engine` is `korean_ocr(...)` of skill `rag-setup` §2; `regions(bgr)` runs the layout model there and returns `(name, left, top, right, bottom)` in reading order.
 - `sheet` is the ONNX session of the model that finds the sheet of paper (`rag-setup` §2).
 - An image file (PNG, JPG) goes to `read_picture`. First turn it as its EXIF data says: `ImageOps.exif_transpose` of Pillow. A photo keeps its
@@ -72,12 +74,14 @@ def read_picture(bgr) -> list[dict]:
   straightens the lines that are still bent. Without it most tables of a phone photo are lost. It adds a few seconds a page.
 - Still read badly, and shown with their low `ocr` value: crumpled paper in hard shadow, a table of nearly empty cells, a page that shows
   through thin paper, a finger over the text. The message says what helps: "Lay the page flat in even light and take it again from above, or scan it."
-- **"△" before a number is a minus, and OCR leaves it out**: 106 of 119 were lost on test pages, so a loss reads as a
-  gain. `scan.py` looks for the triangle itself; 109 were kept. Some are still lost, so a figure from a scanned table is always
+- **"△" before a number is a minus, and OCR leaves it out**: a loss then reads as a gain. `scan.py` looks for the triangle itself; 409 of 421
+  were kept on test pages. Some are still lost, so a figure from a scanned table is always
   shown with "read from a picture, compare with the original" and the page beside it.
 - **Handwriting** is read only in part: neat Korean notes came out with one letter in four wrong, quick ones with two in three. Such text is
   still indexed, marked with its low `ocr` value, and the picture stands beside every citation. A document-reading model (rule §4.2, by ADR) does
   somewhat better but takes minutes a page without a graphics card, so it is proposed when handwritten documents are a main source.
+- **What to expect of a scanned table**: of 100 neighbouring cells about 85 come out letter for letter, 95 of 100 on clean print. What is left is
+  mostly one wrong letter in narrow print (사 and 시), a lost comma or middle dot, circles read as O, a table inside a cell, and diagrams made of boxes.
 - A stamp over text is read badly. Low `ocr` values are shown, never hidden.
 
 ## 4. What the readers do that a plain library call does not

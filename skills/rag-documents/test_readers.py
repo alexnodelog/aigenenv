@@ -19,7 +19,7 @@ from readers.hwp import read_hwp
 from readers.office import read_docx, read_pptx, read_xlsx
 from readers.pdf import read_pdf
 from readers.photo import WIDE, _level, _sheet, is_photo, upright
-from readers.scan import _minus, drawn_lines
+from readers.scan import _again, _minus, _parted, _rows, _sign, _stacked, _ticks, drawn_lines, straight
 
 
 def pdf(*pages: list) -> bytes:
@@ -87,6 +87,15 @@ def test_a_missing_wall_is_a_merged_cell(kiwi):
     page += [("text", 110, 114, "Item"), ("text", 250, 114, "Year"), ("text", 210, 134, "A"), ("text", 310, 134, "B")]
     [cells] = tables(read_pdf(pdf(page), kiwi)[0])
     assert (0, 1, 1, 2, "Year") in cells
+
+
+def test_a_cell_ends_where_its_side_walls_end(kiwi):
+    lines = [("line", 100, y, 400, y) for y in (100, 120, 160)] + [("line", 200, 140, 400, 140)]
+    lines += [("line", x, 100, x, 160) for x in (100, 200, 400)] + [("line", 300, 100, 300, 120)]
+    words = [("text", 110, 114, "Name"), ("text", 210, 114, "One"), ("text", 310, 114, "Two")]
+    words += [("text", 110, 144, "Sum"), ("text", 210, 134, "Wide"), ("text", 210, 154, "Below")]
+    (cells,) = tables(read_pdf(pdf(lines + words), kiwi)[0])
+    assert [c[4] for c in cells] == ["Name", "One", "Two", "Sum", "Wide", "Below"]
 
 
 def test_a_table_without_any_line(kiwi):
@@ -227,6 +236,97 @@ def test_a_row_of_letters_is_not_a_drawn_line():
     across, _, clean = drawn_lines(page)
     assert len(across) == 8
     assert (clean[80:115] == page[80:115]).all()
+
+
+@pytest.mark.parametrize("angle", [0, 2.5, -1.2])
+def test_a_shaded_table_does_not_tilt_the_page(angle):
+    page = np.full((1400, 1000, 3), 255, np.uint8)
+    cv2.fillPoly(page, [np.array([[100, 300], [900, 300], [900, 420], [100, 360]])], (200, 200, 200))  # shading, uneven
+    for y in range(300, 1201, 60):
+        cv2.line(page, (100, y), (900, y), (90, 90, 90), 2)
+    turned = cv2.warpAffine(
+        page, cv2.getRotationMatrix2D((500, 700), angle, 1), (1000, 1400), borderValue=(255, 255, 255)
+    )
+    rows = straight(turned)[:, 480:520].mean((1, 2)) < 200
+    left = straight(turned)[:, 180:220].mean((1, 2)) < 200
+    assert abs(np.nonzero(rows)[0][-1] - np.nonzero(left)[0][-1]) <= 1  # the last line is level
+
+
+def test_thin_grey_lines_are_found():
+    page = np.full((900, 900, 3), 250, np.uint8)
+    for n in range(6):
+        cv2.line(page, (100, 200 + 60 * n), (800, 200 + 60 * n), (225, 225, 225), 1)
+        cv2.line(page, (100 + 140 * n, 200), (100 + 140 * n, 500), (225, 225, 225), 1)
+    page = np.clip(page + np.random.default_rng(1).normal(0, 5, page.shape), 0, 255).astype(np.uint8)
+    across, down, _ = drawn_lines(page)
+    assert len({round(y / 5) for y, _, _ in across}) == 6 and len({round(x / 5) for x, _, _ in down}) == 6
+
+
+def test_words_are_not_drawn_lines():
+    page = np.full((400, 1400, 3), 255, np.uint8)
+    for n, scale in enumerate((0.7, 0.8, 0.9, 1.0)):
+        words = "Which instruments remain common in modern communities now"
+        cv2.putText(page, words, (30, 80 + 80 * n), cv2.FONT_HERSHEY_TRIPLEX, scale, (0, 0, 0), 1)
+    across, down, clean = drawn_lines(page)
+    assert not across and not down and (clean == page).all()
+
+
+def test_boxes_to_tick_on_a_scan():
+    page = np.full((200, 400, 3), 255, np.uint8)
+    for x in (50, 200):
+        cv2.rectangle(page, (x, 80), (x + 26, 106), (0, 0, 0), 2)
+    cv2.polylines(page, [np.array([[204, 92], [211, 101], [223, 84]])], False, (0, 0, 0), 3)
+    assert [w[4] for w in sorted(_ticks(page))] == ["☐", "☑"]
+    assert page.min() > 200  # rubbed out, so that OCR does not take them for letters
+
+
+@pytest.mark.parametrize(
+    ("sign", "corners"), [("◆", [[20, 2], [38, 20], [20, 38], [2, 20]]), ("■", [[2, 2], [38, 2], [38, 38], [2, 38]])]
+)
+def test_bullets_by_their_shape(sign, corners):
+    part = cv2.fillPoly(np.zeros((41, 41), np.uint8), [np.array(corners)], 255)
+    y, x = np.nonzero(part)
+    assert _sign(part[y.min() : y.max() + 1, x.min() : x.max() + 1].copy()) == sign
+
+
+def word(left, right, middle, text, score=0.9, places=()) -> list:
+    return [left, right, middle, 10, text, score, list(places)]
+
+
+def test_letters_set_apart_are_read_from_left_to_right():
+    rows = _rows([word(60, 70, 99.6, "B"), word(20, 30, 100.4, "A"), word(20, 30, 115, "C")])
+    assert ["".join(w[4] for w in row) for row in rows] == ["AB", "C"]
+
+
+def test_close_columns_without_lines_are_parted():
+    scale = 200 / 72  # places of letters are in the picture
+    places = [(a * scale, (a + 8) * scale, c) for a, c in ((10, "1"), (19, "2"), (33, "3"), (42, "4"))]
+    rows = [word(10, 50, 20, "1234", places=places)]  # the OCR took two cells for one
+    for n in range(1, 6):
+        rows += [word(10, 27, 20 + 15 * n, "12"), word(33, 50, 20 + 15 * n, "34")]
+    assert {w[4] for w in _parted(rows)} == {"12", "34"}
+
+
+def reads(text, score=0.95):
+    return lambda *_, **__: SimpleNamespace(txts=[text], scores=[score])
+
+
+@pytest.mark.parametrize(
+    ("first", "score", "second", "kept"),
+    [("1,23.4", 0.95, "1,234", "1,234"), ("1,234", 0.95, "9,999", "1,234"), ("사엄비", 0.6, "사업비", "사업비")],
+)
+def test_only_a_doubtful_piece_is_read_again(first, score, second, kept):
+    piece = word(20, 80, 30, first, score)
+    _again(piece, np.full((200, 300, 3), 255, np.uint8), reads(second))
+    assert piece[4] == kept
+
+
+def test_a_word_written_downwards_is_read_as_one():
+    page = np.full((300, 200, 3), 255, np.uint8)
+    letters = [word(20, 30, 20 + 14 * n, c, 0.6) for n, c in enumerate("기술문류")]
+    assert [w[4] for w in _stacked(letters, page, reads("기술분류"))] == ["기술분류"]
+    numbers = [word(20, 30, 20 + 14 * n, c, 0.6) for n, c in enumerate("1234")]
+    assert _stacked(numbers, page, reads("9999")) is numbers  # a column of numbers stays
 
 
 def test_a_shadow_tells_a_photo_from_a_scan():
