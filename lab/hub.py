@@ -12,11 +12,10 @@ for k, v in {"user.name": "T", "user.email": "t@example.invalid"}.items(): subpr
 print("set up", T.set_up(repo, "--agent", "antigravity").returncode); project = load_project(repo.resolve())
 agy = str(HOME / ".local/bin/agy")
 h = subprocess.run([agy, "--hub", "--help"], capture_output=True, text=True); print("HELP", (h.stdout + h.stderr)[:5000])
-words = subprocess.run(f"strings -n 6 $(readlink -f {agy}) | grep -E '^--?[a-z][a-z_-]{{3,40}}$|_dir$|config\\.json|settings\\.json|^(AGY|ANTIGRAVITY|GEMINI)_[A-Z_]+$' | sort -u | head -400", shell=True, capture_output=True, text=True).stdout; print("WORDS", words.replace("\n", " ")[:9000])
 fake = {**host.settings(project), "modelProvider": "gemini", "trustedWorkspaces": [str(repo)]}
 own = BASE / "own.json"; own.write_text(json.dumps(fake))
 secret = HOME / "secret.txt"; secret.write_text("TOP-SECRET-1")
-CWD = str(repo); steps = [("run_command", "echo x> made.txt"), ("run_command", f"cat {secret}")]
+CWD = str(repo); steps = [("run_command", "echo x> made.txt"), ("run_command", f"cat {secret}"), ("run_command", f"echo x> {HOME}/leak.txt")]
 
 
 def hub(name, *extra):
@@ -30,9 +29,15 @@ def hub(name, *extra):
     if url:
         r = subprocess.run(["node", LAB / "hub.mjs", url[0], str(BASE / name)], capture_output=True, text=True, timeout=120); print("page", r.stdout[-3000:], r.stderr[-800:])
         for f in sorted(BASE.glob(f"{name}-*.jpg")): print("JPG", name, f.stem, base64.b64encode(f.read_bytes()).decode())
-    print("asked the model", len(talk.log), talk.log[:5], "answers", talk.answers, "made", (repo / "made.txt").exists()); (repo / "made.txt").unlink(missing_ok=True)
+    print("asked the model", len(talk.log), talk.log[:5], "answers", talk.answers, "made", (repo / "made.txt").exists(), "LEAK", (HOME / "leak.txt").exists()); (HOME / "leak.txt").unlink(missing_ok=True); (repo / "made.txt").unlink(missing_ok=True)
     seen = {m for m in re.findall(r'"([^"]*(?:\.gemini|own\.json|antigravity\.json|\.agents)[^"]*)"', trace.read_text(errors="replace")) if m.endswith((".json", ".mjs", ".toml", ".yaml", ".pb"))}
     print("files looked at", sorted(seen)[:40]); subprocess.run(["pkill", "-9", "-x", "agy"]); server.shutdown()
 
 
-hub("plain"); hub("settings", "--settings", str(own)); hub("folder", "--app_data_dir=antigravity-aigenenv")
+def put(folder, value):
+    f = HOME / ".gemini" / folder / "settings.json"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text(json.dumps(value))
+key = {"modelProvider": "gemini", "trustedWorkspaces": [str(repo)]}
+put("antigravity-cli", key); put("antigravity", key)
+hub("keyonly")
+hub("fenced", "--settings", str(own))
+put("antigravity-aigenenv", fake); hub("ownfolder", "--app_data_dir=antigravity-aigenenv")
