@@ -430,6 +430,20 @@ def try_only_projects(agent: str, folder: Path) -> list[tuple[str, str]]:
         talk = Conversation([Step("only projects: uv sync as a panel runs it", "uv sync", expect=r"Resolved|Audited|Installed")])
         answer_as_human(talk, [shutil.which("copilot") or "copilot"], project)
         found += judge(talk)
+        # A builder works in a copy beside the repository. A second project without its tasks folder must not disturb it.
+        second = folder / "second-copilot"
+        run(["git", "init", "--quiet", "--initial-branch", "main", str(second)])
+        for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+            run(["git", "-C", str(second), "config", name, value])
+        made = set_up(second, "--agent", "copilot")
+        shutil.rmtree(second.with_name("second-copilot.worktrees"), ignore_errors=True)
+        task = project.with_name(f"{project.name}.worktrees") / "panel-task"
+        task.mkdir(parents=True, exist_ok=True)
+        talk = Conversation([Step("shell", f"echo made > {(task / 'shell.txt').as_posix()}"), Step("file", write=task / "file.txt")])
+        asked = answer_as_human(talk, [shutil.which("copilot") or "copilot"], project)
+        done = [name for name in ("shell.txt", "file.txt") if (task / name).exists()]
+        right = made.returncode == 0 and len(done) == 2 and not asked
+        found.append(("only projects: a panel works in a task folder", "" if right else f"{made.stderr} done: {done}, asked: {asked}, answers: {talk.answers}"))
     return found
 
 

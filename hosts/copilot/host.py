@@ -56,6 +56,9 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         return {}
     # Copilot reads these only from the user's settings. A relative path is taken from the folder it starts in,
     # so one entry serves every project and gives none of them another project's folder.
+    # VS Code's panel does not get the start command's environment, so there each project's tasks folder is named. The
+    # price: a project's commands can write to the tasks folders of this PC's other Copilot projects.
+    worktrees = [str(project.worktrees)] if pc.only_projects() else []
     sandbox = {
         "enabled": True,
         "failIfUnavailable": True,
@@ -63,7 +66,7 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "allowDevToolAccess": False,
         "userPolicy": {
             "filesystem": {
-                "readwritePaths": [".git", "${AIGENENV_WORKTREES:-.}"],
+                "readwritePaths": [".git", "${AIGENENV_WORKTREES:-.}", *worktrees],
                 "readonlyPaths": [str(path) for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]] + GUARDED,
                 "deniedPaths": [str(user_folder()), str(pc.PRIVATE)],
             },

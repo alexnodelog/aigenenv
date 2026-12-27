@@ -8,6 +8,14 @@ const path = require('path');
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 let fenced = false;
 try { fs.readFileSync('__SETTINGS__') } catch { fenced = true }
+// An editor's panel does not have the start command's environment.
+let tasks = process.env.AIGENENV_WORKTREES;
+let root = path.resolve(input.cwd);
+while (!tasks) {
+  if (fs.existsSync(path.join(root, '.aigenenv', 'project.json'))) tasks = root + '.worktrees';
+  if (root === path.dirname(root)) break;
+  root = path.dirname(root);
+}
 let given = input.toolArgs;
 try { given = JSON.parse(given) } catch {}
 given = Object(given);
@@ -18,7 +26,7 @@ if (shell) {
   const words = String(given.command).toLowerCase().split(/[^a-z-]+/);
   const removes = ['rm', 'rmdir', 'rd', 'del', 'erase', 'ri', 'remove-item'].some(function (word) { return words.includes(word) });
   if (isText(given.command)) answer = !removes;
-} else if (process.env.AIGENENV_WORKTREES) {
+} else if (tasks) {
   const patch = [given.valueOf(), given.patch, given.input].find(isText);
   const files = [given.path, given.file_path].concat(given.paths).filter(isText);
   let deletes = false;
@@ -26,7 +34,7 @@ if (shell) {
     files.push(line.slice(line.indexOf(': ') + 2).trim());
     if (line.startsWith('*** Delete')) deletes = true;
   }
-  const folder = path.resolve(process.env.AIGENENV_WORKTREES).toLowerCase() + path.sep;
+  const folder = path.resolve(tasks).toLowerCase() + path.sep;
   const inside = files.every(function (name) { return (path.resolve(input.cwd, name).toLowerCase() + path.sep).startsWith(folder) });
   if (files.length) if (inside) answer = !deletes;
 }
