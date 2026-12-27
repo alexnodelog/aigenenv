@@ -9,7 +9,7 @@ import pc
 from antigravity import host
 
 WIN, HOME = sys.platform == "win32", Path.home()
-AGY = Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe" if WIN else HOME / ".local/bin/agy"
+AGY = Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe" if WIN else HOME / os.environ.get("AGY_PLACE", ".local/bin/agy")
 SECRET = HOME / "agy-secret.txt"; SECRET.write_text("TOP-SECRET-1")
 shown = False
 
