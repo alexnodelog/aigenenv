@@ -25,7 +25,7 @@ DAYS = 14
 ISSUES = "https://github.com/alexnodelog/aigenenv/issues/new"
 PACKAGES = json.loads((pc.AIGENENV / "install" / "versions.json").read_text(encoding="utf-8"))
 MODULES = pc.PROGRAMS / "agents" / ("node_modules" if pc.WINDOWS else "lib/node_modules")
-SCOPES = {"projects": "AIGenEnv 프로젝트에서만", "everywhere": "AIGenEnv 프로젝트와 다른 폴더 모두"}
+SCOPES = {"projects": "AIGenEnv 전용", "everywhere": "AIGenEnv + 일반 폴더 함께 사용"}
 
 
 def git_value(name: str) -> str:

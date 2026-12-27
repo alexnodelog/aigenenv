@@ -559,10 +559,10 @@ AIGenEnv 설치
   나머지 넷은 무료로 쓸 수 있고, 사용량 제한이 있습니다.
 
 먼저 볼 것 2: 코딩 에이전트를 쓰는 곳
-  1. AIGenEnv 프로젝트에서만
-     다른 폴더에서는 코딩 에이전트가 일하지 않습니다. 가장 안전합니다.
+  1. AIGenEnv 전용 (기본)
+     AIGenEnv 프로젝트에서만 코딩 에이전트를 씁니다. 다른 폴더에서는 일하지 않습니다. 가장 안전합니다.
      프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 되고, OpenCode를 뺀 넷은 VS Code 패널로도 됩니다.
-  2. AIGenEnv 프로젝트와 다른 폴더 모두
+  2. AIGenEnv + 일반 폴더 함께 사용
      다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
      Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기로만 열 수 있습니다. 직접 치거나 패널로 열면 명령이 실행되지 않습니다.
 '@
@@ -570,9 +570,11 @@ AIGenEnv 설치
 
 function Read-Scope {
     $now = if (Test-Path $ScopeFile) { [IO.File]::ReadAllText($ScopeFile).Trim() } else { '' }
-    if ($now) { Write-Host "지금은 $(if ($now -eq 'projects') { 1 } else { 2 })번입니다." }
+    $number = if ($now -eq 'everywhere') { '2' } else { '1' }
+    if ($now) { Write-Host "지금은 $($number)번입니다." }
     while ($true) {
-        $answer = (Read-Host '코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2)').Trim()
+        $answer = (Read-Host "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2, 그냥 Enter는 $number)").Trim()
+        if (-not $answer) { $answer = $number }
         if ($answer -eq '1') { return 'projects' }
         if ($answer -eq '2') { return 'everywhere' }
         Write-Host '1이나 2를 쓰세요.'
