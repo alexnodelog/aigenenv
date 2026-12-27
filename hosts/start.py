@@ -58,9 +58,18 @@ def changed_settings(project: pc.Project) -> list[str]:
     return [str(path) for path, value in wanted.items() if path.read_text(encoding="utf-8", errors="replace") != as_text(value)]
 
 
+def say(text: str) -> None:
+    """Shown while the window would otherwise stay empty. Left out when a program reads the output."""
+    if sys.stdout.isatty():
+        print(text, flush=True)
+
+
 def try_wrapper(project: pc.Project) -> None:
-    result = subprocess.run([str(pc.WRAPPER), "-c", "exit 0"], cwd=project.repo, capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", timeout=90, check=False)
+    try:
+        result = subprocess.run([str(pc.WRAPPER), "-c", "exit 0"], cwd=project.repo, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=90, check=False)
+    except subprocess.TimeoutExpired:
+        raise pc.SetupError("격리 시험이 90초 안에 끝나지 않았습니다. 창을 닫고 바로가기를 다시 눌러 보세요.") from None
     if result.returncode == 0:
         return
     if "$Extend" in result.stderr:
@@ -74,6 +83,8 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         project = load_project(Path(arguments[0]).resolve())
+        if project.isolated:
+            say("격리가 켜지는지 확인하고 있습니다. 처음에는 오래 걸릴 수 있습니다. 창을 닫지 말고 기다려 주세요.")
         check(project)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])
@@ -84,6 +95,7 @@ def main(arguments: list[str]) -> int:
         return 1
     if not project.isolated:
         print(NOT_ISOLATED)
+    say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     environment = {**os.environ, **pc.start_environment(project), **own}
     folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]
     environment["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
