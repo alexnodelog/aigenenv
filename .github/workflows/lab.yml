@@ -11,3 +11,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: bash lab/open_model.sh "$GITHUB_WORKSPACE"
+  antigravity:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - shell: powershell
+        run: ./lab/windows.ps1 -Checkout $env:GITHUB_WORKSPACE -Agent antigravity -Script agy.py

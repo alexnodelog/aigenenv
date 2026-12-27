@@ -47,6 +47,7 @@ RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
 REFERENCE = ".aigenenv/cache/reference"
+UV_LINES = 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n'
 IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
            "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage",
            "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
@@ -206,7 +207,11 @@ def ignore_file(repo: Path, local: list[str]) -> str:
 
 
 def package_settings(project: pc.Project) -> dict[str, str]:
-    """A newly published package version waits 7 days before a project uses it."""
+    """A newly published package version waits 7 days before a project uses it.
+
+    uv keeps its downloads in the project: a VS Code panel does not get our start command's environment, and on Windows
+    the fence lets uv write to no other place.
+    """
     files = {}
     repo = project.repo
     if project.archetype in PNPM:
@@ -218,12 +223,13 @@ def package_settings(project: pc.Project) -> dict[str, str]:
         file = repo / "pyproject.toml"
         if not file.is_file():
             name = re.sub(r"[^a-z0-9]+", "-", repo.name.lower()).strip("-") or "app"
-            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\nexclude-newer = "7 days"\n'
+            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\n{UV_LINES}'
         else:
             text = file.read_text(encoding="utf-8")
-            if "exclude-newer" not in text:
-                line = '[tool.uv]\nexclude-newer = "7 days"\n'
-                files[file.name] = text.replace("[tool.uv]\n", line, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{line}"
+            missing = [line for line in UV_LINES.splitlines(keepends=True) if line.split(" =")[0] not in text]
+            if missing:
+                lines = "".join(["[tool.uv]\n", *missing])
+                files[file.name] = text.replace("[tool.uv]\n", lines, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{lines}"
     return files
 
 

@@ -56,7 +56,7 @@ def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent,
     assert json.loads((repo / setup.RECORD).read_text())["rules"] == [
         "GLOBAL_RULES.md", "rules/web-python.md", "rules/module-ai-api.md", "rules/module-deployment.md",
     ]
-    assert 'exclude-newer = "7 days"' in (repo / "pyproject.toml").read_text()
+    assert 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n' in (repo / "pyproject.toml").read_text()
 
 
 @pytest.mark.parametrize(("own", "expected"), [
