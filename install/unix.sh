@@ -113,6 +113,9 @@ show_limits() {
   if chosen codex; then echo "- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
   if chosen copilot; then echo "- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
   if chosen antigravity; then echo "- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
+  if chosen copilot || chosen antigravity; then
+    echo "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project \"$here/hosts/start.py\" ."
+  fi
 }
 
 common_rows() {

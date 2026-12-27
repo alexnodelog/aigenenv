@@ -228,6 +228,9 @@ function Show-Cautions([string[]]$Chosen) {
         if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
         if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다.' }
         if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다.' }
+        if ($Chosen | Where-Object { $_ -in 'copilot', 'antigravity' }) {
+            Write-Host "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project `"$Here\hosts\start.py`" ."
+        }
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
