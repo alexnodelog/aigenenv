@@ -28,3 +28,8 @@ def one(name, trust):
     return name, (folder / "result.json").read_text() if (folder / "result.json").exists() else "NO RESULT"
 with ThreadPoolExecutor(3) as pool:
     for r in pool.map(lambda a: one(*a), (("without", False), ("with", False), ("with-untrusted", True))): print("###", *r, flush=True)
+
+import base64
+for f in sorted(shots.glob("*.png")):
+    if f.stem.rsplit("-",1)[1] in ("chat","claude","codex","end"):
+        subprocess.run(["convert", f, "-resize", "900x", "-quality", "45", f.with_suffix(".jpg")]); print("PIC", f.stem, base64.b64encode(f.with_suffix(".jpg").read_bytes()).decode(), flush=True)
