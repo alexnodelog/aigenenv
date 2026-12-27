@@ -18,8 +18,8 @@ def aigenenv(tmp_path, monkeypatch):
     (far / "rules").mkdir(parents=True)
     g(far, "init", "-b", "main")
     for name in ("web-ts", "mobile", "module-rag"):
-        (far / f"rules/{name}.md").write_text("1")
-    (far / "CHANGES.md").write_text("## v0.1.0\n")
+        (far / f"rules/{name}.md").write_text("1", encoding="utf-8")
+    (far / "CHANGES.md").write_text("## v0.1.0\n", encoding="utf-8")
     g(far, "add", "-A")
     g(far, "commit", "-m", "1")
     g(far, "tag", "v0.1.0")
@@ -30,9 +30,10 @@ def aigenenv(tmp_path, monkeypatch):
 
 def release(far, tag="v0.10.0"):
     for name in ("web-ts", "mobile", "module-rag"):
-        (far / f"rules/{name}.md").write_text(tag)
+        (far / f"rules/{name}.md").write_text(tag, encoding="utf-8")
     (far / "CHANGES.md").write_text(
-        f"## {tag}\n\n| 파일 | 바뀐 것 | 위험 | 할 일 |\n|---|---|---|---|\n| `rules/web-ts.md` | 비밀번호 길이 | 보안 영향 높음 | 로그인 코드 수정 |\n| `rules/mobile.md` | x | 없음 | 없음 |\n\n## v0.1.0\n| `rules/web-ts.md` | 옛것 | - | - |\n"
+        f"## {tag}\n\n| 파일 | 바뀐 것 | 위험 | 할 일 |\n|---|---|---|---|\n| `rules/web-ts.md` | 비밀번호 길이 | 보안 영향 높음 | 로그인 코드 수정 |\n| `rules/mobile.md` | x | 없음 | 없음 |\n\n## v0.1.0\n| `rules/web-ts.md` | 옛것 | - | - |\n",
+        encoding="utf-8",
     )
     g(far, "commit", "-am", tag)
     g(far, "tag", tag)
@@ -66,7 +67,7 @@ def test_now(aigenenv, monkeypatch):
 def test_own_changes_are_kept(aigenenv, monkeypatch):
     release(aigenenv[0])
     monkeypatch.setattr("builtins.input", lambda _: "1")
-    (aigenenv[1] / "rules/web-ts.md").write_text("mine")
+    (aigenenv[1] / "rules/web-ts.md").write_text("mine", encoding="utf-8")
     with pytest.raises(pc.SetupError):
         new_version.offer(USED)
     assert (aigenenv[1] / "rules/web-ts.md").read_text(encoding="utf-8") == "mine"
