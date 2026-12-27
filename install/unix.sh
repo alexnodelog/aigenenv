@@ -263,6 +263,9 @@ show_results() {
     else echo "1. 이 창은 그대로 두고 터미널 창을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다."; fi
     echo "2. 아래 줄을 복사해 새 창에 붙여 넣고, my-app을 만들 프로젝트 이름으로 바꿔 실행합니다."
     echo "   uv run --no-project \"$here/hosts/set_up_project.py\" \"$folder/my-app\" --agent ${agents%%,*}"
+    case "$agents" in
+      *,*) rest="${agents#*,}"; echo "   이 줄은 ${agents%%,*}로 시작합니다. 다른 에이전트로 시작하려면 --agent 뒤를 바꿉니다: ${rest//,/, }. 나중에도 언제든 바꿀 수 있습니다." ;;
+    esac
     echo "3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다."
   } | tee -a "$log"
   echo "이 안내는 $log 끝에도 적어 두었습니다."
