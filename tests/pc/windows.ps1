@@ -73,6 +73,18 @@ $warnings = Install-All
 Write-Host '::endgroup::'
 # Without winget VS Code fails, and then the script asks to run it again instead of making the icon.
 Assert-That 'the menu icon' ((Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')) -ne [bool]$NoWinget)
+if (-not $NoWinget) {
+    # The install script opens the menu this way when a person runs it.
+    & explorer.exe (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')
+    $menu = $null
+    foreach ($second in 1..30) {
+        $menu = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*\hosts\menu.py*' -and $_.Name -like 'python*' }
+        if ($menu) { break }
+        Start-Sleep -Seconds 1
+    }
+    Assert-That 'the menu opens from its icon' ([bool]$menu)
+    $menu | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
 
 if ('codex' -in $Agents) {

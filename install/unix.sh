@@ -350,6 +350,7 @@ show_results() {
     echo "이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다."
   } | tee -a "$log"
   echo "이 안내는 $log 끝에도 적어 두었습니다."
+  if [ "$os" = darwin ] && [ -z "$source_dir" ] && [ "$yes" = 0 ] && [ -f "$HOME/Desktop/AIGenEnv.command" ]; then open "$HOME/Desktop/AIGenEnv.command"; fi
 }
 
 uninstall() {

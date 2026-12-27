@@ -200,7 +200,7 @@ closing the coding agent:
 | The human wants | Added to the line |
 |---|---|
 | Another coding agent | `--agent <name>` |
-| The newest rules and skills | nothing; first, in the AIGenEnv folder, `git pull --ff-only` |
+| The newest rules and skills | nothing; first the install command of the newest release, from the README of the AIGenEnv repository: it moves the AIGenEnv folder to that release |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that every shell command will then need their yes |
 

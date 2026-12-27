@@ -693,6 +693,11 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
         Write-Host '1. 바탕 화면의 "AIGenEnv" 바로가기를 두 번 누르고 "새 프로젝트 만들기"를 고릅니다. 코딩 에이전트를 바꿀 때도 이 바로가기를 씁니다.'
         Write-Host '2. 프로젝트를 만들면 그 프로젝트의 바로가기가 따로 생깁니다. 그것으로 열고, 처음 한 번 에이전트에 로그인합니다.'
         Write-Host '이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다. 이 창은 닫아도 됩니다.'
+        if (-not $Source -and -not $Yes) {
+            # Through Explorer: a program it starts has the new Path. This window does not.
+            Write-Host "`n메뉴를 엽니다."
+            & explorer.exe (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')
+        }
         return
     }
     Write-Host '바탕 화면에 바로가기를 만들지 못했습니다. PowerShell 일반 창(관리자 아님)을 새로 열고 아래 줄을 붙여 넣으면 같은 메뉴가 열립니다.'
