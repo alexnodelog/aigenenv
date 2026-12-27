@@ -204,7 +204,7 @@ function Show-Plan($Rows) {
     }
 }
 
-function Show-Cautions([string[]]$Chosen) {
+function Show-Cautions([string[]]$Chosen, [string]$Here) {
     Write-Host ''
     Write-Host '알아 둘 것' -ForegroundColor Yellow
     $places = @{ claude = '.claude'; opencode = '.config\opencode'; codex = '.codex'; copilot = '.copilot'; antigravity = '.gemini' }
@@ -632,7 +632,8 @@ function Start-Install {
     $versions = (Get-SourceText 'install/versions.json') | ConvertFrom-Json
     $rows = @(Get-Plan $Chosen $extra $versions)
     Show-Plan $rows
-    Show-Cautions $Chosen
+    $here = if ($Source) { $Source } else { Join-Path $Folder 'AIGenEnv' }
+    Show-Cautions $Chosen $here
     if (-not $Yes -and (Read-Host "`n이대로 설치할까요? (y/n)") -ne 'y') { Write-Host '아무것도 설치하지 않았습니다.'; return }
 
     $results = @{}
@@ -643,7 +644,6 @@ function Start-Install {
         Update-Path
     }
     $env:NODE_OPTIONS = '--use-system-ca'
-    $here = if ($Source) { $Source } else { Join-Path $Folder 'AIGenEnv' }
     $mine = [ordered]@{
         aigenenv    = { Install-AIGenEnv }
         antigravity = { Install-Antigravity }
