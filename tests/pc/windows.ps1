@@ -70,6 +70,7 @@ if (-not $NoWinget) { Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inn
 Write-Host '::group::install again'
 $warnings = Install-All
 Write-Host '::endgroup::'
+Assert-That 'the menu icon' (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk'))
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
 
 if ('codex' -in $Agents) {
@@ -101,6 +102,7 @@ Assert-That 'coding agents (the table above)' ((Test-Path "$run\ended.txt") -and
 Write-Host '::group::uninstall'
 & ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
 Write-Host '::endgroup::'
+Assert-That 'uninstall: the menu icon' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')))
 Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))
 Assert-That 'uninstall: Windows account' (-not (Get-LocalUser -Name 'srt-sandbox' -ErrorAction SilentlyContinue))
 Assert-That 'uninstall: managed settings' (-not (Test-Path "$env:ProgramFiles\GitHubCopilot\managed-settings.json"))

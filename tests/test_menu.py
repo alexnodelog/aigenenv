@@ -1,0 +1,65 @@
+"""The desktop menu: what a person answers, and what it does with that."""
+
+import sys
+
+import menu
+import pc
+import pytest
+import shortcut
+from test_set_up_project import home, repo, set_up  # noqa: F401  (the fixtures)
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    def give(*lines: str) -> None:
+        left = iter(lines)
+        monkeypatch.setattr("builtins.input", lambda _="": next(left))
+    return give
+
+
+@pytest.fixture
+def runs(monkeypatch):
+    started = []
+    monkeypatch.setattr(menu, "run", started.append)
+    monkeypatch.setattr(menu, "installed_agents", lambda: ["claude", "codex"])
+    return started
+
+
+def test_a_new_project_goes_beside_aigenenv(answers, runs, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(pc, "AIGENENV", tmp_path / "AIGenEnv")
+    (tmp_path / "taken").mkdir()
+    answers("1", "내 앱", "../x", "taken", "my-app", "9", "2", "4")
+    menu.main()
+    assert [(each.project, each.agent) for each in runs] == [(str(tmp_path / "my-app"), "codex")]
+    assert "이미 있습니다" in capsys.readouterr().out
+
+
+def test_a_project_changes_its_agent(answers, runs, repo, home):  # noqa: F811
+    set_up(repo, "--agent", "claude")
+    answers("2", "1", "1", "")
+    menu.main()
+    assert [(each.project, each.agent) for each in runs] == [(str(repo), "codex")]
+
+
+def test_enter_goes_back_and_nothing_runs(answers, runs, repo, home):  # noqa: F811
+    set_up(repo, "--agent", "claude")
+    answers("1", "", "2", "", "2", "1", "", "x", "")
+    menu.main()
+    assert runs == []
+
+
+def test_an_error_does_not_close_the_window(answers, monkeypatch, capsys):
+    def fails() -> None:
+        raise pc.SetupError("커밋하지 않은 변경이 있습니다.")
+
+    monkeypatch.setitem(menu.WORK, "새 프로젝트 만들기", fails)
+    answers("1", "4")
+    menu.main()
+    assert "오류: 커밋하지 않은 변경이 있습니다." in capsys.readouterr().out
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="a .desktop file")
+def test_the_icon_runs_the_menu(tmp_path, monkeypatch):
+    monkeypatch.setattr(shortcut, "desktop", lambda: tmp_path)
+    file = shortcut.make_link("AIGenEnv", tmp_path / "menu.py", [])
+    assert f'"{tmp_path / "menu.py"}"\n' in file.read_text()

@@ -333,6 +333,15 @@ def try_panel(agent: str, folder: Path) -> list[tuple[str, str]]:
     return judge(talk)
 
 
+def try_menu() -> list[tuple[str, str]]:
+    """The desktop menu makes a project beside AIGenEnv, and an icon for it. A name and an e-mail, in case git has none."""
+    name = "menu-app"
+    answers = "\n".join(["1", name, "1", "y", "Test", "test@example.invalid", "", ""])
+    ended = subprocess.run([*UV, str(ROOT / "hosts/menu.py")], input=answers, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    made = (ROOT.parent / name / ".aigenenv/project.json").is_file() and "준비가 끝났습니다" in ended.stdout
+    return [("the desktop menu makes a project", "" if made else ended.stdout + ended.stderr)]
+
+
 def try_change(folder: Path) -> list[tuple[str, str]]:
     """One project goes from Claude Code to Codex and back."""
     repo = folder / "fence-changed"
@@ -498,6 +507,7 @@ def main() -> int:
     results = {agent: try_agent(agent, asked.folder) + try_panel(agent, asked.folder) + try_elsewhere(agent, asked.folder) + try_leaving(agent, asked.folder) + try_changed(agent, asked.folder) + try_refusals(agent, asked.folder) for agent in asked.agents.split(",")}
     if {"claude", "codex"} <= results.keys():
         results["codex"] += try_change(asked.folder)
+    results[next(iter(results))] += try_menu()
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -41,6 +41,7 @@ for name in claude opencode codex copilot uv pre-commit pnpm age; do check "$nam
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
+check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
 check "uninstall: programs" test ! -e /opt/aigenenv
 check "uninstall: managed settings" test ! -e /etc/codex/requirements.toml
 

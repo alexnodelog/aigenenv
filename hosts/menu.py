@@ -1,0 +1,141 @@
+"""The AIGenEnv desktop icon: makes a project, changes its coding agent, or installs more, without typing a command.
+
+    uv run --no-project <AIGenEnv>/hosts/menu.py [--make-shortcut]
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pc
+import shortcut
+import start
+from set_up_project import HOSTS, load_project, parse, run
+
+NAME = "AIGenEnv"
+
+
+def choose(question: str, answers: list[str]) -> int | None:
+    """The place of the chosen answer in the list. Enter alone goes back."""
+    print(f"\n{question}")
+    for number, answer in enumerate(answers, 1):
+        print(f"  {number}. {answer}")
+    while True:
+        text = input("번호 (그냥 Enter: 뒤로): ").strip()
+        if not text:
+            return None
+        if text.isascii() and text.isdigit() and 1 <= int(text) <= len(answers):
+            return int(text) - 1
+        print(f"1부터 {len(answers)}까지의 번호를 적으세요.")
+
+
+def installed_agents() -> list[str]:
+    """Those the install script put here. VS Code brings a "copilot" of its own, which is another program."""
+    found = [name for name in HOSTS if shutil.which(name, path=str(pc.AGENT_PROGRAMS))]
+    try:
+        start.find_program("agy")
+    except pc.SetupError:
+        return found
+    return [*found, "antigravity"]
+
+
+def projects() -> list[Path]:
+    """The projects set up on this PC whose folder is still there."""
+    repos = []
+    for file in sorted((pc.PRIVATE / "projects").glob("*/here.json")):
+        try:
+            repo = Path(json.loads(file.read_text(encoding="utf-8"))["repo"])
+        except (ValueError, KeyError):
+            continue
+        if (repo / ".aigenenv" / "project.json").is_file():
+            repos.append(repo)
+    return sorted(repos, key=lambda repo: repo.name.lower())
+
+
+def choose_agent(question: str, agents: list[str]) -> str | None:
+    if not agents:
+        print("\n쓸 수 있는 다른 코딩 에이전트가 없습니다. 처음 메뉴의 3번으로 설치하세요.")
+        return None
+    chosen = choose(question, [HOSTS[name].NAME for name in agents])
+    return None if chosen is None else agents[chosen]
+
+
+def new_project() -> None:
+    folder = pc.AIGENENV.parent
+    print(f"\n{folder} 안에 프로젝트 폴더를 만듭니다.")
+    while True:
+        name = input("프로젝트 이름 (영어, 숫자, -, _ / 그냥 Enter: 뒤로): ").strip()
+        if not name:
+            return
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+            print("영어 글자나 숫자로 시작하고, 빈칸 없이 적으세요. 예: my-app")
+        elif (folder / name).exists():
+            print("같은 이름의 폴더가 이미 있습니다. 다른 이름을 적으세요.")
+        else:
+            break
+    agent = choose_agent("어떤 코딩 에이전트로 시작할까요? 나중에 바꿀 수 있습니다.", installed_agents())
+    if agent:
+        run(parse([str(folder / name), "--agent", agent]))
+
+
+def change_agent() -> None:
+    repos = projects()
+    if not repos:
+        print("\n이 PC에 준비한 프로젝트가 없습니다. 1번으로 먼저 만드세요.")
+        return
+    now = [load_project(repo).agent for repo in repos]
+    chosen = choose("어느 프로젝트인가요?", [f"{repo.name} (지금 {HOSTS[agent].NAME})" for repo, agent in zip(repos, now, strict=True)])
+    if chosen is None:
+        return
+    agent = choose_agent("어떤 코딩 에이전트로 바꿀까요?", [name for name in installed_agents() if name != now[chosen]])
+    if agent:
+        run(parse([str(repos[chosen]), "--agent", agent]))
+        print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
+
+
+def install_more() -> None:
+    print("\n설치된 것은 그대로 두고, 고른 것 가운데 없는 것만 설치합니다.")
+    script = pc.AIGENENV / "install" / ("windows.ps1" if pc.WINDOWS else "macos.sh" if pc.MACOS else "linux.sh")
+    if pc.WINDOWS:
+        source = str(pc.AIGENENV).replace("'", "''")
+        # The text of the script, not its file: the execution policy blocks a .ps1 file.
+        code = f"$s = '{source}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\"))) -Source $s"
+        command = [shutil.which("powershell.exe") or "powershell.exe", "-NoProfile", "-Command", code]
+    else:
+        command = ["bash", str(script), "--source", str(pc.AIGENENV)]
+    subprocess.run(command, check=False)
+
+
+WORK = {
+    "새 프로젝트 만들기": new_project,
+    "프로젝트의 코딩 에이전트 바꾸기": change_agent,
+    "코딩 에이전트나 도구 더 설치하기": install_more,
+}
+
+
+def main() -> None:
+    print("하던 프로젝트를 이어서 하려면 이 창을 닫고, 바탕 화면에서 그 프로젝트의 바로가기를 여세요.")
+    while True:
+        chosen = choose("무엇을 할까요?", [*WORK, "닫기"])
+        if chosen is None or chosen == len(WORK):
+            return
+        try:
+            list(WORK.values())[chosen]()
+        except (pc.SetupError, OSError) as error:
+            print(f"오류: {error}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--make-shortcut"]:
+        try:
+            print(shortcut.make_link(NAME, Path(__file__).resolve(), []))
+        except (pc.SetupError, OSError) as error:
+            sys.exit(f"오류: {error}")
+    else:
+        try:
+            main()
+        except (EOFError, KeyboardInterrupt):
+            pass
