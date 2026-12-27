@@ -229,11 +229,66 @@ In the publish job, after the artifacts are downloaded into `out/`:
   `mobile`), the job ends here, at a draft only people with write access can see. The human
   tries it and publishes it (§10). For any other archetype that attaches files, the last line
   of the step is `gh release edit "$TAG" --draft=false`.
-- `notes.md` comes from the approved version proposal (§9). Write it into an artifact of
-  the gate job, or check out the tag to read it.
+- `notes.md` comes from the approved version proposal (§9), with the check lines §5a adds.
 - If a release for the tag already exists as a draft (a resumed run, §9), skip
   `gh release create` and upload only the files it lacks. If it is already published,
   stop: nothing is attached or replaced after publishing.
+
+## 5a. Check results files (rule §5.4)
+
+The publish job runs no project code, so the files are made before it.
+
+1. Every check step in `release.yml` runs through the script, which notes in `results/` what ran
+   and how it ended. The step fails when the check fails.
+
+   ```yaml
+   - run: python3 .aigenenv/scripts/check_results.py run "unit tests" --version "uv run pytest --version" -- uv run pytest --junitxml=results/unit.xml
+   - if: always()
+     uses: actions/upload-artifact@<sha> # <tag>
+     with:
+       name: results-<job>-<os>
+       path: results/
+   ```
+
+   The check's own report goes to `results/` too: pytest `--junitxml`, Vitest and Playwright
+   `junit`, coverage JSON (Vitest: `json-summary`), osv-scanner `--format json --all-packages`
+   (without `--all-packages` it lists only vulnerable packages), axe results.
+2. A job of its own turns them into the two files and adds the `## Checks` lines to the notes:
+
+   ```yaml
+   results:
+     needs: [gate]          # plus every build and check job
+     runs-on: ubuntu-24.04
+     permissions:
+       contents: read
+     steps:
+       - uses: actions/checkout@<sha> # <tag>
+         with:
+           persist-credentials: false
+       # write notes.md here (§9)
+       - uses: actions/download-artifact@<sha> # <tag>
+         with:
+           pattern: results-*
+           path: results
+       - run: python3 .aigenenv/scripts/check_results.py collect results --out out --notes notes.md
+       - uses: actions/upload-artifact@<sha> # <tag>
+         with:
+           name: check-results
+           path: out/
+       - uses: actions/upload-artifact@<sha> # <tag>
+         with:
+           name: results-notes
+           path: notes.md
+   ```
+
+3. `publish` also needs `results`. Its download into `out/` (§4) takes `pattern: "!results-*"`,
+   so the raw reports are not attached. A second download, `name: results-notes` with
+   `path: .`, brings `notes.md`.
+
+- The requirement number of a test comes from its name (`test_R3_...`, `R3: ...`) or from
+  `record_property("requirement", "R3")`. A pytest marker does not reach the report.
+- An archetype without downloaded files runs the same `gh release create` with these two files
+  only, then `gh release edit "$TAG" --draft=false`.
 
 ## 6. `.github/dependabot.yml` (rule §1, §4.4)
 

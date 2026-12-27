@@ -196,7 +196,7 @@ Run in `ci.yml` on every push and pull request, before the archetype's checks:
   a directory or pattern entry is PROHIBITED.
 - osv-scanner over every lockfile in the repository, failing on any known vulnerability.
   An ignore is an entry in `osv-scanner.toml` with the advisory ID, the reason, and an
-  `ignoreUntil` date no more than 90 days ahead; it is reviewed when it expires.
+  `effectiveUntil` date no more than 90 days ahead; it is reviewed when it expires.
 
 Both workflows check out with `fetch-depth: 0`, which brings every branch and tag; a
 shallow checkout makes "full history" a lie.
@@ -242,6 +242,20 @@ For every archetype:
 - At production security level (`GLOBAL_RULES.md` §11), the release job runs Syft over the
   tagged checkout and attaches `sbom.cdx.json` to the release, listed in `SHA256SUMS` where
   the archetype writes one.
+- Every release attaches `check-results.json` and `check-results.md`, the same content as data
+  and as text, written by `release.yml` from the checks it ran on the tag (§5.3 and the
+  archetype's list). They record: the tag, commit SHA, run time and run URL; the runner's OS
+  label and the language and package-manager versions; the SHA-256 of each lockfile; for each
+  check, the tool, its version, the command and the result; every test by name with its
+  requirement number, result and, when skipped, the reason; coverage, total and per file; the
+  lockfiles and package count osv-scanner scanned; every ignore and suppression in force
+  (osv-scanner, Gitleaks allowlist, zizmor, lint) with its location and reason; the pages and
+  standard axe checked with violation and incomplete counts; and, at production level, the
+  SHA-256 of `sbom.cdx.json`. They never copy log output or environment values, and paths are
+  relative to the repository: GitHub masks secrets in run logs but not in an attached file.
+  Both are listed in `SHA256SUMS` where the archetype writes one. The release notes end with a
+  `Checks` section, one line per check, taken from these files. An archetype that publishes no
+  files still creates a release at the tag holding the notes and these two files.
 
 ### 5.5 CI
 
@@ -317,3 +331,4 @@ Release:
 - [ ] Downloaded files: `SHA256SUMS` attached and the download check passed before publishing
 - [ ] Desktop and mobile: the human installed the file from the draft (§5.4) and published it;
       the notes name each OS no person tried
+- [ ] `check-results.json` and `check-results.md` attached, with no log output or environment values

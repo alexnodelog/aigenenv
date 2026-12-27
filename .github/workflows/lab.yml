@@ -1,0 +1,61 @@
+# Experiments on this branch only. They change nothing in AIGenEnv.
+name: lab
+on: { push: { branches: [claude/onoff-test], paths: ["lab/**", ".github/workflows/lab.yml"] } }
+permissions: {}
+jobs:
+  copilot:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: ./lab/windows.ps1 -Checkout $env:GITHUB_WORKSPACE
+      - if: runner.os != 'Windows'
+        run: bash lab/unix.sh "$GITHUB_WORKSPACE"
+  # The release files as skill ci-setup §5a says, without a release.
+  checks:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, ubuntu-24.04, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: pipx install uv==0.11.32
+      - run: python3 scripts/check_results.py run "unit tests" --version "uv --version" -- uv run --no-project --python 3.13 --with pytest==9.2.0 pytest tests/test_check_results.py --junitxml=results/unit.xml
+      - if: always()
+        uses: actions/upload-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { name: "results-checks-${{ matrix.os }}", path: results/ }
+      - run: echo an-installer > "app-${{ runner.os }}.bin"
+        shell: bash
+      - uses: actions/upload-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { name: "app-${{ matrix.os }}", path: "app-*.bin" }
+  results:
+    needs: [checks]
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: echo "Notes of the version" > notes.md
+      - uses: actions/download-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { pattern: "results-*", path: results }
+      - run: python3 scripts/check_results.py collect results --out out --notes notes.md
+      - uses: actions/upload-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { name: check-results, path: out/ }
+      - uses: actions/upload-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { name: results-notes, path: notes.md }
+  publish:
+    needs: [checks, results]
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    steps:
+      - uses: actions/download-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { path: out, merge-multiple: true, pattern: "!results-*" }
+      - uses: actions/download-artifact@ # {"message":"GitHub access to this repository is not enabled for this session. If this is the new name of a repository that this session has, use the old name. For any other repository: If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}
+        with: { name: results-notes, path: . }
+      - run: |
+          cd out && sha256sum -- * && cd .. && cat notes.md && head -40 out/check-results.md
