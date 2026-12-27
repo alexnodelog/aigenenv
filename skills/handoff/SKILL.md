@@ -199,6 +199,8 @@ At the start of Standard work, or whenever §6.1 fails:
    changes.
 2. Report every difference to the human. Change nothing — not `state.md`, not the tree.
    Uncommitted changes stay exactly as they are.
+   One difference is expected and needs no question: the set-up command of `project-setup`
+   has just run (its §8 says when).
 3. Approvals and the human's answers are never reconstructed from git history or file
    contents. A missing one is asked for again.
 4. Update `state.md` only after the human has decided, and record the decision under
