@@ -1,11 +1,14 @@
 import re, sys
 from pathlib import Path
-root = Path(sys.argv[1]); seen = 0
-for f in sorted(root.rglob("*.js")):
-    if f.stat().st_size < 2000: continue
-    t = f.read_text(encoding="utf-8", errors="replace")
-    for w in ("chat.agent.sandbox.allowUnsandboxedCommands", "sandbox.allowUnsandboxedCommands", "allowUnsandboxedCommands", "allowBypass", "COPILOT_HOME", "copilotHome"):
-        last = -5000
-        for n, m in enumerate(re.finditer(re.escape(w), t)):
-            if m.start() - last < 700 or n > 14: continue
-            last = m.start(); print(f"@@ {f.relative_to(root)} {w} {m.start()}\n{t[max(0, m.start()-450):m.start()+650]!r}")
+root = Path(sys.argv[1])
+def show(f, w, before, after, most):
+    t = (root / f).read_text(encoding="utf-8", errors="replace"); last = -9999; n = 0
+    for m in re.finditer(w, t):
+        if m.start() - last < after or n >= most: continue
+        last = m.start(); n += 1; print(f"@@ {f} {w} {m.start()}\n{t[max(0, m.start()-before):m.start()+after]!r}")
+A, S = "out/vs/platform/agentHost/node/agentHostMain.js", "out/vs/sessions/sessions.desktop.main.js"
+show(A, r"sandboxConfig", 700, 900, 12)
+show(A, r"sandboxBySource", 500, 900, 8)
+show(A, r"ignoreUserSettings|skipUserSettings|settingsSources|loadUserSettings", 300, 500, 5)
+show(S, r"sandboxBySource", 900, 1300, 8)
+show(S, r"chat\.agent\.sandbox\.network\.allowedDomains", 500, 600, 4)
