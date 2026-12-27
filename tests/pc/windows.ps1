@@ -70,7 +70,8 @@ if (-not $NoWinget) { Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inn
 Write-Host '::group::install again'
 $warnings = Install-All
 Write-Host '::endgroup::'
-Assert-That 'the menu icon' (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk'))
+# Without winget VS Code fails, and then the script asks to run it again instead of making the icon.
+Assert-That 'the menu icon' ((Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')) -ne [bool]$NoWinget)
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
 
 if ('codex' -in $Agents) {

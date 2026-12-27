@@ -126,6 +126,12 @@ without asking anyone.
    three uses with their meanings as its choices, and says that a tool for the human's own
    job is work, not personal: some free hosting forbids work use, and a project recorded
    as personal may be placed on it.
+   Before the first question, tell the human in a few plain sentences: this step decides what
+   to build and nothing is built yet; they answer with a letter or in their own words, and
+   "모르겠어요" is an answer too; the topics still to settle, by name; and that it ends with a
+   document they approve. Later, when a topic is settled, name the topics that are left.
+   Never promise a number of questions, and never leave out a question that matters to keep
+   the list short: a first-time user may need more of them.
 2. Ask one question at a time, from the open questions whose answer does not depend on
    another open one. Among those, ask first about data, sensitive personal data, and
    anything with an effect outside the product; then the rest. A question that depends on
@@ -145,6 +151,11 @@ without asking anyone.
    is given only when it rests on something stated — the code, the project rules, an earlier
    answer — and says what. A question only the human can know the answer to — who the users
    are, what they do today, what they want — gets choices but no suggestion.
+
+   A detail whose answer follows from an earlier one, or that has only one sensible answer —
+   an empty file counts as 0, cancelling a file choice changes nothing — is not a question.
+   Write it into `PRD.md`, and tell the human with the next question: "이렇게 정했습니다.
+   다르면 말씀해 주세요."
 3. Write each answer into `PRD.md` as soon as it is given, and remove the question. The
    session may end at any point.
 4. When the human cannot or will not answer, the item goes to `## Out of scope` marked

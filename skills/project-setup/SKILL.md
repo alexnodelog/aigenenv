@@ -160,7 +160,7 @@ fail until the first task has made the project's configuration files; the first 
 Then `uv run .aigenenv/scripts/build_entry.py`, and commit `.aigenenv/entry.md`, the entry
 file and `DECISIONS.md` together: `docs(decisions): add ADR-NNNN <archetype>`.
 
-Set `state.md` `## Next` with skill `handoff` to `Start orchestrate in a new session`, with
+Set `state.md` `## Next` with skill `handoff` to `Run project-setup §8, then orchestrate`, with
 `Waiting on: the human runs the set-up command`. Then show the human the command: the first
 line in `.aigenenv/setup-command.local.md`, with `--archetype <name>` and, if any,
 `--modules <a,b>` added. For an own rule, `--own-rule <project>` instead of both. Say:
@@ -214,7 +214,11 @@ unexplained. Uncommitted work is the human's to keep or drop. Then do what `stat
 
 ## 8. After the command
 
-In the session that starts after it, before any other work:
+In the session that starts after it, before any other work. `state.md` is one step behind
+here: it still waits for the command, and the command made a commit of its own. When
+`.aigenenv/project.json` holds what the command was to set, and that commit is the only
+difference between `state.md` and git, tell the human that the command took effect, correct
+`state.md` and go on. With any other difference, stop and ask, as skill `handoff` says.
 
 1. `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`, and the archetype's rule is
    in this session's context: name its first heading.
