@@ -158,6 +158,7 @@ def copied_files(project: pc.Project) -> dict[str, str]:
 def command_file(project: pc.Project) -> str:
     """The skill project-setup shows these to the human; a fenced session cannot find AIGenEnv by itself."""
     script = Path(__file__).resolve().as_posix()
+    mode = "" if project.isolated else " --not-isolated"
     if pc.WINDOWS:
         install = (f"$s = '{pc.AIGENENV}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\")))"
                    f" -Source $s -Agents {project.agent} -Tools <tools>")
@@ -166,7 +167,7 @@ def command_file(project: pc.Project) -> str:
         install = f'bash "{pc.AIGENENV}/install/{name}" --source "{pc.AIGENENV}" --agents {project.agent} --tools <tools>'
     return f"""# Set up, switch or update this project
 
-uv run --no-project "{script}" "{project.repo.as_posix()}"
+uv run --no-project "{script}" "{project.repo.as_posix()}"{mode}
 
 # Install more tools on this PC
 
@@ -188,6 +189,10 @@ def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
     host = HOSTS[project.agent]
     files = {TIERS: tiers, COMMAND: command_file(project), **reference_files(project)}
     files |= {name: as_text(value) for name, value in host.files(project).items()}
+    if not project.isolated:
+        # The install script gives every agent of the PC this skill. Without the script it comes with the project.
+        files |= {f"{host.SKILLS}/project-setup/{file.name}": file.read_text(encoding="utf-8")
+                  for file in sorted((pc.AIGENENV / "skills" / "project-setup").glob("*.md"))}
     if host.MODEL_PER_FILE:
         for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
             for definition in per_tier(read_definition(source), read_tiers(tiers)):

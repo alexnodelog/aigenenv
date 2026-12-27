@@ -22,6 +22,7 @@ def runs(monkeypatch):
     started = []
     monkeypatch.setattr(menu, "run", started.append)
     monkeypatch.setattr(menu, "installed_agents", lambda: ["claude", "codex"])
+    monkeypatch.setattr(menu.fence, "problem", lambda _agent: "")
     return started
 
 
@@ -39,6 +40,14 @@ def test_a_project_changes_its_agent(answers, runs, repo, home):  # noqa: F811
     answers("2", "1", "1", "")
     menu.main()
     assert [(each.project, each.agent) for each in runs] == [(str(repo), "codex")]
+
+
+def test_without_the_fence_the_human_decides(answers, runs, tmp_path, monkeypatch):
+    monkeypatch.setattr(pc, "AIGENENV", tmp_path / "AIGenEnv")
+    monkeypatch.setattr(menu.fence, "problem", lambda _agent: "격리 장치가 없습니다.")
+    answers("1", "first", "1", "1", "1", "second", "1", "2", "4")
+    menu.main()
+    assert [(each.project, each.not_isolated) for each in runs] == [(str(tmp_path / "second"), True)]
 
 
 def test_enter_goes_back_and_nothing_runs(answers, runs, repo, home):  # noqa: F811

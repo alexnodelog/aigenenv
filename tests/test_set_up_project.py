@@ -174,6 +174,19 @@ def test_no_fence_stops_unless_the_human_chose_that(repo, monkeypatch):
 
 
 @pytest.mark.parametrize("agent", AGENTS)
+def test_without_the_install_script_the_project_brings_what_it_needs(repo, home, tmp_path, monkeypatch, agent):
+    monkeypatch.setattr(pc, "PROGRAMS", tmp_path / "missing")
+    set_up(repo, "--agent", agent, "--not-isolated")
+    skill = f"{setup.HOSTS[agent].SKILLS}/project-setup/SKILL.md"
+    assert (repo / skill).is_file() and f"/{skill}" in (repo / ".gitignore").read_text(encoding="utf-8")
+    assert "UV_PYTHON_DOWNLOADS" not in pc.start_environment(setup.load_project(repo))
+    assert "--not-isolated" in (repo / setup.COMMAND).read_text(encoding="utf-8")
+    monkeypatch.setattr(fence, "problem", lambda agent: "")
+    set_up(repo, "--agent", agent)
+    assert not (repo / skill).exists()
+
+
+@pytest.mark.parametrize("agent", AGENTS)
 def test_windows_settings_are_made(repo, home, tmp_path, monkeypatch, agent):
     monkeypatch.setattr(pc, "WINDOWS", True)
     monkeypatch.setattr(pc, "SYSTEM_PROGRAMS", [tmp_path / "Program Files"])

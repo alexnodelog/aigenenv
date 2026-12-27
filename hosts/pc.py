@@ -111,16 +111,17 @@ class Project:
 def tool_environment(project: Project) -> dict[str, str]:
     """Places the package managers use inside the fence, where the user's folder is closed."""
     cache = project.repo / ".aigenenv" / "cache"
+    # Without the install script there is no Python of ours, and uv gets its own.
+    python = {"UV_PYTHON_INSTALL_DIR": PROGRAMS / "python", "UV_PYTHON_DOWNLOADS": "never"}
     environment = {
-        "UV_PYTHON_INSTALL_DIR": PROGRAMS / "python",
-        "UV_PYTHON_DOWNLOADS": "never",
+        **(python if project.isolated or (PROGRAMS / "python").is_dir() else {}),
         "UV_CACHE_DIR": cache / "uv",
         "UV_SYSTEM_CERTS": "true",
         "PNPM_HOME": cache / "pnpm-home",
         "pnpm_config_store_dir": cache / "pnpm-store",
         "PLAYWRIGHT_BROWSERS_PATH": cache / "playwright",
     }
-    if MACOS:
+    if MACOS and project.isolated:
         # There a closed .gitconfig is an error to git, not a missing file.
         environment["GIT_CONFIG_GLOBAL"] = FENCED_GIT_CONFIG
     return {name: str(value) for name, value in environment.items()}
@@ -133,14 +134,14 @@ def start_environment(project: Project) -> dict[str, str]:
         "AIGENENV_WORKTREES": project.worktrees.as_posix(),
         "NODE_OPTIONS": "--use-system-ca",
     }
-    if WINDOWS or MACOS:
+    if project.isolated and (WINDOWS or MACOS):
         # The system's own check of certificates does not work inside srt's fence.
         environment |= {
             "GIT_SSL_CAINFO": str(CERTIFICATES),
             "SSL_CERT_FILE": str(CERTIFICATES),
             "NODE_EXTRA_CA_CERTS": str(CERTIFICATES),
         }
-    if WINDOWS and project.agent == "claude":
+    if WINDOWS and project.isolated and project.agent == "claude":
         # Claude Code itself reads the system's certificates, and warns in red about two of Windows' own in this
         # file. Its commands still get the file: the shell wrapper sets the name inside the fence.
         del environment["NODE_EXTRA_CA_CERTS"]

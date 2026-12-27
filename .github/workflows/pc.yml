@@ -36,6 +36,28 @@ jobs:
         shell: bash
         run: bash tests/pc/unix.sh "$GITHUB_WORKSPACE"
 
+  # Without the install script: Git, uv and Claude Code only, no administrator rights and no fence.
+  light:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.32
+          enable-cache: false
+      # The version in install/versions.json.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.354
+      - run: uv run --no-project --managed-python tests/pc/try_light.py ${{ runner.os == 'Windows' && 'C:/light' || '/tmp/light' }}
+
   # The document, search and window parts that the rules choose.
   parts:
     strategy:

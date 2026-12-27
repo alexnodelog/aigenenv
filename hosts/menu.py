@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import fence
 import pc
 import shortcut
 import start
@@ -33,8 +34,9 @@ def choose(question: str, answers: list[str]) -> int | None:
 
 
 def installed_agents() -> list[str]:
-    """Those the install script put here. VS Code brings a "copilot" of its own, which is another program."""
-    found = [name for name in HOSTS if shutil.which(name, path=str(pc.AGENT_PROGRAMS))]
+    """Those the install script put here, when it ran. VS Code brings a "copilot" of its own, which is another program."""
+    ours = str(pc.AGENT_PROGRAMS) if pc.AGENT_PROGRAMS.is_dir() else None  # None: the PC's own Path
+    found = [name for name in HOSTS if shutil.which(name, path=ours)]
     try:
         start.find_program("agy")
     except pc.SetupError:
@@ -63,6 +65,19 @@ def choose_agent(question: str, agents: list[str]) -> str | None:
     return None if chosen is None else agents[chosen]
 
 
+def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
+    """Runs the set-up. Where the fence cannot run, the human says first whether to go on without it."""
+    reason = "" if not_isolated else fence.problem(agent)
+    if reason:
+        print(f"\n이 PC에서는 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}")
+        chosen = choose("어떻게 할까요?", ["지금은 만들지 않고 돌아가기 (처음 메뉴의 3번으로 격리까지 설치할 수 있습니다)",
+                                    "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 에이전트가 명령마다 승인을 묻습니다)"])
+        if chosen != 1:
+            return False
+    run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))
+    return True
+
+
 def new_project() -> None:
     folder = pc.AIGENENV.parent
     print(f"\n{folder} 안에 프로젝트 폴더를 만듭니다.")
@@ -78,7 +93,7 @@ def new_project() -> None:
             break
     agent = choose_agent("어떤 코딩 에이전트로 시작할까요? 나중에 바꿀 수 있습니다.", installed_agents())
     if agent:
-        run(parse([str(folder / name), "--agent", agent]))
+        prepare(folder / name, agent)
 
 
 def change_agent() -> None:
@@ -91,8 +106,8 @@ def change_agent() -> None:
     if chosen is None:
         return
     agent = choose_agent("어떤 코딩 에이전트로 바꿀까요?", [name for name in installed_agents() if name != now[chosen]])
-    if agent:
-        run(parse([str(repos[chosen]), "--agent", agent]))
+    # A project that already goes without the fence stays so. The question is for the others.
+    if agent and prepare(repos[chosen], agent, not_isolated=not load_project(repos[chosen]).isolated):
         print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
 
 
