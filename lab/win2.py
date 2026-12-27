@@ -28,7 +28,7 @@ for agent, steps in (("copilot", [["chat", "workbench.action.chat.open", {"query
             if s.name not in done and s.suffix != ".jpg" and not WIN: done.add(s.name); subprocess.run(["import", "-window", "root", "-resize", "70%", "-colors", "48", "-quality", "45", out / (s.name + ".jpg")])
         time.sleep(0.5)
     print("###", agent, (out / "result.json").read_text() if (out / "result.json").exists() else "no result")
-    data = project.private / "vscode"; print("SETTINGS", (data / "User/settings.json").read_text()[:1500])
+    data = project.private / "vscode"; data = data if data.is_dir() else Path.home() / ".config/Code"; print("SETTINGS", (data / "User/settings.json").read_text()[:1500] if (data / "User/settings.json").is_file() else None)
     for f in data.rglob("*"):
         if f.is_file() and f.stat().st_size < 3e6 and f.name != "settings.json":
             text = f.read_bytes().decode("utf-8", "replace")
