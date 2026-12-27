@@ -3,30 +3,16 @@ name: lab
 on: { push: { branches: [claude/onoff-test], paths: ["lab/**", ".github/workflows/lab.yml"] } }
 permissions: {}
 jobs:
-  agy:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, ubuntu-24.04]
+  copilot:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, macos-15] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
+    timeout-minutes: 40
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - if: runner.os == 'Windows'
         shell: powershell
-        run: |
-          & ([scriptblock]::Create((Invoke-RestMethod 'https://antigravity.google/cli/install.ps1')))
-          $env:PYTHONIOENCODING = 'utf-8'
-          python lab/try_agy.py
+        run: ./lab/windows.ps1 -Checkout $env:GITHUB_WORKSPACE
       - if: runner.os != 'Windows'
-        run: |
-          sudo apt-get install -y -qq bubblewrap socat > /dev/null
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo mkdir -p /srv/work && sudo chown "$USER" /srv/work
-          curl -fsSL --proto '=https' -o "$RUNNER_TEMP/agy.sh" https://antigravity.google/cli/install.sh && bash "$RUNNER_TEMP/agy.sh"
-          sudo mkdir -p /opt/bin-no-node && for d in /usr/bin /bin; do for f in $d/*; do case "$f" in */node|*/nodejs|*/npm|*/npx) ;; *) sudo ln -sf "$f" /opt/bin-no-node/ ;; esac; done; done
-          python3 lab/try_agy.py
+        run: bash lab/unix.sh "$GITHUB_WORKSPACE"
