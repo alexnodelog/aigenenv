@@ -89,8 +89,7 @@ New-Item -ItemType Directory -Force -Path $run | Out-Null
 set GITHUB_STEP_SUMMARY=$run\summary.md
 whoami /groups | findstr /C:"S-1-5-32-544" > $run\administrators.txt
 uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -join ',') > $run\output.txt 2>&1
-echo %ERRORLEVEL%> $run\ended.new
-ren $run\ended.new ended.txt
+>$run\ended.txt echo %ERRORLEVEL%
 "@)
 & runas.exe /trustlevel:0x20000 "cmd.exe /c $run\try.cmd" | Out-Host
 for ($i = 0; $i -lt 540 -and -not (Test-Path "$run\ended.txt"); $i++) { Start-Sleep 5 }
