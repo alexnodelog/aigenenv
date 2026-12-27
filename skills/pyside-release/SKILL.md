@@ -10,7 +10,7 @@ Procedures for `rules/pc-app-python.md` §2 and §5. `<app>` is the package name
 
 ## 1. Check the prerequisites (rule §2)
 
-Run the check for the OS before any build. A failing check stops the build; install the
+Run the check for the OS before the first test run and before any build: without `libegl1` pytest does not even start. A failing check stops the build; install the
 item, then check again.
 
 | OS | Install | Check |
@@ -86,7 +86,8 @@ if sys.platform == "darwin":
 ```
 
 - The argument of `copy_metadata` is the `name` in `pyproject.toml`, when it differs from
-  `<app>`. The project needs a `[build-system]`, so that `uv sync` installs it as a package.
+  `<app>`. The project needs a `[build-system]`, so that `uv sync` installs it as a package: `uv_build`, with the
+  version range `uv init --package` writes.
 - `.gitignore` has `build/` and `dist/`, and MUST NOT match `installer/<app>.spec`: check with
   `git check-ignore -v installer/<app>.spec`, which prints nothing.
 
@@ -116,9 +117,9 @@ import sys
 def prepare_process() -> None:
     """Undo what the built app's launcher changes. Does nothing under `uv run`."""
     if sys.stdout is None:
-        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115 — open for the whole run
     if sys.stderr is None:
-        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115 — open for the whole run
     if sys.platform == "linux" and getattr(sys, "frozen", False):
         original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
         if original is None:

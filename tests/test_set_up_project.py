@@ -159,3 +159,26 @@ def test_reference_for_an_own_rule_goes_away_with_an_archetype(repo):
     set_up(repo, "--archetype", "web-python")
     assert not reference.exists()
     assert status(repo) == ""
+
+
+def test_every_skill_a_module_brings_exists():
+    names = [name for skills in setup.SKILLS_FOR.values() for name in skills]
+    assert [name for name in names if not (setup.pc.AIGENENV / "skills" / name / "SKILL.md").is_file()] == []
+
+
+def test_docgen_brings_its_skills_and_ai_api(repo):
+    set_up(repo, "--agent", "claude", "--archetype", "pc-app-python", "--modules", "docgen")
+    assert "rules/module-ai-api.md" in json.loads((repo / setup.RECORD).read_text())["rules"]
+    assert {f".claude/skills/{name}/SKILL.md" for name in setup.SKILLS_FOR["docgen"]} <= files_of(repo)
+
+
+def test_a_skill_comes_with_its_folders_and_without_python_leftovers(tmp_path, monkeypatch):
+    names = ("skills/rag-documents/SKILL.md", "skills/rag-documents/readers/a.py", "skills/rag-documents/readers/__pycache__/a.pyc")
+    for name in names:
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"\xff\xfe" if name.endswith("pyc") else b"text")
+    monkeypatch.setattr(pc, "AIGENENV", tmp_path)
+    monkeypatch.setattr(pc.Project, "rules", [])
+    copied = setup.copied_files(pc.Project(tmp_path, "claude", modules=("rag",)))
+    assert sorted(copied) == [".claude/skills/rag-documents/SKILL.md", ".claude/skills/rag-documents/readers/a.py"]

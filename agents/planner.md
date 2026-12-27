@@ -34,7 +34,7 @@ Each task in `PLAN.md` states:
 |---|---|
 | id | Short and unique; it becomes the branch name `task/<id>` |
 | requirement | The `PRD.md` requirement it delivers: its identifier, or its heading verbatim |
-| blocked by | Task ids that must be merged first, or none |
+| blocked by | Task ids that must be merged first, and live checks that must have passed, or none |
 | file scope | The files and directories it may change, including tests |
 | files to delete | Each file the task removes, by path, or none |
 | seams under test | The interface its tests call, and what they assert through it |
@@ -54,7 +54,8 @@ human.
   code would look like".
 - Write any path other than `PLAN.md`. Do not touch `PRD.md`, `state.md`, or any other file.
 - Propose any plan content before reading `PRD.md` in full.
-- Add a task, or a part of a task, that no `PRD.md` requirement asks for. Work you think is
+- Add a task, or a part of a task, that no `PRD.md` requirement asks for. What a rule file of this
+  project demands of a feature belongs to the requirement that needs the feature. Work you think is
   missing from `PRD.md` is a question, not a task.
 - Ask, in `NEEDS`, anything the code or `PRD.md` already answers.
 - Name two tasks under each other's `parallel with` when one blocks the other, directly or
@@ -71,7 +72,11 @@ human.
    task's `blocked by` or `parallel with` wrong, edit nothing: return `BLOCKED` naming that
    task's id. Otherwise edit only the named tasks, in place, and add the new ones.
 3. Read the code each candidate task will touch, enough to name its files and seams.
-4. Slice vertically. Each task delivers one thin behaviour end to end — through every layer
+4. In a project without code, the first task is the archetype rule's walking skeleton. It sets up the
+   check commands and writes them into `.aigenenv/entry.md`. When the rule wants it built where this
+   PC cannot, or on the real host, the CI files are the next task, and the skeleton's release
+   (`rules/module-deployment.md` §5.4) is a live check that every later task waits for.
+   Slice vertically. Each task delivers one thin behaviour end to end — through every layer
    it needs — that can be verified on its own. Never one layer across many features. A task
    too large to verify before the next begins is split.
 5. Put `README.md`, `.env.example`, or `DECISIONS.md` in a task's file scope only when that

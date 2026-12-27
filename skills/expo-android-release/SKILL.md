@@ -416,7 +416,7 @@ Upgrade flow (rule §6), from the second release on:
      7. From the second release on, run the upgrade flow on a new emulator (`-wipe-data`).
   4. **Publish job** (Linux), needing every other job:
      1. `sha256sum` the APK into `SHA256SUMS`.
-     2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`.
+     2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
      3. `gh release upload "$TAG" <apk> SHA256SUMS`.
      4. `gh release edit "$TAG" --draft=false`.
      5. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.

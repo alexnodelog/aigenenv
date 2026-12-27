@@ -196,7 +196,7 @@ Run in `ci.yml` on every push and pull request, before the archetype's checks:
   a directory or pattern entry is PROHIBITED.
 - osv-scanner over every lockfile in the repository, failing on any known vulnerability.
   An ignore is an entry in `osv-scanner.toml` with the advisory ID, the reason, and an
-  `ignoreUntil` date no more than 90 days ahead; it is reviewed when it expires.
+  `effectiveUntil` date no more than 90 days ahead; it is reviewed when it expires.
 
 Both workflows check out with `fetch-depth: 0`, which brings every branch and tag; a
 shallow checkout makes "full history" a lie.
@@ -225,6 +225,9 @@ For every archetype:
   else patch — together with the commit SHA and release notes grouped the same way. The
   human approves that version and that commit. The tag is created locally first, and
   `git rev-parse 'v<version>^{commit}'` equals the approved SHA before it is pushed.
+- **The walking skeleton is released first**, when the archetype builds it in CI or on its host: as `v0.0.1`, once its task and the
+  CI task are merged, marked as a pre-release, before any other task starts. It is not yet the product, so the next
+  item does not apply to it, nor to the `v0.0.z` that repairs it. The human still approves the version and the commit.
 - When `state.md` has an `## Acceptance` section, a version MUST NOT be proposed unless its
   `Status` is `passed` and the proposed commit is its `Try-it` commit or one after it on the
   target branch (`git merge-base --is-ancestor <Try-it SHA> <proposed SHA>` succeeds). Any
@@ -233,6 +236,20 @@ For every archetype:
 - At production security level (`GLOBAL_RULES.md` §11), the release job runs Syft over the
   tagged checkout and attaches `sbom.cdx.json` to the release, listed in `SHA256SUMS` where
   the archetype writes one.
+- Every release attaches `check-results.json` and `check-results.md`, the same content as data
+  and as text, written by `release.yml` from the checks it ran on the tag (§5.3 and the
+  archetype's list). They record: the tag, commit SHA, run time and run URL; the runner's OS
+  label and the language and package-manager versions; the SHA-256 of each lockfile; for each
+  check, the tool, its version, the command and the result; every test by name with its
+  requirement number, result and, when skipped, the reason; coverage, total and per file; the
+  lockfiles and package count osv-scanner scanned; every ignore and suppression in force
+  (osv-scanner, Gitleaks allowlist, zizmor, lint) with its location and reason; the pages and
+  standard axe checked with violation and incomplete counts; and, at production level, the
+  SHA-256 of `sbom.cdx.json`. They never copy log output or environment values, and paths are
+  relative to the repository: GitHub masks secrets in run logs but not in an attached file.
+  Both are listed in `SHA256SUMS` where the archetype writes one. The release notes end with a
+  `Checks` section, one line per check, taken from these files. An archetype that publishes no
+  files still creates a release at the tag holding the notes and these two files.
 
 ### 5.5 CI
 
@@ -306,3 +323,4 @@ Release:
       `Try-it` commit or one after it
 - [ ] The tag resolved to the approved SHA before it was pushed
 - [ ] Downloaded files: `SHA256SUMS` attached before publishing; the download check passed
+- [ ] `check-results.json` and `check-results.md` attached, with no log output or environment values

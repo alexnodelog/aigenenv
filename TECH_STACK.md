@@ -80,6 +80,7 @@ Hosting follows the use recorded in the PRD's Constraints (§6), not the archety
 |---|---|---|
 | Document search (RAG) | `rules/module-rag.md`, always with `rules/module-ai-api.md` | Finding passages in the user's or an organization's documents and answering from them with sources |
 | Calling a model | `rules/module-ai-api.md` | The product calls a model server over HTTP: the model app on the same PC, an institution's server, or a hosted service |
+| Document writing | `rules/module-docgen.md`, always with `rules/module-ai-api.md`; with `rules/module-rag.md` when material comes from files or a search | The product writes document files: reports, official letters, filled-in forms |
 | Local model | `rules/module-ai-local.md` and `rules/module-model-fetch.md`, together | Downloading open-weight models and serving them on 127.0.0.1 to other programs on the same PC |
 | Deployment | `rules/module-deployment.md` | Release automation, signing, distribution |
 
@@ -943,26 +944,26 @@ app of §7.3, on an institution's server, or in a hosted service, and never insi
 
 The rule fixes the best known technique for each stage from ingestion to the checked answer,
 whether or not one PC runs all of it quickly. The parts below fill those stages.
-**Provisional** marks a Default chosen on thin evidence, usually because Korean documents have
-not been measured; the app's own comparison confirms it or replaces it by ADR.
+Every Default was tried before release, as told below; an app replaces one only by its own comparison
+and an ADR.
 
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | Archetypes | `pc-app-python`; `web-python`, `web-api` for a shared server. One Python engine for both | — | A second engine in TypeScript; `web-static`, `mobile` |
 | Models | Through §7.4 | — | A model library inside the app (llama-cpp-python, sentence-transformers, PyTorch); Ollama |
 | Document sources | Folders; uploaded files | A document store, web pages, a database, each behind an adapter | — |
-| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse, multi-vector and page-image models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app |
-| HWP, HWPX — text and tables | syhwp (provisional) | rhwp-python; hwpkit | pyhwp (AGPL); pyhwpxlib (BSL 1.1); hwp-hwpx-parser; helper-hwp; Hancom COM automation; kordoc or a finished search product as a dependency |
-| HWP, HWPX — embedded pictures | Project code: olefile and `zipfile` read the `BinData` parts | rhwp-python | — |
+| ONNX Runtime | CPU package, for OCR, layout, and the named-entity model | Learned sparse and multi-vector models; onnxruntime-gpu, -openvino or -windowsml for the declared card | Two onnxruntime packages together; PyTorch or Paddle in the shipped app, unless the ADR for Docling or page-image search accepts it |
+| HWP 5, HWPX | python-hwpx | hwpkit; syhwp for distribution files | pyhwp (AGPL); pyhwpxlib (PolyForm Noncommercial); hwp-hwpx-parser; helper-hwp; Hancom's automation of Hangul (free for personal non-commercial use only); kordoc or another finished document-reading or search tool as a dependency |
+| HWP 3, distribution files (배포용) | rhwp-python converts to HWPX, then python-hwpx | The person saves the file again as HWPX | Leaving such a file out without saying so |
 | PDF | pypdfium2 for text, positions and page images; pdfplumber for tables | PyMuPDF, only when the app's whole source is published under the AGPL | PyMuPDF in any other app |
 | DOCX, XLSX, PPTX | python-docx, openpyxl, python-pptx | python-calamine, which also reads the old `.xls` | — |
 | ODT | Project code: `zipfile` and lxml | — | odfpy — no release since 2020 |
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
-| Conversion of everything by one tool | — | — | Docling; a hosted conversion or OCR API |
+| Documents to blocks | Our own readers on the libraries above (skill `rag-documents`) | Docling (MIT), by ADR, only when the human names it | A hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
-| Page layout | PaddlePaddle's own PP-DocLayout ONNX model (provisional) | — | — |
-| Korean word analysis | kiwipiepy 0.24 or later (provisional) | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
+| Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
+| Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse beside it | A search server |
 | Keyword index — server | PostgreSQL `tsvector`, `simple` configuration, over the same analysed words | pg_textsearch on a self-run server; lakebase_text on Neon; self-run OpenSearch (Apache-2.0) when PostgreSQL is measured too slow | pg_search (AGPL) |
 | Vector index — PC | sqlite-vec, exact version | usearch, when measured search time needs it | A vector database server; sqlite-vss |
@@ -973,8 +974,110 @@ not been measured; the app's own comparison confirms it or replaces it by ADR.
 | Index encryption | None: the operating system's disk encryption | sqlcipher3, by ADR | An encryption scheme written by the project |
 | Similar documents | Project code | — | — |
 | Orchestration | Project code | LangChain or LlamaIndex, core package only, by ADR | Their hosted integrations |
-| Evaluation | Project code inside the app's repository | — | RAGAS or another evaluation framework or service |
+| Evaluation | Project code inside the app's repository | RAGAS (Apache-2.0) beside it, in development only | A hosted evaluation service; a framework in the shipped app |
 | Training (stage S13) | — | sentence-transformers (Apache-2.0) for embedding and reranking models; TRL with PEFT (both Apache-2.0) for answer and search models; in a separate project | A training library in the shipped app; a hosted training service for work documents |
+
+**A small app was built from the rule and the skills, 2026-12-25, Linux, 4 cores, no graphics card.** Models: Qwen3-4B (Q4),
+Qwen3-Embedding-0.6B, bge-reranker-v2-m3. 14 documents (HWPX, DOCX, XLSX, PDF, PNG, ZIP, text), 156 chunks, indexed in 108
+seconds. 39 of 40 questions right, 22 seconds in the middle; 18 of the 40 were written after the settings. The one miss is a table
+in a PDF. Table query 5 of 5, correction loop, agentic search and whole document worked; relations for the graph from the 4B
+model were mostly wrong. Deleted text stayed in the SQLite file until `secure_delete` and FTS5's `secure-delete` were both on. A
+query instruction for the embedding model changed nothing here. A `llama-server` built without the processor's own instructions
+wrote about 1 token a second, the same version built for it about 7: use the developer's release, which picks at run time.
+
+**The parts the small app had left out, tried 2026-12-25 on the same PC.** Small samples; they show that a part works, not how good it is.
+
+| Part | Result |
+|---|---|
+| Learned sparse and multi-vector, `gpahal/bge-m3-onnx-int8` (MIT, 570 MB, a third party's ONNX of BAAI/bge-m3) | 156 chunks in 19 seconds, both at once. On 27 questions the right passage came first 20 and 21 times, plain vectors 20. Multi-vector takes 29 MB as 8-bit numbers against 0.6 MB for plain vectors |
+| Page images, `VAGOsolutions/SauerkrautLM-ColQwen3-1.7b-Turbo-v0.1` (Apache-2.0, 2.8 GB) | 4 seconds a page; the right one of 8 Korean pages came first for 7 of 8 questions. Needs PyTorch: its conversion to ONNX failed |
+| Names and addresses | Below, "Named-entity models" |
+| Picture descriptions, Qwen3-VL-2B (Q4) on `llama-server` | 8 to 27 seconds a picture. Numbers of a bar chart right as free lines, wrong or missing in a fixed JSON form |
+| PostgreSQL 16 with pgvector 0.6.2 | Permission filter and word search work. A filtered `hnsw` search returned 40 of 50 rows; the setting that mends it needs pgvector 0.8 |
+| Tuning `multilingual-e5-small` | 18 steps on 70 pairs in 14 seconds on the processor. Shows only that it runs |
+| Window (PySide6, no real screen) | Answer, sources and the marked place on the PDF page. Loading the word analyser from a thread stopped the window for about 1.7 seconds; loaded at start, 27 ms |
+| MCP, `mcp` 2.4.1 | One read-only search tool listed and called |
+
+Still not tried: a remote server, a graphics card, Search-R1-style training, a real Windows screen.
+
+**Docling and RAGAS, tried 2026-12-25 on Linux.** Docling 2.159.2: 6.1 GB installed with the graphics-card build of PyTorch, models
+0.5 GB; three Korean PDFs, 99 to 100% of the words, tables found, 1 to 12 seconds for up to three pages without a graphics card;
+no HWP or HWPX; blocks of a DOCX had no position. RAGAS 0.4.4: 627 MB, 94 packages; works with a server on the same PC;
+connects to t.explodinggradients.com unless `RAGAS_DO_NOT_TRACK=true`. Both were Prohibited before; the reasons were size and
+dependencies, not licence, so they are now a choice.
+
+**Our readers against Docling, 26 December 2026, Linux, 4 cores, no graphics card.** Public Korean documents that exist as HWP or HWPX and as Hancom's
+PDF, so the HWP file says what is right: seven real documents (a 35-page work plan, a 74-page project proposal, a press release with 26 tables, an
+annual report, exam papers in two columns, a one-page form) and two made from their tables with no or few lines. Docling 2.159.2 with its Defaults, OCR off.
+
+| | First skill code | Docling | Skill `rag-documents` |
+|---|---|---|---|
+| Pairs of neighbouring table cells found, of 7,985 | 66% (of the documents tried) | 79% | 95% |
+| Pairs given that are right | 98% | 89% | 98% |
+| Paragraphs whole, in one block, of 1,264 | 52% (as above) | 69% | 95% |
+| Boxes to tick in a form, of 180, with the right state | — | Joined to other words in part, no table | 180 |
+| Time | — | 492 s | 47 s |
+| Ten pages as slightly turned, noisy scans, same Korean OCR model: exact pairs of 1,303 | — | 661 | 1,074; now 1,200 of 1,279 (below) |
+| "△" (minus) kept on three scanned pages, of 119 | — | 13 | 109; now 409 of 421 on eleven |
+
+- Tuned on the plan, the press release and the annual report; the proposal and the exam papers were looked at less, and one exam paper came
+  at the end: 99.5% of its paragraphs whole, Docling 78%. No document was read by a person cell by cell.
+- DOCX, XLSX, PPTX: one made-up file each. Same tables from both; Docling had no footer, speaker notes, comments, chart figures or number formats.
+- Left out of the sums: a maths paper whose PDF fonts give wrong letters (both read nonsense) and two forms whose HWP holds invisible or hidden cells.
+- The comparison also found two faults in our HWP reader, now mended: form fields (tick boxes) and boxed words in a sentence were missing.
+- Not tried: stamps over text, Docling's larger models.
+
+**Scanned tables, second round, 27 December 2026, same PC.** 62 pages of the same documents, turned by up to 0.8 degrees, blurred, with noise and JPEG loss.
+Correct: what the PDF reader takes from the original. A pair counts only when both cells are right letter for letter.
+
+| Pages | Before | After | Text after |
+|---|---|---|---|
+| 25 used while mending: pairs of 2,984 | 76% | 91% | 95% |
+| 13 and 12 looked at later: pairs of 2,616 | 58% | 81% | 92% |
+| 12 measured last, when the work was done: pairs of 1,357 | 31% | 83% | 95% |
+
+- Largest faults found: a page with a shaded table was tilted by up to 1.8 degrees; thin grey lines were not seen; letters
+  set far apart came out in the wrong order; text of two cells ran together; "-", ticks and single letters were passed over.
+- The angle is now the one at which the rows of ink part most sharply: right to 0.02 degrees on all 50 pages checked. Time per page did not grow.
+- Tried without gain: widening narrow letters before reading. Phone photos (below) stay as they were: 92% of the text, 72% of the pairs.
+- OCR as part of every app: about 0.45 GB (OpenCV 173 MB, ONNX Runtime 74, RapidOCR 32, models 175), loaded in 2 to 3 seconds with 0.4 GB of memory, only for a page that needs it.
+
+**Photographed pages and handwriting, 26 December 2026, same PC.** Photos: Real5-OmniDocBench of PaddlePaddle (Apache-2.0), six pages each taken by
+phone curved, aslant and in bad light; English, because no Korean set with a free licence and correct answers was found. Korean: two pages of a printed booklet and three handwritten
+notes of Korean_Handwritten_Notes_Dataset by HumynLabs (CC-BY-4.0), compared by eye or with a transcript made here. Used for measuring only; no file is in the repository.
+
+| | Reader for scans | With `photo.py` |
+|---|---|---|
+| 15 upright photos: three-character pieces of the text found, of 26,631 | 83% | 93% |
+| The same: pairs of neighbouring table cells, of 2,013 | 28% | 70% |
+| Of these, bad light alone, of 671 | 27% | 51% |
+| Korean booklet page with a two-column table | No table, columns run together | Table with all rows |
+
+- Three photos of a page on its side: turned rightly, 87% of the text, 18% of the table pairs. Worst cases: crumpled paper in hard shadow, a check list with nearly empty cells.
+- Photo or scan was told rightly for all 27 photos and 61 pages of documents. Whether a page is upright is read from OCR itself: PP-LCNet_x1_0_doc_ori, the ready model for
+  this, called pages on their side upside down and turned pages with little text wrongly, so it is not used.
+- UVDoc_grid_v1_onnx (PaddlePaddle, Apache-2.0, 32 MB, commit 5bc4999) gives the grid, so the photo is pulled flat at full size; UVDoc_onnx gives a finished small picture.
+- RapidOCR's own check of each line for "upside down" is off: it turned right lines over. With that and a better test for drawn lines, the scans above went from 1,011 to 1,074.
+- Handwriting, letters wrong in three short notes: OCR 25, 64 and 28%; PaddleOCR-VL-1.6 (0.9B, Apache-2.0) through llama-server 25, 45 and 19%, at 6 to 8 minutes a
+  page while other work ran on the PC; Qwen3-VL 2B invented text. So OCR stays the Default and the document-reading model a choice. Not tried with a graphics card.
+
+**Searching before indexing is done, 27 December 2026, Linux, 4 cores, no graphics card.** 720 pages of 32 public Korean documents
+with 114 questions (`yjoonjang/markers_bm`), and 30 of these questions rewritten by the agent in everyday words that the documents do not use.
+Qwen3-Embedding-0.6B (Q8), Kiwi with FTS5, fusion constant 60. A question counts when its one marked page is among the first 8; no
+reranker unless named. Preparing: words 6 seconds, vectors 820; reading the files not counted.
+
+| Share of the questions, % | As asked | Everyday words |
+|---|---|---|
+| Keywords only; vectors only; both | 100; 92; 97 | 53; 57; 70 |
+| Only finished documents can be found, 10, 30, 50, 80% done | 10, 30, 50, 78 | 8, 23, 35, 55 |
+| Keywords for all, plain fusion with the vectors there are | 89, 41, 53, 80 | 29, 29, 37, 55 |
+| The same, a passage without a vector counts its keyword rank twice | 100, 99, 99, 98 | 55, 58, 62, 65 |
+| Keywords, with search words added by Qwen3-4B (6 seconds a question) | — | 67 |
+| Both, added words, bge-reranker-v2-m3 (Q4) over 30 pages (20 for "as asked", 15 questions); 16 to 21 seconds a question | 100 | 73 |
+| Vectors of the first 150 characters of each page only (139 seconds), with keywords | 82 | 67 |
+| 30% of the vectors, bge-reranker-v2-m3 over 30 pages, before and after: only finished documents; plain fusion; keyword rank twice | — | 13 to 17; 17 to 67; 60 to 67 |
+| Contextual retrieval, Qwen3-4B, 120 easily confused pages, both searches, without and with it; 40 to 70 seconds a page | 100; 100 (42 questions) | 73; 70 |
+| Agentic search, Qwen3-4B, up to 4 rounds of 4 pages, against the basic search with 4 and with 8 pages; about 64 seconds a question; it stopped after one search in 29 of 30 | — | 67; 67, 70 |
 
 **Why the model left the app.** An earlier version of this module ran llama-cpp-python in a
 child process of the search app. With the model app of §7.3, one copy of a multi-gigabyte
@@ -990,23 +1093,30 @@ openpyxl 3.1.5 (MIT), python-pptx 1.0.2 (MIT), RapidOCR 3.10.1 (Apache-2.0), ONN
 (MIT or Apache-2.0), usearch 2.26.6 (Apache-2.0), sqlcipher3 0.7.0. The Defaults and
 sqlcipher3 also ran from one PyInstaller build. Windows has not been tried.
 
-**HWP readers.** Compared on five sample files shipped in rhwp-python's source package, a
-35-page ministry plan and an exam paper among them.
+**HWP readers.** Measured on 25 December 2026, Linux, Python 3.12, on public sample files of two open-source
+repositories (hwplib, rhwp): press releases and notices of Korean public bodies, exam papers, one file per feature.
+Share of the text found, in six-character pieces, against the text inside the HWPX file itself:
 
-- syhwp gave clean text and tables with merged cells. Its documentation says it reads
-  distribution-protected files; none of the samples was one, so that is untested. No
-  sample held a footnote either, so S1 checks those and text boxes. It
-  returns only a marker where a picture is, not the picture, and misses some pictures inside
-  tables; it takes a path, not bytes; it gives no page numbers; it does not read HWP 3.
-- rhwp-python gave the richest result: nested tables, every picture's bytes, character
-  positions, bytes as input, and its core reads part of HWP 3. But its Linux wheel failed to
-  load (`undefined symbol: FT_Palette_Data_Get`) until the system's freetype was forced in
-  front of the one it bundles, so CI and a Linux server could not use it. It is an unofficial
-  binding by one person. The first project compares it on Windows before anything else, and
-  a later wheel that loads makes it the likely Default.
-- hwp-hwpx-parser returned every picture but mixed control codes into the text as stray
-  characters, which an index would keep, and dropped cell merges.
-- helper-hwp installs Playwright, pytest and pip as run-time dependencies.
+| | python-hwpx 7.4.0 (Apache-2.0) | hwpkit 1.0.5 (MIT) | syhwp 0.0.8 (MIT) | rhwp-python 0.8.1 (MIT) |
+|---|---|---|---|---|
+| 24 HWPX files of public bodies | 100% (the measure favours it: same source) | 99.8% | 98.8% | Not comparable: its plain text leaves tables out |
+| Words of Hancom's own PDF of the same document, 4 documents | 100% | 100% | 99.5 to 100% | — |
+| Merged cells in HWPX | Yes | Not checked | None reported in any file | Not checked |
+| Pictures | Place and bytes | Not checked | A marker; most missing in HWPX | Bytes |
+| Footnotes, headers, text boxes, hidden comments | Marked as such | Text found, kind not checked | Text without the kind | Text boxes lost |
+| Distribution files | Refused | Refused | Read | Converted |
+| HWP 3 | Refused | Refused | Refused | Converted |
+
+- The reader `hwp.py` of skill `rag-documents`, built on python-hwpx, then read 304 files (HWPX and HWP 5). In every HWPX file
+  among them it returned all the text, and it counts what it could not read.
+- rhwp-python's conversion: 16 of 17 HWP 3 files opened, the other has a password. Seven had a twin saved
+  as HWP 5: 91 to 99.9% of the text by its own output. Three distribution files: 98 to 100% of what
+  syhwp reads; one lost its pictures.
+- Its Linux wheel still fails to load (`undefined symbol: FT_Palette_Data_Get`) unless the system's freetype is
+  loaded first. It is only needed for old files, in a child process, so a failure there costs those files alone.
+- hwp-hwpx-parser mixed control codes into the text and dropped cell merges. helper-hwp installs Playwright,
+  pytest and pip as run-time dependencies.
+- Windows: not run here.
 
 **Korean words.** SQLite's default tokenizer splits on spaces, so a search for "예산" missed
 "예산을". The `trigram` index matches inside words but needs three characters: it missed
@@ -1026,8 +1136,14 @@ no approximate index.
 Chinese, Japanese, English and Latin scripts. PP-OCRv6 does not list Korean, so the Korean
 recognition model is still PP-OCRv5's; RapidOCR fetches it from a Chinese file host at first
 use unless given a path. PaddlePaddle publishes that model and PP-DocLayoutV3 as ONNX itself,
-both Apache-2.0, so no third-party conversion is needed. Neither has been measured on Korean
-official documents. These models ship inside the installer or image, like the named-entity
+both Apache-2.0, so no third-party conversion is needed. Measured on 25 December 2026 on four pages
+of Korean documents with a PDF text to compare (plan, duty table, form, two-column exam paper), as three-character
+pieces: 80 to 96% found at 200 dpi, 72 to 95% after tilting the page by 0.8° and adding blur and noise, 59 to
+84% at 120 dpi. The recognition model inside RapidOCR's package found 0 to 2%. With PP-DocLayoutV3 in front, the two-column
+page went from 69 to 94% of the text in the right order and the plan from 89 to 94%; the one-table form
+got slightly worse (84 to 80%). A page took 2 to 4 seconds for OCR alone and up to 18 with layout, on a
+small server processor. PP-DocLayoutV4 is newer, but its reading order could not be read from its output as
+documented, so it is not the Default. These models ship inside the installer or image, like the named-entity
 model of §7.4: they are small, the app works on a PC with no network, and no other app's
 folder has to be found.
 
@@ -1050,7 +1166,7 @@ PEFT, Search-R1 Apache-2.0; onnxruntime-gpu 1.32.0, -openvino 1.24.1, -windowsml
 onnxruntime-directml is not named: its last release was in March 2026, and Microsoft's Windows ML page
 calls DirectML legacy. In sqlite-vec 0.1.9 a 1-bit first pass over 5,000 made-up vectors, then
 ordering 200 candidates by the full vectors, returned the same ten results as exact search. The
-graphics-card packages, multi-vector and page-image search and all training are untried here; the
+graphics-card packages are untried here; the other parts were tried on small samples only (§7.1); the
 "light" and "heavy" notes of the rule are judgement, not measurement, so the rule lets no app
 refuse a technique by them: the app measures a sample and the user decides. Reinforcement learning
 of a search policy is published for 3B and 7B models (Search-R1, arXiv 2503.09516).
@@ -1076,9 +1192,12 @@ only on `/embeddings` with pooling off. The agreement between apps (§7.3) promi
 `/v1/embeddings`, which refuses that setting. Adding a short context to each chunk before
 embedding works with every server.
 
-**Answering from a whole document uses the server's memory only.** `llama-server` can write
-a prompt's computed state to disk, but that is the document in another form, and §7.3 keeps
-the option off. Keeping the document first and unchanged in the prompt lets the server
+**Answering from a whole document uses the server's memory, and the disk only by choice.** `llama-server` can write
+a prompt's computed state to disk, but that is the document in another form, so §7.3 keeps the option off until
+the person switches it on. Tried on 25 December 2026 (Linux, 0.5B model, 3,952 tokens): after a restart the first word took 21
+seconds, and 1 second with the saved state (48 MB); a cut-off file is refused and the document read again; a file
+name with `..` is refused; it works with `--no-slots`. `--cache-disk` does the same by itself, but is experimental and one
+document's part cannot be deleted. Keeping the document first and unchanged in the prompt lets the server
 reuse its state while it stays in memory.
 
 **Named-entity models.** Candidates read on 24 December 2026, each published as ONNX by its
@@ -1089,6 +1208,9 @@ its author reports 22% of real utterances with something missed) and
 text only). All figures are the authors' own. Names written with spaces ("홍 길 동"), common in
 official documents, cost the first one 61 points, so spacing is normalised first. None is a
 Default: the first project that needs one compares them on its evaluation documents.
+Tried on 25 December 2026 with 35 made-up names and addresses in official sentences and 15 sentences without any: the first
+found 33 whole with no false mark, the other two 29 each, the last with two false marks; 3 to 11 ms a sentence. What the first
+missed were "홍길동", the usual specimen name, and "김 과장". `tokenizers` 1.0 no longer returns character positions, so 0.23 is used.
 
 **PostgreSQL ranking.** `ts_rank_cd` is not BM25. pg_textsearch (PostgreSQL licence) adds BM25 but
 Neon does not offer it; Neon retired pg_search in September 2026 and offers its own
@@ -1297,6 +1419,122 @@ address is refused, though a name lookup is not. In Vitest 5, replacing
 `net.Socket.prototype.connect` stopped `fetch`, `undici`, `http`, `https`, `http2`, `tls` and
 `net`.
 
+### 7.5 Document Writing Module
+
+Applies when a shipped product writes document files. Rule file: `module-docgen.md`, always
+copied with `module-ai-api.md`, and with `module-rag.md` when material comes from files or a
+search.
+
+| Category | Default | Alternative | Prohibited |
+|---|---|---|---|
+| Archetypes | `pc-app-python`, `web-python`, `web-api` | — | A second engine in TypeScript |
+| Who writes the file | Code, from a typed manuscript the model wrote | — | A model that writes XML or layout |
+| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| `.hwp` output | None | python-hwpx's writer, experimental | — |
+| `.hwp` input | The person saves it as HWPX | python-hwpx's conversion, losses shown | A silent conversion |
+| DOCX | python-docx (MIT) | docxtpl (LGPL-2.1) with Jinja's sandbox | docxtpl without it |
+| Markdown, ODT | Project code | odfdo for ODT (Apache-2.0) | odfpy (last release 2020) |
+| PDF | Exported by the person | rhwp-python, marked as a preview | A PDF presented as the true pages |
+| Page count | python-hwpx's estimate | rhwp-python | — |
+| Preview | rhwp-python (MIT), optional | LibreOffice with a HWPX extension on the person's PC; an outside service where the document may leave | — |
+| Charts | A table instead | A native Hangul chart; matplotlib; Qt Charts or Qt Graphs in a GPL app | — |
+| Korean spelling | Project code with a word list | A model as proof-reader; a local checker whose licence allows the use; a website's checker where the document may leave | — |
+
+**Why the model never touches the file.** Decided 20 December 2026 from a published talk: a 9B
+model asked for whole HWPX files failed in all 18 trials, and succeeded once it wrote only the
+text (not reproduced here). The format is the same every time, so code owns it.
+
+**Why python-hwpx and not project code.** Read and run on 25 December 2026, version 7.4.0, Linux,
+Python 3.12 and 3.13. Its licence is Apache-2.0 in its package and `lxml` is its only dependency. Hangul
+refuses files for reasons no specification lists — stale line positions, definitions out of
+order, a table higher than the page — and the library carries those lessons. Its author reports
+opening 1,352 patched files in Hangul 2024 on Windows; that was not repeated here. On 26 December 2026
+the three samples of `test/hangul/` were opened in Hangul 2020 by a person: all correct (12-column table, an
+80-row table over several pages with its heading row repeated, a filled form), after a notice that they were made in
+a newer version. The library's empty document is marked 5.1.1.0 (Hangul 2024); Hangul 2020 writes 5.1.0.1. Tried here:
+slots split over runs, copying sample paragraphs and tables, 200-row tables that flow, filling
+fields with the other parts unchanged, removing author and preview, and a PyInstaller build, for
+which it brings its own hook. Two things to guard against were found. It asks pypi.org for a newer
+version when imported, once a day, unless `HWPX_NO_UPDATE_CHECK=1` is set. And its validation passed
+a table two and a half times as wide as the text area. It had 91 releases by that day and one main author,
+so the version is pinned and the writer sits behind a port; the fallback is project code, or the
+last version kept as a fork.
+
+**Finished tools.** korean-report-hwpx (Upstage, MIT) and python-hwpx-automation (same author as the
+engine) do much of this module's job. As dependencies they would take the decisions the app has to
+prove, like kordoc in §7.1. Their documentation was read; nothing was copied. They are no measure of quality either:
+a document is held against its own facts and the organization's form, never against another tool's output.
+
+**Hancom's automation of Hangul** would give the exact page count and Hangul's own PDF. Hancom's developer page
+(developer.hancom.com/hwpautomation, read 26 December 2026) allows free use to individuals for non-commercial purposes;
+anything else needs a licence of its own, with no price shown. So it fails the rule on free parts for work and
+public institutions, and it runs only on Windows with Hangul installed. The person does these two steps in Hangul.
+
+**pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Work at a
+public institution is not covered either way.
+
+**Preview.** rhwp-python 0.8.1 drew a produced file and counted the same number of pages as python-hwpx's
+estimate in two documents (8 and 2 pages). Neither was compared with Hangul. Its Linux wheel loads only with
+the system's freetype preloaded (§7.1), and with no matching font it drew blanks where the Korean
+text stood, with no error. So it is optional and checked before use.
+
+**Figures filled in by code.** One study (arXiv 2608.25336) bound every number to a record and let the
+model write only the prose: harmful invented statistics fell from 5.9% in free writing to none in
+its second data set. The method fits official documents, where a wrong amount is the worst error. So
+every figure is still held against a record by code. Letting the model write only slots was compared here with
+three small models and lost: see "Measured with small models".
+
+**Schema or free writing first.** One study found small models much better when they wrote freely and
+converted afterwards (arXiv 2603.03305: 1B, arithmetic, 15% to 39%); another found that a forced schema raised
+correct content too (arXiv 2609.23742, 14 small tasks). Neither is about long Korean text. Here writing freely
+first took half as long again and left facts out.
+
+**Measured with small models** (25 December 2026; 4 processor cores, no graphics card, llama.cpp; Qwen3.5 4B and 9B and
+Gemma 4 E4B, 4-bit, all Apache-2.0; made-up Korean reports of 13 to 19 facts; read by an AI, so a direction and not a
+statistic):
+
+| Way | What happened |
+|---|---|
+| Raw notes, whole document in one call (4B, 4 documents) | 7 to 12 figures that did not belong in each; missing budget and end date marked in none |
+| Fact list, whole document in one call | 4B: none of 6 usable. Gemma: one of 12 left a fact out, and missing values stood under a wrong name or were not marked |
+| Free writing, then a schema (4B) | 160 seconds against about 90; facts left out |
+| Part by part with slots, digits forbidden | Figures right, sentences broken: "243건년 고장 신고"; 9B wrote nonsense for a whole part |
+| Part by part, compared by code, failed parts sent back | Every figure right and every gap marked in all 60 documents. Read closely, 4B put right figures into wrong sentences: a monthly average called a daily one, a rate called a share of the budget |
+| The same, with checks for such words and a second look at the meaning | The look found most of the rest: causes the facts do not hold, one count called another. On 18 chosen sentences Gemma found 7 of 8 wrong ones and doubted none of 10 right ones; 4B found 5 and doubted 2. 9B passed two invented effects of its own |
+
+Reading notes: asked for all facts, small models ran on until the limit; asked for the kind's own names, passage by passage, Gemma got 59 of 61
+values from four made-up memos after empty names were asked once more (56 before), and two were incomplete.
+
+Missing values: small models dropped the mark or wrote "[확인 필요: 이름]", so code writes that sentence. A page and a half took
+Gemma 1 to 2 minutes to write and 1.5 to 2.5 to look over; 4B 4 to 7 in all; 9B 5 to 10. Of the small ones Gemma wrote and judged
+best here. The rules name no model.
+
+Larger Gemma 4 models, 26 December 2026, same processor, 15 GB of memory, one report each and 30 new sentences (14 wrong, 16
+right); one run, so a direction:
+
+| Model (4-bit, developer's QAT file) | Write one report | Look it over | Wrong sentences found | Right ones doubted |
+|---|---|---|---|---|
+| E4B, 5 GB | 68 s | 106 s | 14 of 14 | 1 of 16 |
+| 12B, 6.7 GB | 133 s | 139 s | 14 of 14 | 1 of 16 |
+| 26B A4B, 14 GB | 122 s | 125 s | 14 of 14 | 0 of 16 |
+
+The larger ones wrote smoother, more connected sentences, and each made one that the facts do not hold ("후원금을 포함하여 집행"),
+which its own look marked. 26B did not start with default settings on 15 GB (out of memory) and ran with
+`--no-repack`, so 32 GB is the comfortable size. 31B was not run: 17.5 GB and dense. On this kind of PC the larger
+models double the time for little; with a graphics card or more memory they are worth a try. Smaller steps and
+checks by code did more than size.
+
+**Style examples** help structured writing more than free prose, and more examples add little
+(arXiv 2509.14543). Hence three to start with.
+
+**Official form.** Read on 25 December 2026. Regulation on administrative work (in force 2 October 2026), as given by two
+law sites: article 5 asks for an open format with summary and keywords; article 7 for Arabic numerals, dates with full stops and
+24-hour time. The enforcement rule's articles 2 and 4 give the item marks, money in words, "붙임" and
+"끝.". The Ministry's press release of 24 August 2026 (mois.go.kr) names two principles for its
+reports: tables and pictures with title and number above and simple merges; and full sentences, item marks
+Ⅰ., 1., 가., 1), 가), no decoration. News reports of May 2026 say that only open formats may be attached in the 온나라
+document systems from 18 May. The ministry's full guideline was not found in public.
+
 ---
 
 ## 8. Cross-Cutting Architecture Requirements
@@ -1496,6 +1734,8 @@ session on every host the plugin claims to support.
 | `llama-server` release archive | Bundled by the build — Local model | Version, archive and file SHA-256, and advisory check recorded in `DECISIONS.md` |
 | huggingface_hub, psutil | Project dependencies — Local model | Locked in `uv.lock` |
 | httpx2, pytest-socket | Project dependencies — Calling a model, Python | Locked in `uv.lock`. A slim container image also needs the OS certificate package |
+| python-hwpx; python-docx, rhwp-python when used | Project dependencies — Document writing | Locked in `uv.lock`, python-hwpx pinned exactly. No C compiler |
+| Hangul (한글) on one PC | The human's, for approval — Document writing | Not needed by the app, its tests or its users |
 | Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Candidates in §7.1; the first project that needs one decides by ADR |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
@@ -1552,6 +1792,7 @@ that. On a restricted or filtered network, the column that matters is the middle
 | Document search module | Network: packages, and the OCR and layout models | **Fully offline**: tests use stand-in servers. Evaluation needs a model server | As the archetype. The installed PC app needs no network while its models run on the same PC |
 | Local model module | Network on the development machine: packages, the runtime archive, model files | **Fully offline** | CI build. The user's PC needs the network only while downloading a model; without it, a bundle from another PC |
 | Model calling module | Network: packages | **Fully offline**: tests use a stand-in server. Evaluation needs a model server | As the archetype. At run time: nothing outside the PC with the model app; the network with any other server |
+| Document writing module | Network: packages | **Fully offline**: tests use fixed manuscripts and a stand-in server. Evaluation needs a model server | As the archetype. No network of its own at run time |
 
 Two rules follow from this table.
 

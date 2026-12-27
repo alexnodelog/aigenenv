@@ -69,6 +69,7 @@ Data shared between two people always means a web archetype, however few they ar
 |---|---|
 | An `AI:` line, and the model answers over HTTP: a model app on the same PC, an institution's server, or an outside service | `ai-api` |
 | An `AI:` line, and it searches documents or answers from them, in `pc-app-python`, `web-python` or `web-api` | `rag` (brings `ai-api` with it) |
+| An `AI:` line, and the product writes document files (reports, official letters, filled-in forms), in `pc-app-python`, `web-python` or `web-api` | `docgen` (brings `ai-api` with it). Add `rag` when its material comes from files or a search |
 | The app's own job is to download models and serve them to other programs on the PC | `ai-local` (brings `model-fetch` with it) |
 | No `AI:` line | none |
 
