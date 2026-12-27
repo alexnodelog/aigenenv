@@ -131,6 +131,10 @@ def start_environment(project: Project) -> dict[str, str]:
             "SSL_CERT_FILE": str(CERTIFICATES),
             "NODE_EXTRA_CA_CERTS": str(CERTIFICATES),
         }
+    if WINDOWS and project.agent == "claude":
+        # Claude Code itself reads the system's certificates, and warns in red about two of Windows' own in this
+        # file. Its commands still get the file: the shell wrapper sets the name inside the fence.
+        del environment["NODE_EXTRA_CA_CERTS"]
     return environment
 
 

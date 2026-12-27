@@ -281,8 +281,9 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
     if agent != "codex":  # set_up_project.py entered it already
         trust(agent, repo)
     talk = Conversation(steps_for(repo))
-    converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
+    screen = converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
     found = [("set_up_project.py", ""), *judge(talk)]
+    found.append(("it starts without a warning about certificates", screen if "ignored the certificate" in screen else ""))
     # orchestrate starts only in a clean checkout. uv.lock is from this test's own "uv sync".
     left = [line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock")]
     found.append(("the fence leaves nothing for git to see", "\n".join(left)))
@@ -293,12 +294,13 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
     return found
 
 
-def converse(agent: str, talk: Conversation, start: list[str], folder: Path, *extra: str) -> None:
+def converse(agent: str, talk: Conversation, start: list[str], folder: Path, *extra: str) -> str:
     server = serve(talk)
     options, environment = start_options(agent, f"http://127.0.0.1:{server.server_port}")
     screen = run_agent([*start, *options, *extra], environment, folder)
     server.shutdown()
     print(f"\n===== {agent} in {folder}\n{screen}\n--- requests\n" + "\n".join(talk.log))
+    return screen
 
 
 def judge(talk: Conversation) -> list[tuple[str, str]]:
