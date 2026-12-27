@@ -1,21 +1,17 @@
 # Experiments on this branch only. They change nothing in AIGenEnv.
 name: lab
-on: { push: { branches: [claude/onoff-test], paths: ["lab/**", ".github/workflows/lab.yml"] } }
+on: { push: { branches: [claude/agents-check] } }
 permissions: {}
 jobs:
-  plain:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-2025, agents: "claude,opencode", old: "no" }
-          - { os: windows-2025, agents: "claude", old: "yes" }
-          - { os: windows-11-arm, agents: "claude,opencode,codex,copilot", old: "no" }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - shell: powershell
-        run: ./lab/plain.ps1 -Checkout $env:GITHUB_WORKSPACE -Agents '${{ matrix.agents }}' -Old '${{ matrix.old }}'
+      - run: command -v import || sudo apt-get install -y -qq imagemagick
+      - run: xvfb-run -a -s "-screen 0 1400x900x24" python3 lab/look.py
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with: { name: shots, path: "${{ runner.temp }}/vsc/shots" }
