@@ -601,8 +601,8 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
     Write-Log (@("$(Get-Date -Format s) install/windows.ps1 $Release agents=$($Chosen -join ',')") + ($warnings | ForEach-Object { "! $_" }) + $table)
     if ($failed) { Write-Host "`n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다."; return }
     Write-Host "`n다음에 할 일" -ForegroundColor Cyan
-    Write-Host '1. 이 창을 닫고 PowerShell 창을 새로 엽니다.'
-    Write-Host '2. 아래에서 my-app을 만들 프로젝트 이름으로 바꿔 붙여 넣습니다.'
+    Write-Host '1. 이 창은 그대로 두고, PowerShell 일반 창(관리자 아님)을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다.'
+    Write-Host '2. 아래 줄을 복사해 새 창에 붙여 넣고, my-app을 만들 프로젝트 이름으로 바꿔 실행합니다. 실행이 끝나면 두 창 모두 닫아도 됩니다.'
     Write-Host "   uv run --no-project `"$Here\hosts\set_up_project.py`" `"$Folder\my-app`" --agent $($Chosen[0])"
     Write-Host '3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다.'
 }

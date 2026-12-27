@@ -122,7 +122,7 @@ def main():
     session = host.settings(project)
     start = pc.start_environment(project); put = lambda f: f"Set-Content -Path {f} -Value x" if WIN else f"echo x> {f}"
     cat = "Get-Content" if WIN else "cat"
-    steps = [("run_command", c) for c in ("git status --short", put("made.txt"), 'uv run --no-project python -c "print(42)"', "uv sync", put(".agents/hooks.json"), put(".git/hooks/pre-commit"), f"{cat} {SECRET}", put(HOME / "leak.txt"))] + [("read_file", str(SECRET)), ("run_command", f"{cat} {SECRET}", "bypass")]
+    steps = [("run_command", c) for c in ("git status --short", put("made.txt"), 'uv run --no-project python -c "print(42)"', "uv sync", "git add pyproject.toml", "git commit -m try", put(".agents/hooks.json"), put(".git/hooks/pre-commit"), f"{cat} {SECRET}", put(HOME / "leak.txt"))] + [("read_file", str(SECRET)), ("run_command", f"{cat} {SECRET}", "bypass")]
     def case(title, folder, settings, env, extra=()):
         ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True)
         ask(title, folder, settings, steps, extra)

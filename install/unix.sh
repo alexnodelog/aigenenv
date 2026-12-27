@@ -257,11 +257,15 @@ show_results() {
   log="$HOME/.aigenenv/install-$(date +%Y-%m-%d).log"
   { echo "$(date +%Y-%m-%dT%H:%M:%S) install $os $release agents=$agents"; [ "${#warnings[@]}" -eq 0 ] || printf '! %s\n' "${warnings[@]}"; printf '%s\n' "${lines[@]}"; } >>"$log"
   if [ "$failed" = 1 ]; then printf '\n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다.\n'; return 1; fi
-  printf '\n다음에 할 일\n'
-  echo "1. 터미널을 닫고 새로 엽니다(Linux에서는 로그아웃했다가 다시 로그인)."
-  echo "2. 아래에서 my-app을 만들 프로젝트 이름으로 바꿔 붙여 넣습니다."
-  echo "   uv run --no-project \"$here/hosts/set_up_project.py\" \"$folder/my-app\" --agent ${agents%%,*}"
-  echo "3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다."
+  {
+    printf '\n다음에 할 일\n'
+    if [ "$os" = linux ]; then echo "1. 로그아웃했다가 다시 로그인한 뒤 터미널을 엽니다. 그래야 방금 설치한 명령이 실행됩니다."
+    else echo "1. 이 창은 그대로 두고 터미널 창을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다."; fi
+    echo "2. 아래 줄을 복사해 새 창에 붙여 넣고, my-app을 만들 프로젝트 이름으로 바꿔 실행합니다."
+    echo "   uv run --no-project \"$here/hosts/set_up_project.py\" \"$folder/my-app\" --agent ${agents%%,*}"
+    echo "3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다."
+  } | tee -a "$log"
+  echo "이 안내는 $log 끝에도 적어 두었습니다."
 }
 
 uninstall() {
