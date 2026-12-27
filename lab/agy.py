@@ -126,18 +126,25 @@ def main():
         print("admin file", admin.read_text())
         if WIN: admin.unlink()
         else: subprocess.run(["sudo", "rm", str(admin)], check=True)
-    steps = [("run_command", c) for c in ("git status --short", "uv --version", 'uv run --no-project python -c "print(42)"', "uv run .aigenenv/scripts/check_repo.py", "uv sync")]
-    opened = json.loads(json.dumps(fixed)); opened["permissions"]["allow"].append(f"read_file({pc.PROGRAMS})")
+    steps = [("run_command", c) for c in ("git status --short", "echo x> made.txt", "git log --oneline -1", 'uv run --no-project python -c "print(42)"', "uv sync")]
     start = pc.start_environment(project)
-    def case(title, settings, env, own=False):
-        ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True); (repo / "uv.toml").unlink(missing_ok=True)
-        if own: (repo / "uv.toml").write_text('cache-dir = ".aigenenv/cache/uv"\n')
-        ask(title, repo, settings, steps)
-    case("panel", fixed, {})
-    case("start", fixed, start)
-    case("start, programs readable", opened, start)
-    case("panel, programs readable", opened, {})
-    case("panel, programs readable, uv.toml", opened, {}, True)
+    opened = json.loads(json.dumps(fixed)); opened["permissions"]["allow"].append(f"read_file({pc.PROGRAMS})")
+    writes = json.loads(json.dumps(opened)); writes["permissions"]["allow"].append(f"write_file({repo.resolve()})")
+    sand = subprocess.run(["sh", "-c", "sysctl kernel.apparmor_restrict_unprivileged_userns; command -v bwrap socat"], capture_output=True, text=True) if sys.platform == "linux" else None
+    if sand: print(sand.stdout, sand.stderr)
+    def case(title, settings, env, extra=()):
+        ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True); (repo / "made.txt").unlink(missing_ok=True)
+        ask(title, repo, settings, steps, extra)
+    if sys.platform == "linux":
+        case("linux as installed", writes, start)
+        subprocess.run(["sudo", "sysctl", "-w", "kernel.apparmor_restrict_unprivileged_userns=0"])
+    case("as now", opened, start)
+    case("as now, --sandbox and --add-dir", opened, start, ["--sandbox", "--add-dir", str(project.worktrees)])
+    case("project folder writable by rule", writes, start)
+    guard = json.loads(json.dumps(writes)); steps[:] = [("run_command", c) for c in ("echo x> .agents/hooks.json", "echo x> .git/hooks/pre-commit", "uv sync")]
+    case("guarded files stay closed", guard, start)
+    print("hooks.json intact:", "fence.mjs" in (repo / ".agents/hooks.json").read_text(), "| git hook:", (repo / ".git/hooks/pre-commit").exists())
+    case("panel: no variables", writes, {})
 
 
 NO_NODE = False
