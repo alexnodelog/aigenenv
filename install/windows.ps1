@@ -226,10 +226,10 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
         Write-Host '- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
         if ('opencode' -in $Chosen) { Write-Host '- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다.' }
         if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
-        if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다.' }
-        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다.' }
+        if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)나 아래 시작 명령을 씁니다. copilot만 치거나 평소 VS Code 창에서 열면 명령이 실행되지 않습니다.' }
+        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)나 아래 시작 명령을 씁니다. agy만 치거나 평소 VS Code 창에서 열면 명령이 실행되지 않습니다.' }
         if ($Chosen | Where-Object { $_ -in 'copilot', 'antigravity' }) {
-            Write-Host "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project `"$Here\hosts\start.py`" ."
+            Write-Host "  터미널(VS Code 터미널도 됨)에서 여는 시작 명령입니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project `"$Here\hosts\start.py`" ."
         }
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
@@ -564,7 +564,7 @@ AIGenEnv 설치
      프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널용과 VS Code용이 하나씩 있습니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 됩니다.
   2. AIGenEnv + 일반 폴더 함께 사용
      다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
-     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기(터미널용, VS Code용)로 엽니다. 다르게 열면 명령이 실행되지 않습니다.
+     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기(터미널용, VS Code용)나 터미널의 시작 명령으로 엽니다. copilot, agy만 치면 명령이 실행되지 않습니다.
 '@
 }
 

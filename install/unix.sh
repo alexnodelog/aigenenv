@@ -71,7 +71,7 @@ AIGenEnv 설치
      프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널용과 VS Code용이 하나씩 있습니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 됩니다.
   2. AIGenEnv + 일반 폴더 함께 사용
      다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
-     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기(터미널용, VS Code용)로 엽니다. 다르게 열면 명령이 실행되지 않습니다.
+     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기(터미널용, VS Code용)나 터미널의 시작 명령으로 엽니다. copilot, agy만 치면 명령이 실행되지 않습니다.
 EOF
 }
 
@@ -111,10 +111,10 @@ show_limits() {
   echo "- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
   if chosen opencode; then echo "- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다."; fi
   if chosen codex; then echo "- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
-  if chosen copilot; then echo "- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다."; fi
-  if chosen antigravity; then echo "- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)를 씁니다. 다르게 열면 명령이 실행되지 않습니다."; fi
+  if chosen copilot; then echo "- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)나 아래 시작 명령을 씁니다. copilot만 치거나 평소 VS Code 창에서 열면 명령이 실행되지 않습니다."; fi
+  if chosen antigravity; then echo "- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기(터미널용, VS Code용)나 아래 시작 명령을 씁니다. agy만 치거나 평소 VS Code 창에서 열면 명령이 실행되지 않습니다."; fi
   if chosen copilot || chosen antigravity; then
-    echo "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project \"$here/hosts/start.py\" ."
+    echo "  터미널(VS Code 터미널도 됨)에서 여는 시작 명령입니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project \"$here/hosts/start.py\" ."
   fi
 }
 
