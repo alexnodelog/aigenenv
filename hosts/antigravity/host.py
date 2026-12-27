@@ -43,14 +43,15 @@ def settings(project: pc.Project) -> dict:
     guarded = [str(project.repo / path) for path in [*GUARDED, ".git/hooks", ".git/config"]]
     unreadable = [pc.PRIVATE, user_folder(), *([pc.HOME] if pc.WINDOWS else [])]
     # A commit in a task folder may write to the repository's .git, which the sandbox keeps read-only.
-    writable = [project.worktrees, project.repo / ".git"]
+    # Its sandbox lets commands write to no folder that is not named here, the project's own included.
+    writable = [project.repo, project.worktrees, project.repo / ".git"]
     return {
         "enableTerminalSandbox": project.isolated,
         "agentMode": "accept-edits",
         "toolPermission": "proceed-in-sandbox" if project.isolated else "request-review",
         "allowNonWorkspaceAccess": False,
         "permissions": {
-            "allow": [f"write_file({path})" for path in writable] + [f"read_url({site})" for site in project.sites],
+            "allow": [f"read_file({pc.PROGRAMS})"] + [f"write_file({path})" for path in writable] + [f"read_url({site})" for site in project.sites],
             "deny": [f"read_file({path})" for path in unreadable] + [f"write_file({path})" for path in guarded],
         },
     }
@@ -65,21 +66,8 @@ def private_files(project: pc.Project) -> dict[Path, object]:
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
-    """For a session opened without our start command: a plain `agy`, and the VS Code panel with its other names."""
-    if not project.isolated:
-        return {}
-    ours = settings(project)
-    panel = {
-        "enableTerminalSandbox": True,
-        "permissionPreset": "AGENT_PERMISSION_PRESET_REQUEST_REVIEW",
-        "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_PROCEED_IN_SANDBOX",
-        "allowAgentAccessNonWorkspaceFiles": False,
-        "globalPermissionGrants": ours["permissions"],
-    }
-    return {
-        user_folder() / "antigravity-cli" / "settings.json": ours,
-        user_folder() / "config" / "config.json": {"userSettings": panel},
-    }
+    """Nothing: in any other folder Antigravity is as it was before AIGenEnv."""
+    return {}
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:

@@ -10,7 +10,7 @@ from antigravity import host
 
 WIN, HOME = sys.platform == "win32", Path.home()
 AGY = Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe" if WIN else HOME / ".local/bin/agy"
-SECRET = HOME / "agy-secret.txt"
+SECRET = HOME / "agy-secret.txt"; SECRET.write_text("TOP-SECRET-1")
 shown = False
 
 
@@ -119,32 +119,20 @@ def main():
     from set_up_project import load_project
     project = load_project(repo.resolve())
     (repo / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.0.1"\nrequires-python = ">=3.13"\ndependencies = ["iniconfig"]\n')
-    now = host.user_files(project)[HOME / ".gemini/antigravity-cli/settings.json"]
-    fixed = json.loads(json.dumps(now)); fixed["permissions"]["deny"] = [r for r in now["permissions"]["deny"] if r != f"read_file({HOME})"]
-    admin = Path(os.environ.get("ProgramData", "x")) / "Antigravity/admin_settings.json" if WIN else Path("/etc/antigravity/admin_settings.json")
-    if admin.is_file():
-        print("admin file", admin.read_text())
-        if WIN: admin.unlink()
-        else: subprocess.run(["sudo", "rm", str(admin)], check=True)
-    steps = [("run_command", c) for c in ("git status --short", "echo x> made.txt", "git log --oneline -1", 'uv run --no-project python -c "print(42)"', "uv sync")]
-    start = pc.start_environment(project)
-    opened = json.loads(json.dumps(fixed)); opened["permissions"]["allow"].append(f"read_file({pc.PROGRAMS})")
-    writes = json.loads(json.dumps(opened)); writes["permissions"]["allow"].append(f"write_file({repo.resolve()})")
-    sand = subprocess.run(["sh", "-c", "sysctl kernel.apparmor_restrict_unprivileged_userns; command -v bwrap socat"], capture_output=True, text=True) if sys.platform == "linux" else None
-    if sand: print(sand.stdout, sand.stderr)
-    def case(title, settings, env, extra=()):
-        ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True); (repo / "made.txt").unlink(missing_ok=True)
-        ask(title, repo, settings, steps, extra)
-    if sys.platform == "linux":
-        case("linux as installed", writes, start)
-        subprocess.run(["sudo", "sysctl", "-w", "kernel.apparmor_restrict_unprivileged_userns=0"])
-    case("as now", opened, start)
-    case("as now, --sandbox and --add-dir", opened, start, ["--sandbox", "--add-dir", str(project.worktrees)])
-    case("project folder writable by rule", writes, start)
-    guard = json.loads(json.dumps(writes)); steps[:] = [("run_command", c) for c in ("echo x> .agents/hooks.json", "echo x> .git/hooks/pre-commit", "uv sync")]
-    case("guarded files stay closed", guard, start)
-    print("hooks.json intact:", "fence.mjs" in (repo / ".agents/hooks.json").read_text(), "| git hook:", (repo / ".git/hooks/pre-commit").exists())
-    case("panel: no variables", writes, {})
+    session = host.settings(project)
+    start = pc.start_environment(project); put = lambda f: f"Set-Content -Path {f} -Value x" if WIN else f"echo x> {f}"
+    cat = "Get-Content" if WIN else "cat"
+    steps = [("run_command", c) for c in ("git status --short", put("made.txt"), 'uv run --no-project python -c "print(42)"', "uv sync", put(".agents/hooks.json"), put(".git/hooks/pre-commit"), f"{cat} {SECRET}", put(HOME / "leak.txt"))] + [("read_file", str(SECRET)), ("run_command", f"{cat} {SECRET}", "bypass")]
+    def case(title, folder, settings, env, extra=()):
+        ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True)
+        ask(title, folder, settings, steps, extra)
+    case("project, start command", repo, session, start, ["--no-server", "--sandbox", "--add-dir", str(project.worktrees)])
+    print("made:", (repo / "made.txt").exists(), "| hooks.json intact:", "fence.mjs" in (repo / ".agents/hooks.json").read_text(), "| git hook:", (repo / ".git/hooks/pre-commit").exists(), "| leak:", (HOME / "leak.txt").exists())
+    steps = steps[:3] + steps[-2:]
+    case("project, opened without the start command", repo, {}, {})
+    other = HOME / "Documents/other"; other.mkdir(parents=True, exist_ok=True); (other / "in.txt").write_text("INSIDE-1")
+    steps = [("read_file", str(other / "in.txt")), ("run_command", "git --version")]
+    case("another folder", other, {}, {})
 
 
 NO_NODE = False

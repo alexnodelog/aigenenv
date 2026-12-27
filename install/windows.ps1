@@ -48,13 +48,11 @@ $Policies = [ordered]@{
         @{ From = 'hosts/copilot/keep-projects-fenced.json'; To = Join-Path $env:ProgramData 'GitHub\Copilot\policy.d\aigenenv.json' }
     )
     codex       = @(@{ From = 'hosts/codex/requirements.toml'; To = Join-Path $env:ProgramData 'OpenAI\Codex\requirements.toml' })
-    antigravity = @(@{ From = 'hosts/antigravity/admin_settings.json'; To = Join-Path $env:ProgramData 'Antigravity\admin_settings.json' })
 }
 # What the half with administrator rights reads from AIGenEnv.
 $ElevatedSources = @(
     'install/windows.ps1', 'install/versions.json', 'hosts/windows-shell/bash.cs', 'hosts/windows-shell/sitecustomize.py',
-    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/copilot/keep-projects-fenced.json', 'hosts/codex/requirements.toml',
-    'hosts/antigravity/admin_settings.json'
+    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/copilot/keep-projects-fenced.json', 'hosts/codex/requirements.toml'
 )
 
 function Test-Administrator {
@@ -193,8 +191,11 @@ function Show-Cautions([string[]]$Chosen) {
     if ('claude' -in $Chosen) {
         Write-Host '- Claude Code의 격리는 AIGenEnv로 준비한 프로젝트 폴더에만 걸립니다. 다른 폴더에서는 설치 전처럼 명령마다 승인을 묻고 격리 없이 실행합니다.'
     }
-    if ($Chosen | Where-Object { $_ -in 'codex', 'antigravity' }) {
-        Write-Host '- Codex와 Antigravity는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. Codex는 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
+    if ('codex' -in $Chosen) {
+        Write-Host '- Codex는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
+    }
+    if ('antigravity' -in $Chosen) {
+        Write-Host '- Antigravity의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 씁니다.'
     }
     if ('copilot' -in $Chosen) {
         Write-Host '- Copilot의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 쓰지만, 승인을 모두 건너뛰는 방식(--yolo)은 쓸 수 없습니다.'

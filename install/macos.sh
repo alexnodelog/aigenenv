@@ -10,7 +10,6 @@ release=v0.1.0
 os=darwin
 case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-apple-darwin ;; *) cpu=arm64 uv_target=aarch64-apple-darwin ;; esac
 copilot_policy="/Library/Application Support/GitHubCopilot/managed-settings.json"
-antigravity_policy=""  # its place on macOS has not been confirmed
 path_note="/etc/paths.d/aigenenv에 PATH를 적음"
 known_tools=pnpm,age
 uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
