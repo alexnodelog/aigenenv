@@ -56,6 +56,68 @@ ask_agents() {
   done
 }
 
+show_choices() {
+  cat <<'EOF'
+
+AIGenEnv 설치
+
+먼저 볼 것 1: 요금 (2026-12-27 확인. 자주 바뀌니 각 회사의 요금 안내를 확인하세요.)
+  Claude Code   무료 계정으로는 쓸 수 없습니다. 유료 구독(Pro 이상)이나 사용한 만큼 내는 계정이 필요합니다.
+  OpenCode      무료 모델이 있습니다. 대부분 기간 한정이고, 일부는 입력한 내용을 모델 개선에 씁니다.
+  Codex         무료 ChatGPT 계정으로는 안 될 수 있습니다.
+  Copilot       무료로 쓸 수 있습니다. 사용량이 적습니다.
+  Antigravity   무료로 쓸 수 있습니다. 개인 Google 계정만 되고, 한 주 사용량 제한이 있습니다.
+
+먼저 볼 것 2: 코딩 에이전트를 쓰는 곳
+  1. AIGenEnv 프로젝트에서만
+     다른 폴더에서는 코딩 에이전트가 일하지 않습니다. 가장 안전합니다.
+     다섯 에이전트 모두 터미널과 바로가기로 프로젝트를 엽니다. OpenCode를 뺀 넷은 VS Code 패널로도 엽니다.
+  2. AIGenEnv 프로젝트와 다른 폴더 모두
+     다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
+     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기로만 열 수 있습니다. 패널로 열면 명령이 실행되지 않습니다.
+EOF
+}
+
+ask_scope() {
+  local answer now=""
+  [ ! -f "$programs/scope.txt" ] || now="$(cat "$programs/scope.txt")"
+  case "$now" in projects) echo "지금은 1번입니다." ;; everywhere) echo "지금은 2번입니다." ;; esac
+  while [ -z "$scope" ]; do
+    read -r -p "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2) " answer
+    case "$answer" in 1) scope=projects ;; 2) scope=everywhere ;; *) echo "1이나 2를 쓰세요." ;; esac
+  done
+}
+
+# Agents somebody used here before AIGenEnv. Copilot inside VS Code leaves no sign that can be read here.
+used_before() {
+  local agent place
+  for agent in ${agents//,/ }; do
+    case "$agent" in
+      claude) place="$HOME/.claude" ;; opencode) place="$HOME/.config/opencode" ;; codex) place="$HOME/.codex" ;;
+      copilot) place="$HOME/.copilot" ;; antigravity) place="$HOME/.gemini" ;;
+    esac
+    [ -f "$record" ] || [ ! -d "$place" ] || echo "- $(agent_name "$agent"): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다."
+  done
+}
+
+show_limits() {
+  if chosen claude; then echo "- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다."; fi
+  if chosen opencode; then echo "- OpenCode: VS Code 옆 패널은 지원하지 않습니다. 바로가기나 터미널로 씁니다."; fi
+  if chosen codex; then echo "- Codex: 전체 접근 방식을 쓸 수 없습니다."; fi
+  if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다."; fi
+  if chosen antigravity; then echo "- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다."; fi
+  if [ "$scope" = projects ]; then
+    echo "- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다."
+    if chosen antigravity; then echo "- Antigravity의 이 제한은 내 계정 설정에만 넣을 수 있습니다. 그 설정을 지우면 풀립니다."; fi
+    return
+  fi
+  echo "- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
+  if chosen opencode; then echo "- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다."; fi
+  if chosen codex; then echo "- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
+  if chosen copilot; then echo "- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
+  if chosen antigravity; then echo "- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
+}
+
 common_rows() {
   local node uv agent package version
   node="$(value_of node version)"
@@ -75,9 +137,7 @@ common_rows() {
     version="$(value_of srt version)"
     add_row srt "격리 장치 srt" "$version" "$(have_if test "$(package_version "$(value_of srt package)")" = "$version")" "OpenCode의 명령이 내 파일을 못 보게 함" "npm install $(value_of srt package)"
   fi
-  if chosen copilot || chosen codex; then
-    add_row policy "관리 설정 파일" "$release" new "AIGenEnv 프로젝트에서 격리를 끄고 쓰지 못하게 함" "설정 파일 쓰기" "이 PC의 모든 사용자에게 적용됨"
-  fi
+  add_row policy "관리 설정 파일" "$release" new "에이전트를 쓰는 곳을 정하고, 격리를 끄고 쓰지 못하게 함" "설정 파일 쓰기" "이 PC의 모든 사용자에게 적용됨"
   if tool pnpm; then
     version="$(value_of pnpm version)"
     add_row pnpm "pnpm" "$version" "$(have_if grep -qx "pnpm|$version" "$record")" "웹 화면·Electron·모바일 앱을 만들 때" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
@@ -87,6 +147,7 @@ common_rows() {
   fi
   [ -n "$source_dir" ] || add_row aigenenv "AIGenEnv" "$release" new "룰·스킬·설정 틀" "git clone, $folder/AIGenEnv"
   add_row skill "project-setup 스킬" "$release" new "프로젝트 준비를 에이전트에게 물어보기" "에이전트마다 플러그인 또는 파일로"
+  [ ! -d "$HOME/.aigenenv/projects" ] || add_row scope "이미 만든 프로젝트" "$release" new "고른 방식에 맞춤" "프로젝트마다 준비를 다시 하고 커밋" "열어 둔 에이전트와 VS Code를 먼저 닫으세요"
 }
 
 show_plan() {
@@ -102,9 +163,8 @@ show_plan() {
   done
   printf '\n알아 둘 것\n'
   echo "- 관리자(sudo) 비밀번호를 물을 수 있습니다."
-  if chosen codex; then echo "- 이미 쓰던 Codex도 격리를 완전히 끌 수는 없게 됩니다. 다른 폴더의 Codex는 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다."; fi
-  if chosen antigravity; then echo "- Antigravity의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 씁니다."; fi
-  if chosen copilot; then echo "- Copilot의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 쓰지만, 승인을 모두 건너뛰는 방식(--yolo)은 쓸 수 없습니다."; fi
+  used_before
+  show_limits
   echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
 }
 
@@ -182,6 +242,7 @@ install_package() {
 
 write_managed() {
   local from="$1" to="$2"
+  sed -i.old -e "s#{node}#$bin/node#g" -e "s#{hook}#$programs/only-projects.mjs#g" -e "s#{command}#\"$bin/node\" \"$programs/only-projects.mjs\"#g" -e "s#{folder}#$programs#g" "$work/$from"
   if [ -e "$to" ] && ! grep -qxF "policy|$to" "$record" && ! cmp -s "$work/$from" "$to"; then
     echo "다른 곳에서 만든 관리 설정이 이미 있어 고치지 않았습니다. PC 관리자와 확인하세요: $to" >&2
     return 1
@@ -189,16 +250,31 @@ write_managed() {
   sudo mkdir -p "$(dirname "$to")" && sudo install -m 644 "$work/$from" "$to" && add_record "policy|$to"
 }
 
+# The choice holds for every agent this script put on the PC, not only for those named in this run.
+ours() { chosen "$1" || [ -e "$agents_dir/bin/$1" ]; }
+
+remove_managed() { if grep -qxF "policy|$1" "$record"; then sudo rm -f "$1"; fi; }
+
 install_policy() {
-  if chosen copilot; then
-    write_managed hosts/copilot/managed-settings.json "$copilot_policy" || return 1
-    write_managed hosts/copilot/keep-projects-fenced.json /etc/github-copilot/policy.d/aigenenv.json || return 1
+  local copilot_settings=hosts/copilot/managed-settings.json copilot_hook=hosts/copilot/keep-projects-fenced.json codex_rules=hosts/codex/requirements.toml
+  if [ "$scope" = projects ]; then
+    copilot_settings=hosts/only_projects/copilot-settings.json copilot_hook=hosts/only_projects/copilot-hook.json codex_rules=hosts/only_projects/codex.toml
+    sudo install -m 644 "$work/hosts/only_projects/only-projects.mjs" "$programs/only-projects.mjs" || return 1
+    if ours claude; then write_managed hosts/only_projects/claude.json "$claude_policy" || return 1; fi
+    if ours opencode; then write_managed hosts/only_projects/opencode.js "$opencode_policy" || return 1; fi
+  else
+    remove_managed "$claude_policy" && remove_managed "$opencode_policy" || return 1
   fi
-  if chosen codex; then
-    write_managed hosts/codex/requirements.toml /etc/codex/requirements.toml || return 1
+  if ours copilot; then
+    write_managed "$copilot_settings" "$copilot_policy" || return 1
+    write_managed "$copilot_hook" /etc/github-copilot/policy.d/aigenenv.json || return 1
+  fi
+  if ours codex; then
+    write_managed "$codex_rules" /etc/codex/requirements.toml || return 1
     # The file above allows only this profile, and Codex does not start where the name is unknown.
     write_managed hosts/codex/user-config.toml /etc/codex/config.toml || return 1
   fi
+  echo "$scope" | sudo tee "$programs/scope.txt" >/dev/null
 }
 
 install_aigenenv() {
@@ -209,6 +285,8 @@ install_aigenenv() {
     mkdir -p "$folder" && git clone --quiet --config advice.detachedHead=false --branch "$release" "https://github.com/$repository.git" "$target"
   fi
 }
+
+install_scope() { env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/scope.py"; }
 
 install_antigravity() {
   # Google's own installer; there is no npm package.
@@ -234,7 +312,7 @@ install_skill() {
 install_row() {
   case "$1" in
     node) install_node ;; uv) install_uv ;; pnpm) install_pnpm ;; age) install_age ;; policy) install_policy ;;
-    aigenenv) install_aigenenv ;; antigravity) install_antigravity ;; skill) install_skill "$here" ;;
+    aigenenv) install_aigenenv ;; antigravity) install_antigravity ;; skill) install_skill "$here" ;; scope) install_scope ;;
     srt) install_package "$(value_of srt package)@$(value_of srt version)" ;;
     claude | opencode | codex | copilot) install_package "$(value_of agents "$1" package)@$(value_of agents "$1" version)" ;;
     *) install_os_row "$1" ;;
@@ -255,7 +333,7 @@ show_results() {
   printf '\n설치 결과\n'; printf '%s\n' "${lines[@]}"
   mkdir -p "$HOME/.aigenenv"
   log="$HOME/.aigenenv/install-$(date +%Y-%m-%d).log"
-  { echo "$(date +%Y-%m-%dT%H:%M:%S) install $os $release agents=$agents"; [ "${#warnings[@]}" -eq 0 ] || printf '! %s\n' "${warnings[@]}"; printf '%s\n' "${lines[@]}"; } >>"$log"
+  { echo "$(date +%Y-%m-%dT%H:%M:%S) install $os $release scope=$scope agents=$agents"; [ "${#warnings[@]}" -eq 0 ] || printf '! %s\n' "${warnings[@]}"; printf '%s\n' "${lines[@]}"; } >>"$log"
   if [ "$failed" = 1 ]; then printf '\n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다.\n'; return 1; fi
   {
     printf '\n다음에 할 일\n'
@@ -283,12 +361,13 @@ uninstall() {
 }
 
 main() {
-  agents="" tools="" folder="$HOME/projects" source_dir="" yes=0
+  agents="" scope="" tools="" folder="$HOME/projects" source_dir="" yes=0
   warnings=()
   local step=install row id
   while [ $# -gt 0 ]; do
     case "$1" in
       --agents) agents="$2"; shift ;;
+      --scope) scope="$2"; shift ;;
       --tools) tools="$2"; shift ;;
       --folder) folder="$2"; shift ;;
       --source) source_dir="$(cd "$2" && pwd)"; shift ;;
@@ -304,11 +383,17 @@ main() {
   for id in ${tools//,/ }; do
     case ",$known_tools," in *",$id,"*) ;; *) fail "이 스크립트가 모르는 도구입니다: $id (아는 도구: $known_tools)" ;; esac
   done
+  case "$scope" in "" | projects | everywhere) ;; *) fail "--scope 뒤에는 projects나 everywhere를 씁니다: $scope" ;; esac
   check_pc
+  # Adding a tool or an agent keeps the choice made before.
+  if [ -z "$scope" ] && [ -n "$agents" ] && [ -f "$programs/scope.txt" ]; then scope="$(cat "$programs/scope.txt")"; fi
+  [ -n "$scope" ] && [ -n "$agents" ] || show_choices
+  [ -n "$scope" ] || ask_scope
   [ -n "$agents" ] || ask_agents
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
-  for id in install/versions.json hosts/copilot/managed-settings.json hosts/copilot/keep-projects-fenced.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/codex/gitconfig-fenced; do
+  for id in install/versions.json hosts/copilot/managed-settings.json hosts/copilot/keep-projects-fenced.json hosts/codex/requirements.toml hosts/codex/user-config.toml hosts/codex/gitconfig-fenced \
+    hosts/only_projects/only-projects.mjs hosts/only_projects/claude.json hosts/only_projects/opencode.js hosts/only_projects/codex.toml hosts/only_projects/copilot-settings.json hosts/only_projects/copilot-hook.json; do
     source_file "$id" || fail "AIGenEnv의 파일을 받지 못했습니다: $id"
   done
   mv "$work/install/versions.json" "$work/versions.json"

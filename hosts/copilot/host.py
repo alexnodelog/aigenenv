@@ -22,7 +22,11 @@ def project_folder() -> Path:
 
     The fence is set only here, so in any other folder Copilot is as it was before AIGenEnv. A project opened without
     the start command does not get this folder; there the administrator's hook lets nothing run.
+    On a PC where the agents work only in projects the fence is on for the whole PC, so the usual folder serves, and
+    VS Code's panel, which reads only that one, has the fence too.
     """
+    if pc.only_projects():
+        return user_folder()
     return pc.PRIVATE / "copilot"
 
 
@@ -82,6 +86,8 @@ def approve_code() -> str:
     a Windows shell on the way could change them.
     """
     lines = Path(__file__).with_name("approve-fenced.js").read_text(encoding="utf-8").splitlines()
+    if pc.only_projects():
+        lines = [line for line in lines if "/sandbox enable" not in line]  # the managed settings let nobody turn it off
     code = " ".join(line.strip() for line in lines if line.strip() and not line.strip().startswith("//"))
     return code.replace("__SETTINGS__", (project_folder() / "settings.json").as_posix())
 
@@ -93,7 +99,7 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
         command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
-    if project.isolated:
+    if project.isolated and not pc.only_projects():
         own = project_folder()
         if not (own / "settings.json").is_file():
             raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {own / 'settings.json'}")

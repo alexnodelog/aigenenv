@@ -16,7 +16,7 @@ check() { # check <name> <command...>
 no_failure_in_log() { # the log is written only at the end of an install
   grep "install $system" "$log" && ! grep ': 실패$' "$log"
 }
-install_all() { bash "$source/install/$script" --source "$source" --agents claude,opencode,codex,copilot --tools "$tools" --yes; }
+install_all() { bash "$source/install/$script" --source "$source" --scope "$scope" --agents claude,opencode,codex,copilot --tools "$tools" --yes; }
 
 case "$(uname -s)" in
   Darwin)
@@ -28,6 +28,7 @@ esac
 say "## $(uname -sr)"
 mkdir -p "$folder" && git clone --quiet "$checkout" "$source" && [ -f "$source/install/$script" ] || { echo "::error::git clone failed"; exit 1; }
 
+scope=everywhere
 for time in install "install again"; do
   rm -f "$log"
   echo "::group::$time"; install_all; echo "::endgroup::"
@@ -39,6 +40,16 @@ for name in claude opencode codex copilot uv pre-commit pnpm age; do check "$nam
 [ "$system" = darwin ] || check pg_dump pg_dump --version
 
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
+
+# The same PC, changed to projects only, and back.
+scope=projects; rm -f "$log"
+echo "::group::only projects"; install_all; echo "::endgroup::"
+check "change to projects only" no_failure_in_log
+uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --only-projects && say "- OK coding agents, projects only" || { say "- **FAIL** coding agents, projects only"; failures="$failures, projects only"; }
+scope=everywhere; rm -f "$log"
+echo "::group::back"; install_all; echo "::endgroup::"
+check "change back" no_failure_in_log
+uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && say "- OK coding agents, changed back" || { say "- **FAIL** coding agents, changed back"; failures="$failures, changed back"; }
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
 check "uninstall: programs" test ! -e /opt/aigenenv

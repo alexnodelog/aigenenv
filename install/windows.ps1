@@ -5,6 +5,8 @@
 #   $s = 'C:\projects\AIGenEnv'; & ([scriptblock]::Create([IO.File]::ReadAllText("$s\install\windows.ps1"))) -Source $s
 # It shows one table of what it will install and asks once. Windows then asks once for administrator rights.
 param(
+    [ValidateSet('', 'projects', 'everywhere')]
+    [string]$Scope = '',
     [string[]]$Agents,
     [string[]]$Tools,
     [string]$Folder = 'C:\projects',
@@ -27,6 +29,8 @@ $Programs = Join-Path $env:ProgramFiles 'AIGenEnv'
 $AgentFolder = Join-Path $Programs 'agents'
 $Bin = Join-Path $Programs 'bin'
 $Record = Join-Path $Programs 'installed.txt'
+$ScopeFile = Join-Path $Programs 'scope.txt'
+$HookFile = Join-Path $Programs 'only-projects.mjs'
 $Outcome = Join-Path $Programs 'last-install.json'
 $NodeFolder = Join-Path $env:ProgramFiles 'nodejs'
 $InnoFolder = Join-Path $env:ProgramFiles 'Inno Setup 7'
@@ -49,10 +53,25 @@ $Policies = [ordered]@{
     )
     codex       = @(@{ From = 'hosts/codex/requirements.toml'; To = Join-Path $env:ProgramData 'OpenAI\Codex\requirements.toml' })
 }
+# The same places, and two more, on a PC where the agents work only in AIGenEnv projects.
+$OnlyProjects = [ordered]@{
+    claude      = @(@{ From = 'hosts/only_projects/claude.json'; To = Join-Path $env:ProgramFiles 'ClaudeCode\managed-settings.d\aigenenv.json' })
+    opencode    = @(@{ From = 'hosts/only_projects/opencode.js'; To = Join-Path $env:ProgramData 'opencode\plugins\aigenenv-only-projects.js' })
+    copilot     = @(
+        @{ From = 'hosts/only_projects/copilot-settings.json'; To = $Policies.copilot[0].To }
+        @{ From = 'hosts/only_projects/copilot-hook.json'; To = $Policies.copilot[1].To }
+    )
+    codex       = @(
+        @{ From = 'hosts/only_projects/only-projects.cmd'; To = Join-Path $env:ProgramData 'AIGenEnv\only-projects.cmd' }
+        @{ From = 'hosts/only_projects/codex.toml'; To = $Policies.codex[0].To }
+    )
+}
 # What the half with administrator rights reads from AIGenEnv.
 $ElevatedSources = @(
     'install/windows.ps1', 'install/versions.json', 'hosts/windows-shell/bash.cs', 'hosts/windows-shell/sitecustomize.py',
-    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/copilot/keep-projects-fenced.json', 'hosts/codex/requirements.toml'
+    'hosts/codex/gitconfig-fenced', 'hosts/copilot/managed-settings.json', 'hosts/copilot/keep-projects-fenced.json', 'hosts/codex/requirements.toml',
+    'hosts/only_projects/only-projects.mjs', 'hosts/only_projects/only-projects.cmd', 'hosts/only_projects/claude.json', 'hosts/only_projects/opencode.js',
+    'hosts/only_projects/copilot-settings.json', 'hosts/only_projects/copilot-hook.json', 'hosts/only_projects/codex.toml'
 )
 
 function Test-Administrator {
@@ -156,10 +175,7 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
         $have = (Test-Path "$Programs\pwsh\pwsh.exe") -and (Get-Content -LiteralPath $Record -ErrorAction SilentlyContinue) -contains "powershell|$($Versions.powershell.version)"
         $rows.Add((New-Row 'powershell' 'PowerShell 7' $Versions.powershell.version 'Copilot이 명령을 실행하는 셸' "GitHub 릴리스 파일을 받아 확인한 뒤 $Programs\pwsh 에 풀기" $have))
     }
-    if ($Chosen | Where-Object { $Policies.Contains($_) }) {
-        $names = ($Chosen | Where-Object { $Policies.Contains($_) } | ForEach-Object { $AgentNames[$_] }) -join ', '
-        $rows.Add((New-Row 'policy' "관리 설정 파일($names)" $Release '격리를 끄고 쓰지 못하게 함' '설정 파일 쓰기' $false '이 PC의 모든 사용자에게 적용됨'))
-    }
+    $rows.Add((New-Row 'policy' '관리 설정 파일' $Release '에이전트를 쓰는 곳을 정하고, 격리를 끄고 쓰지 못하게 함' '설정 파일 쓰기' $false '이 PC의 모든 사용자에게 적용됨'))
     if ('pnpm' -in $Extra) { $rows.Add((New-Row 'pnpm' 'pnpm' '최신' $ToolNames.pnpm 'winget install pnpm.pnpm' ([bool](Get-CommandPath 'pnpm.exe')) -Manual '05')) }
     if ('inno' -in $Extra) { $rows.Add((New-Row 'inno' 'Inno Setup 7' '최신' $ToolNames.inno 'winget install JRSoftware.InnoSetup.7' (Test-Path "$InnoFolder\ISCC.exe") -Manual '06')) }
     if ('postgresql' -in $Extra) { $rows.Add((New-Row 'postgresql' 'PostgreSQL 명령 도구' '18' $ToolNames.postgresql 'winget install PostgreSQL.PostgreSQL.18 (서버는 빼고)' (Test-Path "$PostgresFolder\pg_dump.exe") -Manual '09')) }
@@ -168,6 +184,9 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
         $rows.Add((New-Row 'aigenenv' 'AIGenEnv' $Release '룰·스킬·설정 틀' "git clone, $Folder\AIGenEnv" $false '' $false))
     }
     if ($Chosen) { $rows.Add((New-Row 'skill' 'project-setup 스킬' $Release '프로젝트 준비를 에이전트에게 물어보기' '에이전트마다 플러그인 또는 파일로' $false '' $false)) }
+    if (Test-Path "$env:USERPROFILE\.aigenenv\projects") {
+        $rows.Add((New-Row 'scope' '이미 만든 프로젝트' $Release '고른 방식에 맞춤' '프로젝트마다 준비를 다시 하고 커밋' $false '열어 둔 에이전트와 VS Code를 먼저 닫으세요' $false))
+    }
     return $rows
 }
 
@@ -188,17 +207,27 @@ function Show-Plan($Rows) {
 function Show-Cautions([string[]]$Chosen) {
     Write-Host ''
     Write-Host '알아 둘 것' -ForegroundColor Yellow
-    if ('claude' -in $Chosen) {
-        Write-Host '- Claude Code의 격리는 AIGenEnv로 준비한 프로젝트 폴더에만 걸립니다. 다른 폴더에서는 설치 전처럼 명령마다 승인을 묻고 격리 없이 실행합니다.'
+    $places = @{ claude = '.claude'; opencode = '.config\opencode'; codex = '.codex'; copilot = '.copilot'; antigravity = '.gemini' }
+    # Copilot inside VS Code leaves no sign that can be read here.
+    foreach ($agent in $Chosen) {
+        $place = Join-Path $env:USERPROFILE $places[$agent]
+        if (-not (Test-Path $Record) -and (Test-Path $place)) { Write-Host "- $($AgentNames[$agent]): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다." }
     }
-    if ('codex' -in $Chosen) {
-        Write-Host '- Codex는 다른 폴더에서도 쓸 수 있지만 격리를 완전히 끌 수는 없게 됩니다. 격리에 막힌 명령을 하나씩 승인해 실행할 수 있습니다.'
+    if ('claude' -in $Chosen) { Write-Host '- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다.' }
+    if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code 옆 패널은 지원하지 않습니다. 바로가기나 터미널로 씁니다.' }
+    if ('codex' -in $Chosen) { Write-Host '- Codex: 전체 접근 방식을 쓸 수 없습니다.' }
+    if ('copilot' -in $Chosen) { Write-Host '- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다.' }
+    if ('antigravity' -in $Chosen) { Write-Host '- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다.' }
+    if ($Scope -eq 'projects') {
+        Write-Host '- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다.'
+        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity의 이 제한은 내 계정 설정에만 넣을 수 있습니다. 그 설정을 지우면 풀립니다.' }
     }
-    if ('antigravity' -in $Chosen) {
-        Write-Host '- Antigravity의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 씁니다.'
-    }
-    if ('copilot' -in $Chosen) {
-        Write-Host '- Copilot의 격리는 AIGenEnv 프로젝트에만 걸립니다. 프로젝트는 바로가기로 열어야 하고, VS Code 패널로 직접 열면 명령이 실행되지 않습니다. 다른 폴더에서는 전처럼 쓰지만, 승인을 모두 건너뛰는 방식(--yolo)은 쓸 수 없습니다.'
+    else {
+        Write-Host '- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
+        if ('opencode' -in $Chosen) { Write-Host '- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다.' }
+        if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
+        if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. VS Code 패널로 열면 명령이 실행되지 않습니다.' }
+        if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. VS Code 패널로 열면 명령이 실행되지 않습니다.' }
     }
     Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
     Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
@@ -330,9 +359,20 @@ function Protect-PolicyFolder([string]$Folder) {
 }
 
 function Write-Policies([string[]]$Chosen) {
-    foreach ($policy in $Chosen | Where-Object { $Policies.Contains($_) } | ForEach-Object { $Policies[$_] }) {
+    # The choice holds for every agent this script put on the PC, not only for those named in this run.
+    $ours = @($AgentNames.Keys | Where-Object { $_ -in $Chosen -or (Test-Path "$AgentFolder\$_.cmd") })
+    $set, $other = if ($Elevated.scope -eq 'projects') { $OnlyProjects, $Policies } else { $Policies, $OnlyProjects }
+    if ($Elevated.scope -eq 'projects') { [IO.File]::WriteAllText($HookFile, (Get-SourceText 'hosts/only_projects/only-projects.mjs'), $Utf8) }
+    $wanted = @($ours | Where-Object { $set.Contains($_) } | ForEach-Object { $set[$_] })
+    $recorded = @(Get-Content -LiteralPath $Record -Encoding UTF8 -ErrorAction SilentlyContinue)
+    $kept = @($set.Values | ForEach-Object { $_ } | ForEach-Object { $_.To })
+    foreach ($policy in $other.Values | ForEach-Object { $_ }) {
+        if ($policy.To -notin $kept -and $recorded -contains "policy|$($policy.To)" -and (Test-Path $policy.To)) { Remove-Item -Force -LiteralPath $policy.To }
+    }
+    $command = Join-Path $env:ProgramData 'AIGenEnv\only-projects.cmd'
+    foreach ($policy in $wanted) {
         $file = $policy.To
-        $text = Get-SourceText $policy.From
+        $text = (Get-SourceText $policy.From).Replace('{node}', "$NodeFolder\node.exe".Replace('\', '/')).Replace('{hook}', $HookFile.Replace('\', '/')).Replace('{command}', $command).Replace('{folder}', (Split-Path $command).Replace('\', '/'))
         $ours = (Get-Content -LiteralPath $Record -Encoding UTF8 -ErrorAction SilentlyContinue) -contains "policy|$file"
         if ((Test-Path $file) -and -not $ours -and [IO.File]::ReadAllText($file) -ne $text) {
             throw "다른 곳에서 만든 관리 설정이 이미 있어 고치지 않았습니다. PC 관리자와 확인하세요: $file"
@@ -344,6 +384,7 @@ function Write-Policies([string[]]$Chosen) {
         [IO.File]::WriteAllText($file, $text, $Utf8)
         Add-Record "policy|$file"
     }
+    [IO.File]::WriteAllText($ScopeFile, $Elevated.scope, $Utf8)
 }
 
 function Install-Row([string]$Id, $Versions) {
@@ -410,7 +451,7 @@ function Start-Elevated([string]$Step, [string[]]$Items, [string[]]$Chosen) {
     $sources = @{}
     foreach ($name in $ElevatedSources) { $sources[$name] = Get-SourceText $name }
     $run = [guid]::NewGuid().ToString()
-    $plan = @{ step = $Step; run = $run; items = @($Items); agents = @($Chosen); closeLocalhost = [bool]$CloseLocalhost; sources = $sources }
+    $plan = @{ step = $Step; run = $run; items = @($Items); agents = @($Chosen); scope = $Scope; closeLocalhost = [bool]$CloseLocalhost; sources = $sources }
     $bytes = $Utf8.GetBytes((ConvertTo-Json $plan -Depth 5))
     $file = Join-Path ([IO.Path]::GetTempPath()) "aigenenv-$run.json"
     [IO.File]::WriteAllBytes($file, $bytes)
@@ -505,6 +546,39 @@ function Test-CodexNetwork {
     return $blocked
 }
 
+function Show-Choices {
+    Write-Host @'
+
+AIGenEnv 설치
+
+먼저 볼 것 1: 요금 (2026-12-27 확인. 자주 바뀌니 각 회사의 요금 안내를 확인하세요.)
+  Claude Code   무료 계정으로는 쓸 수 없습니다. 유료 구독(Pro 이상)이나 사용한 만큼 내는 계정이 필요합니다.
+  OpenCode      무료 모델이 있습니다. 대부분 기간 한정이고, 일부는 입력한 내용을 모델 개선에 씁니다.
+  Codex         무료 ChatGPT 계정으로는 안 될 수 있습니다.
+  Copilot       무료로 쓸 수 있습니다. 사용량이 적습니다.
+  Antigravity   무료로 쓸 수 있습니다. 개인 Google 계정만 되고, 한 주 사용량 제한이 있습니다.
+
+먼저 볼 것 2: 코딩 에이전트를 쓰는 곳
+  1. AIGenEnv 프로젝트에서만
+     다른 폴더에서는 코딩 에이전트가 일하지 않습니다. 가장 안전합니다.
+     다섯 에이전트 모두 터미널과 바로가기로 프로젝트를 엽니다. OpenCode를 뺀 넷은 VS Code 패널로도 엽니다.
+  2. AIGenEnv 프로젝트와 다른 폴더 모두
+     다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
+     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기로만 열 수 있습니다. 패널로 열면 명령이 실행되지 않습니다.
+'@
+}
+
+function Read-Scope {
+    $now = if (Test-Path $ScopeFile) { [IO.File]::ReadAllText($ScopeFile).Trim() } else { '' }
+    if ($now) { Write-Host "지금은 $(if ($now -eq 'projects') { 1 } else { 2 })번입니다." }
+    while ($true) {
+        $answer = (Read-Host '코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2)').Trim()
+        if ($answer -eq '1') { return 'projects' }
+        if ($answer -eq '2') { return 'everywhere' }
+        Write-Host '1이나 2를 쓰세요.'
+    }
+}
+
 function Read-Choice([string]$Question, $Names, [bool]$Required) {
     Write-Host ''
     Write-Host $Question -ForegroundColor Cyan
@@ -546,6 +620,10 @@ function Write-Log([string[]]$Lines) {
 function Start-Install {
     Write-Host 'AIGenEnv 설치' -ForegroundColor Cyan
     if ((Test-Administrator) -and -not $AllowAdministrator) { throw '일반 PowerShell 창에서 실행하세요. 관리자 권한은 필요할 때 한 번 묻습니다.' }
+    # Adding a tool or an agent keeps the choice made before.
+    if (-not $Scope -and $Agents -and (Test-Path $ScopeFile)) { $Scope = [IO.File]::ReadAllText($ScopeFile).Trim() }
+    if (-not $Scope -or -not $Agents) { Show-Choices }
+    if (-not $Scope) { $Scope = Read-Scope }
     $Chosen = if ($Agents) { $Agents } else { Read-Choice '어떤 코딩 에이전트를 쓸까요?' $AgentNames $true }
     $extra = if ($PSBoundParameters.ContainsKey('Tools') -or $Agents) { $Tools } else { Read-Choice '함께 설치할 도구가 있나요? 나중에 다시 실행해 더할 수도 있습니다.' $ToolNames $false }
     $unknown = @($Chosen | Where-Object { -not $AgentNames.Contains($_) }) + @($extra | Where-Object { $_ -and -not $ToolNames.Contains($_) })
@@ -570,6 +648,7 @@ function Start-Install {
         aigenenv    = { Install-AIGenEnv }
         antigravity = { Install-Antigravity }
         skill       = { if ('codex' -in $Chosen) { Add-CodexProfile $here }; Install-Skill $Chosen $here }
+        scope       = { Invoke-Native "$Bin\uv.exe" @('run', '--no-project', (Join-Path $here 'hosts\scope.py')) }
     }
     foreach ($id in $mine.Keys) {
         if (-not ($rows | Where-Object { $_.id -eq $id -and -not $_.present })) { continue }
@@ -598,7 +677,7 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
     }
     Write-Host '설치 결과' -ForegroundColor Cyan
     $table | ForEach-Object { Write-Host $_ }
-    Write-Log (@("$(Get-Date -Format s) install/windows.ps1 $Release agents=$($Chosen -join ',')") + ($warnings | ForEach-Object { "! $_" }) + $table)
+    Write-Log (@("$(Get-Date -Format s) install/windows.ps1 $Release scope=$Scope agents=$($Chosen -join ',')") + ($warnings | ForEach-Object { "! $_" }) + $table)
     if ($failed) { Write-Host "`n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다."; return }
     Write-Host "`n다음에 할 일" -ForegroundColor Cyan
     Write-Host '1. 이 창은 그대로 두고, PowerShell 일반 창(관리자 아님)을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다.'

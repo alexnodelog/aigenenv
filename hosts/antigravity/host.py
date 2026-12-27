@@ -36,6 +36,7 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
 
 def files(project: pc.Project) -> dict[str, object]:
     fence = Path(__file__).with_name("fence.mjs").read_text(encoding="utf-8")
+    fence = fence.replace("__START_COMMAND_NEEDED__", "false" if pc.only_projects() else "true")
     return {".agents/hooks.json": HOOKS, ".agents/fence.mjs": fence}
 
 
@@ -66,8 +67,30 @@ def private_files(project: pc.Project) -> dict[Path, object]:
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
-    """Nothing: in any other folder Antigravity is as it was before AIGenEnv."""
-    return {}
+    """Nothing where other folders are used too: there Antigravity stays as it was before AIGenEnv.
+
+    On a PC where the agents work only in projects: the fence for a session without our start command, a plain `agy` and
+    VS Code's panel with its other names, and the hook that refuses other folders. Antigravity has no place for a hook
+    that only an administrator can change.
+    """
+    if not project.isolated or not pc.only_projects():
+        return {}
+    ours = settings(project)
+    panel = {
+        "enableTerminalSandbox": True,
+        "permissionPreset": "AGENT_PERMISSION_PRESET_REQUEST_REVIEW",
+        "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_PROCEED_IN_SANDBOX",
+        "allowAgentAccessNonWorkspaceFiles": False,
+        "globalPermissionGrants": ours["permissions"],
+    }
+    command = f'"{pc.node().as_posix()}" "{pc.ONLY_PROJECTS.as_posix()}" antigravity'
+    return {
+        user_folder() / "antigravity-cli" / "settings.json": ours,
+        user_folder() / "config" / "config.json": {"userSettings": panel},
+        user_folder() / "config" / "hooks.json": {
+            "aigenenv-only-projects": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": command, "timeout": 30}]}]}
+        },
+    }
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:

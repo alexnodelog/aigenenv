@@ -227,10 +227,18 @@ def package_settings(project: pc.Project) -> dict[str, str]:
     return files
 
 
-def editor_settings(repo: Path) -> dict[str, str]:
-    """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours."""
+def editor_settings(project: pc.Project) -> dict[str, str]:
+    """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
+
+    That chat is also Copilot's panel, which works in a project only where the fence is on for the whole PC. The
+    managed settings that turn it on there leave VS Code without Local.
+    """
+    repo = project.repo
     file = repo / ".vscode" / "settings.json"
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    if project.agent == "copilot" and pc.only_projects():
+        without = re.sub(r'(?<=\{)\n  "chat\.disableAIFeatures": true,?', "", text, count=1)
+        return {".vscode/settings.json": without} if without != text else {}
     if '"chat.disableAIFeatures"' in text:
         return {}  # already there, or the human decided otherwise
     line = '  "chat.disableAIFeatures": true'
@@ -255,7 +263,7 @@ def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
         name, text = host.agent_file(read_definition(source), project)
         files[name] = text
     files |= package_settings(project)
-    files |= editor_settings(repo)
+    files |= editor_settings(project)
     files[".gitignore"] = ignore_file(repo, local)
     return files
 
@@ -377,6 +385,9 @@ class Plan:
             if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
+        if pc.only_projects():
+            ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
+            write_file(pc.ADDED, as_text(merge(read_json(pc.ADDED), ours)))
         for folder in (self.project.temporary, pc.COMMAND_LOG):
             folder.mkdir(parents=True, exist_ok=True)
 

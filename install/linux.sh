@@ -10,6 +10,8 @@ release=v0.1.0
 os=linux
 case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-unknown-linux-gnu ;; aarch64) cpu=arm64 uv_target=aarch64-unknown-linux-gnu ;; *) echo "지원하지 않는 CPU입니다." >&2; exit 1 ;; esac
 copilot_policy=/etc/github-copilot/managed-settings.json
+claude_policy=/etc/claude-code/managed-settings.d/aigenenv.json
+opencode_policy=/etc/opencode/plugins/aigenenv-only-projects.js
 path_note="/etc/profile.d/aigenenv.sh에 PATH와 환경 변수를 적음"
 known_tools=pnpm,pyside,postgresql,age
 uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
