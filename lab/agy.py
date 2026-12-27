@@ -121,6 +121,10 @@ def main():
     (repo / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.0.1"\nrequires-python = ">=3.13"\ndependencies = ["iniconfig"]\n')
     now = host.user_files(project)[HOME / ".gemini/antigravity-cli/settings.json"]
     fixed = json.loads(json.dumps(now)); fixed["permissions"]["deny"] = [r for r in now["permissions"]["deny"] if r != f"read_file({HOME})"]
+    asks = json.loads(json.dumps(fixed))
+    fixed["permissions"]["allow"] += ["command(uv)", "command(git)"]
+    ask("panel: does a plain command need a yes", repo, asks, [("run_command", "git status --short")])
+    ask("start command: does a plain command need a yes", repo, asks, [("run_command", "git status --short")], ["--sandbox"])
     steps = [("run_command", "uv --version"), ("run_command", 'uv run --no-project python -c "print(42)"'), ("run_command", "uv run .aigenenv/scripts/check_repo.py"), ("run_command", "uv sync"), ("run_command", "git status --short")]
     ask("panel: no variables", repo, fixed, steps)
     (repo / "uv.toml").write_text('cache-dir = ".aigenenv/cache/uv"\n')
