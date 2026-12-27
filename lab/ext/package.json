@@ -1,0 +1,1 @@
+{"name":"envlab","publisher":"lab","version":"1.0.0","engines":{"vscode":"^1.90.0"},"main":"./x.js","activationEvents":["onStartupFinished"]}
