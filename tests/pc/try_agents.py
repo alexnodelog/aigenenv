@@ -288,6 +288,9 @@ def try_agent(agent: str, folder: Path) -> list[tuple[str, str]]:
     # orchestrate starts only in a clean checkout. uv.lock is from this test's own "uv sync".
     left = [line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock")]
     found.append(("the fence leaves nothing for git to see", "\n".join(left)))
+    # The human merges outside the fence what the agent's commands wrote inside it, on Windows as another account.
+    merged = run(["git", "-C", str(repo), "merge", "--no-ff", "task/t1", "-m", "merge: task t1"])
+    found.append(("the human merges the task", "" if merged.returncode == 0 else merged.stdout + merged.stderr))
     rule = (repo / "rules/pc-app-python.md").read_text(encoding="utf-8")
     title = next(line for line in rule.splitlines() if line.startswith("# ")).removeprefix("# ")
     found.append(("the rules reach the model", "" if title in talk.first else f"not in the first request: {title}"))

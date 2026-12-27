@@ -74,8 +74,7 @@ def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
                                     "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 에이전트가 명령마다 승인을 묻습니다)"])
         if chosen != 1:
             return False
-    run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))
-    return True
+    return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))
 
 
 def new_project() -> None:

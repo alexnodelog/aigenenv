@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import fence
+import new_version
 import pc
 import shortcut
 from build_entry import entry_files
@@ -141,12 +142,22 @@ def tier_table(project: pc.Project, previous: str) -> str:
     return (pc.AIGENENV / "hosts" / project.agent / "model-tiers.md").read_text(encoding="utf-8")
 
 
-def copied_files(project: pc.Project) -> dict[str, str]:
-    """Rules, skills and scripts, as they are in AIGenEnv."""
-    host = HOSTS[project.agent]
+def skills_for(project: pc.Project) -> list[str]:
     names = [*COMMON_SKILLS, *SKILLS_FOR.get(project.archetype, ())]
     for module in project.modules:
         names += SKILLS_FOR.get(module.removeprefix("module-"), ())
+    return names
+
+
+def used_from_aigenenv(project: pc.Project) -> list[str]:
+    """What of AIGenEnv concerns this project. A folder ends in a slash."""
+    return [*project.rules, *(f"skills/{name}/" for name in [*skills_for(project), "project-setup"]), "agents/", "scripts/", "hosts/", "install/"]
+
+
+def copied_files(project: pc.Project) -> dict[str, str]:
+    """Rules, skills and scripts, as they are in AIGenEnv."""
+    host = HOSTS[project.agent]
+    names = skills_for(project)
     sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
                for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*"))
                if file.is_file() and file.parent.name != "__pycache__"}
@@ -480,10 +491,13 @@ def confirm(plan: Plan) -> bool:
             return answer == "y"
 
 
-def run(arguments: argparse.Namespace) -> None:
+def run(arguments: argparse.Namespace) -> bool:
+    """Whether the project is ready."""
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
+    if not arguments.yes and not new_version.offer(used_from_aigenenv(project)):
+        return False
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -497,7 +511,7 @@ def run(arguments: argparse.Namespace) -> None:
         print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
     if not arguments.yes and not confirm(plan):
         print("아무것도 바꾸지 않았습니다.")
-        return
+        return False
     repo.mkdir(parents=True, exist_ok=True)
     if not (repo / ".git").exists():
         git(repo, "init", "--quiet", "--initial-branch=main")
@@ -508,6 +522,7 @@ def run(arguments: argparse.Namespace) -> None:
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
     print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
+    return True
 
 
 def parse(arguments: list[str]) -> argparse.Namespace:

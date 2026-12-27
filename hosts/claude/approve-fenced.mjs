@@ -14,8 +14,19 @@ const command = input?.command ?? "rm";
 // C:\projects\app, C:/projects/app and Git Bash's /c/projects/app are one folder. Windows ignores case.
 const plain = (name) => name.replaceAll("\\", "/").replace(/^\/([a-z])(?=\/|$)/i, "$1:").toLowerCase();
 
+/** The command with $S written out, when S=/some/folder stands once, at the start of a line or after its cd, before any other use. */
+function withNames(text) {
+  let read = text;
+  for (const [line, name, , value] of text.matchAll(/^[ \t]*(?:cd [^\n;&|]+&&[ \t]*)?(\w+)=(["']?)([\w./:-]+)\2[ \t]*(?=$|\n|;|&&)/gm)) {
+    const used = new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`, "g");
+    const set = text.match(new RegExp(`(?<![\\w$])${name}=|\\b(?:read|for|unset|export|declare|local|printf\\s+-v)\\b[^\\n;]*\\b${name}\\b`, "g"));
+    if (set.length === 1 && text.search(used) > text.indexOf(line)) read = read.replace(used, value);
+  }
+  return read;
+}
+
 /** Whether every rm in the command names files in the tasks' copies. What cannot be read for sure is a no. */
-function removesOnlyInCopies() {
+function removesOnlyInCopies(command) {
   if (!process.env.CLAUDE_PROJECT_DIR) return false;
   const copies = `${plain(process.env.CLAUDE_PROJECT_DIR)}.worktrees/`;
   const start = /^\s*cd\s+(["']?)([^"'\s;&|$`~*]+)\1\s*(?:&&|\n)/.exec(command);
@@ -32,7 +43,7 @@ function removesOnlyInCopies() {
   });
 }
 
-const allowed = !/\brm(dir)?\b/.test(command) || removesOnlyInCopies();
+const allowed = !/\brm(dir)?\b/.test(command) || removesOnlyInCopies(withNames(command));
 
 if (tool === "Bash" && project && allowed && fs.existsSync(wrapper)) {
   process.stdout.write(JSON.stringify({
