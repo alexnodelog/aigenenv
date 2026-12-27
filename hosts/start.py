@@ -4,6 +4,7 @@
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,8 @@ NOT_ISOLATED = """이 PC에서는 격리를 켤 수 없어 비격리 모드로 �
 - 저장소 밖 파일을 지우거나 고치는 명령은 거절하세요. git으로 되돌릴 수 없습니다.
 - 서브에이전트도 명령마다 멈추므로 느립니다.
 - 파일 백업(예: OneDrive·파일 히스토리)을 켜 두세요."""
+
+HOME_OPEN = 3  # the test command's exit code when it can look into the user's folder
 
 
 def find_program(name: str) -> str:
@@ -65,13 +68,16 @@ def say(text: str) -> None:
 
 
 def try_wrapper(project: pc.Project) -> None:
+    look = f"ls {shlex.quote(pc.HOME.as_posix())} >/dev/null 2>&1 && exit {HOME_OPEN}; exit 0"
     try:
-        result = subprocess.run([str(pc.WRAPPER), "-c", "exit 0"], cwd=project.repo, capture_output=True, text=True,
+        result = subprocess.run([str(pc.WRAPPER), "-c", look], cwd=project.repo, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=90, check=False)
     except subprocess.TimeoutExpired:
         raise pc.SetupError("격리 시험이 90초 안에 끝나지 않았습니다. 창을 닫고 바로가기를 다시 눌러 보세요.") from None
     if result.returncode == 0:
         return
+    if result.returncode == HOME_OPEN:
+        raise pc.SetupError(f"격리된 명령이 내 사용자 폴더({pc.HOME})를 볼 수 있어 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요.")
     if "$Extend" in result.stderr:
         raise pc.SetupError("VS Code가 이 폴더의 파일을 쥐고 있어 격리를 켜지 못했습니다. VS Code를 닫고 다시 시작하세요.")
     raise pc.SetupError(f"격리 시험이 실패했습니다.\n{result.stderr.strip()}")
@@ -84,7 +90,7 @@ def main(arguments: list[str]) -> int:
     try:
         project = load_project(Path(arguments[0]).resolve())
         if project.isolated:
-            say("격리가 켜지는지 확인하고 있습니다. 처음에는 오래 걸릴 수 있습니다. 창을 닫지 말고 기다려 주세요.")
+            say("격리가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
         check(project)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])

@@ -3,16 +3,19 @@ name: lab
 on: { push: { branches: [claude/onoff-test], paths: ["lab/**", ".github/workflows/lab.yml"] } }
 permissions: {}
 jobs:
-  panel:
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, ubuntu-24.04, macos-15], try: [{ agent: antigravity, script: agy.py }] } }
+  plain:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, agents: "claude,opencode", old: "no" }
+          - { os: windows-2025, agents: "claude", old: "yes" }
+          - { os: windows-11-arm, agents: "claude,opencode,codex,copilot", old: "no" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - if: runner.os == 'Windows'
-        shell: powershell
-        run: ./lab/windows.ps1 -Checkout $env:GITHUB_WORKSPACE -Agent ${{ matrix.try.agent }} -Script ${{ matrix.try.script }}
-      - if: runner.os != 'Windows'
-        run: bash lab/unix.sh "$GITHUB_WORKSPACE" ${{ matrix.try.agent }} ${{ matrix.try.script }}
+      - shell: powershell
+        run: ./lab/plain.ps1 -Checkout $env:GITHUB_WORKSPACE -Agents '${{ matrix.agents }}' -Old '${{ matrix.old }}'
