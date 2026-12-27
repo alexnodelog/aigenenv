@@ -4,11 +4,8 @@ def ask(text, kind):
     body = {"filters": [{"criteria": [{"filterType": 8, "value": "Microsoft.VisualStudio.Code"}, {"filterType": kind, "value": text}], "pageSize": 15}], "flags": 914}
     q = urllib.request.Request("https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery", json.dumps(body).encode(), {"Content-Type": "application/json", "Accept": "application/json;api-version=7.2-preview.1"})
     return json.load(urllib.request.urlopen(q))["results"][0]["extensions"]
-for text in ("opencode", "antigravity"):
-    for e in ask(text, 10):
-        n = next((s["value"] for s in e.get("statistics", []) if s["statisticName"] == "install"), 0)
-        v = e["versions"][0]; print(f"{text}: {e['publisher']['publisherName']}.{e['extensionName']} | {e['publisher']['displayName']} verified={e['publisher'].get('isDomainVerified')} | installs {int(n)} | {v['version']} {v['lastUpdated'][:10]} | {e.get('shortDescription','')[:110]}")
-for name in ("sst-dev.opencode-v2", "sst-dev.opencode", "koltyakov.varro", "Google.antigravity", "google.antigravity-vscode"):
+import sys
+for name in ("sst-dev.opencode-v2", "Google.google-antigravity", "GitHub.copilot-chat"):
     found = ask(name, 7)
     if not found: print("##### none", name); continue
     v = found[0]["versions"][0]; plat = v.get("targetPlatform")
@@ -24,8 +21,13 @@ for name in ("sst-dev.opencode-v2", "sst-dev.opencode", "koltyakov.varro", "Goog
     conf = c.get("configuration"); conf = conf if isinstance(conf, list) else [conf or {}]
     for part in conf:
         for k, x in part.get("properties", {}).items(): print("  setting", k, x.get("type"), x.get("scope"), json.dumps(x.get("default"), ensure_ascii=False)[:80], (x.get("description") or x.get("markdownDescription") or "")[:200].replace("\n", " "))
-    for f in z.namelist():
-        if f.endswith("README.md") or f.lower().endswith("readme.md"): print("README", z.read(f).decode("utf-8", "replace")[:2500])
-        if f.endswith(".js") and "node_modules" not in f and len(z.read(f)) < 40_000_000:
-            t = z.read(f).decode("utf-8", "replace")
-            for m in list(re.finditer(r"spawn\(|\"serve\"|OPENCODE_[A-Z_]+|\.gemini|GEMINI_[A-Z_]*(?:HOME|DIR)|ANTIGRAVITY_[A-Z_]+|--standalone|service", t))[:400:8]: print("   js", f[-30:], t[max(0, m.start()-90):m.end()+130].replace("\n", " "))
+    names = z.namelist(); print("files", len(names), sorted(((z.getinfo(f).file_size, f) for f in names), reverse=True)[:12])
+    for f in names:
+        if z.getinfo(f).file_size > 150_000_000 or f.endswith((".png", ".svg", ".map", ".md")): continue
+        t = z.read(f).decode("latin-1"); words = set(re.findall(r"\b(?:ANTIGRAVITY|AGY|GEMINI|OPENCODE|JETSKI|CASCADE|COPILOT)_[A-Z_0-9]{3,60}\b", t))
+        if words: print("env", f[-50:], sorted(words)[:120])
+        if f.endswith("extension.js") or f.endswith("main.js"):
+            seen = set()
+            for m in re.finditer(r"spawn\(|execFile\(|\.gemini|homedir\(\)|userSettings|--?gemini_dir|app_data_dir|\"serve\"", t):
+                piece = t[max(0, m.start()-140):m.end()+200].replace("\n", " ")
+                if piece[:60] not in seen and len(seen) < 45: seen.add(piece[:60]); print("   js", m.group(), "|", piece)
