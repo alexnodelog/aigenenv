@@ -21,12 +21,21 @@ SRT = AGENT_PROGRAMS / ("srt.cmd" if WINDOWS else "srt")
 WRAPPER = PROGRAMS / "shell" / "bash.exe"
 CERTIFICATES = PROGRAMS / "certificates.pem"
 FENCED_GIT_CONFIG = PROGRAMS / "gitconfig-fenced"
+# The human's choice at install: the coding agents work only in AIGenEnv projects, or in other folders too.
+SCOPE = PROGRAMS / "scope.txt"
+ONLY_PROJECTS = PROGRAMS / "only-projects.mjs"
 # Git, Node.js and PowerShell are there, and a fenced command runs them.
 SYSTEM_PROGRAMS = [Path(os.environ["ProgramFiles"])] if WINDOWS else []
 
 # This person's records. Outside every fence's readable paths.
 PRIVATE = HOME / ".aigenenv"
 COMMAND_LOG = PRIVATE / "logs"
+# What was added to this person's own settings only because the agents work only in projects. hosts/scope.py takes it out.
+ADDED = PRIVATE / "only-projects.json"
+
+
+def only_projects() -> bool:
+    return SCOPE.is_file() and SCOPE.read_text(encoding="utf-8").strip() == "projects"
 
 
 def node() -> Path:

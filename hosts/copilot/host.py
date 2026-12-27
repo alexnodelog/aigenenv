@@ -1,5 +1,6 @@
 """Copilot CLI: which files a project gets, what goes in the user's own settings, how it starts."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -22,7 +23,11 @@ def project_folder() -> Path:
 
     The fence is set only here, so in any other folder Copilot is as it was before AIGenEnv. A project opened without
     the start command does not get this folder; there the administrator's hook lets nothing run.
+    On a PC where the agents work only in projects the fence is on for the whole PC, so the usual folder serves, and
+    VS Code's panel, which reads only that one, has the fence too.
     """
+    if pc.only_projects():
+        return user_folder()
     return pc.PRIVATE / "copilot"
 
 
@@ -51,6 +56,9 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         return {}
     # Copilot reads these only from the user's settings. A relative path is taken from the folder it starts in,
     # so one entry serves every project and gives none of them another project's folder.
+    # VS Code's panel does not get the start command's environment, so there each project's tasks folder is named. The
+    # price: a project's commands can write to the tasks folders of this PC's other Copilot projects.
+    worktrees = [str(project.worktrees)] if pc.only_projects() else []
     sandbox = {
         "enabled": True,
         "failIfUnavailable": True,
@@ -58,7 +66,7 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "allowDevToolAccess": False,
         "userPolicy": {
             "filesystem": {
-                "readwritePaths": [".git", "${AIGENENV_WORKTREES:-.}"],
+                "readwritePaths": [".git", "${AIGENENV_WORKTREES:-.}", *worktrees],
                 "readonlyPaths": [str(path) for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]] + GUARDED,
                 "deniedPaths": [str(user_folder()), str(pc.PRIVATE)],
             },
@@ -82,8 +90,21 @@ def approve_code() -> str:
     a Windows shell on the way could change them.
     """
     lines = Path(__file__).with_name("approve-fenced.js").read_text(encoding="utf-8").splitlines()
+    if pc.only_projects():
+        lines = [line for line in lines if "/sandbox enable" not in line]  # the managed settings let nobody turn it off
     code = " ".join(line.strip() for line in lines if line.strip() and not line.strip().startswith("//"))
     return code.replace("__SETTINGS__", (project_folder() / "settings.json").as_posix())
+
+
+def fenced(project: pc.Project) -> bool:
+    """Whether the user's own settings, which the human may change too, still hold the folders the fence closes."""
+    file = project_folder() / "settings.json"
+    ours = user_files(project)[file]["sandbox"]["userPolicy"]["filesystem"]
+    try:
+        own = json.loads(file.read_text(encoding="utf-8"))["sandbox"]["userPolicy"]["filesystem"]
+        return all(set(ours[name]) <= set(own[name]) for name in ("deniedPaths", "readonlyPaths"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
@@ -93,7 +114,9 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
         command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
-    if project.isolated:
+    if project.isolated and pc.only_projects() and not fenced(project):
+        raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
+    if project.isolated and not pc.only_projects():
         own = project_folder()
         if not (own / "settings.json").is_file():
             raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {own / 'settings.json'}")

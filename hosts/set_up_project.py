@@ -47,6 +47,7 @@ RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
 REFERENCE = ".aigenenv/cache/reference"
+UV_LINES = 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n'
 # Claude Code's own file for one PC, and what it was before AIGenEnv.
 IGNORED = ["/.claude/settings.local.json*",
            ".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
@@ -208,7 +209,11 @@ def ignore_file(repo: Path, local: list[str]) -> str:
 
 
 def package_settings(project: pc.Project) -> dict[str, str]:
-    """A newly published package version waits 7 days before a project uses it."""
+    """A newly published package version waits 7 days before a project uses it.
+
+    uv keeps its downloads in the project: a VS Code panel does not get our start command's environment, and on Windows
+    the fence lets uv write to no other place.
+    """
     files = {}
     repo = project.repo
     if project.archetype in PNPM:
@@ -220,13 +225,38 @@ def package_settings(project: pc.Project) -> dict[str, str]:
         file = repo / "pyproject.toml"
         if not file.is_file():
             name = re.sub(r"[^a-z0-9]+", "-", repo.name.lower()).strip("-") or "app"
-            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\nexclude-newer = "7 days"\n'
+            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\n{UV_LINES}'
         else:
             text = file.read_text(encoding="utf-8")
-            if "exclude-newer" not in text:
-                line = '[tool.uv]\nexclude-newer = "7 days"\n'
-                files[file.name] = text.replace("[tool.uv]\n", line, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{line}"
+            missing = [line for line in UV_LINES.splitlines(keepends=True) if line.split(" =")[0] not in text]
+            if missing:
+                lines = "".join(["[tool.uv]\n", *missing])
+                files[file.name] = text.replace("[tool.uv]\n", lines, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{lines}"
     return files
+
+
+def editor_settings(project: pc.Project) -> dict[str, str]:
+    """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
+
+    That chat is also Copilot's panel, which works in a project only where the fence is on for the whole PC. The
+    managed settings that turn it on there leave VS Code without Local.
+    """
+    repo = project.repo
+    file = repo / ".vscode" / "settings.json"
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    if project.agent == "copilot" and pc.only_projects():
+        without = re.sub(r'(?<=\{)\n  "chat\.disableAIFeatures": true,?', "", text, count=1)
+        return {".vscode/settings.json": without} if without != text else {}
+    if '"chat.disableAIFeatures"' in text:
+        return {}  # already there, or the human decided otherwise
+    line = '  "chat.disableAIFeatures": true'
+    # The file may hold comments, so the line goes in as text, after the first brace outside a comment.
+    start = re.match(r"(?:\s|//[^\n]*|/\*.*?\*/)*\{", text, flags=re.DOTALL)
+    if text.strip() and not start:
+        raise pc.SetupError(f"VS Code 설정 파일을 읽을 수 없어 고치지 않았습니다: {file}")
+    rest = text[start.end():] if start else "\n}\n"
+    comma = "" if re.fullmatch(r"(?:\s|//[^\n]*|/\*.*?\*/)*\}\s*", rest, flags=re.DOTALL) else ","
+    return {".vscode/settings.json": (text[:start.end()] if start else "{") + f"\n{line}{comma}{rest}"}
 
 
 def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
@@ -241,6 +271,7 @@ def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
         name, text = host.agent_file(read_definition(source), project)
         files[name] = text
     files |= package_settings(project)
+    files |= editor_settings(project)
     files[".gitignore"] = ignore_file(repo, local)
     return files
 
@@ -261,7 +292,7 @@ def with_entry_and_record(project: pc.Project, files: dict[str, str]) -> dict[st
 
 
 # The project's own files, to which only a few lines are added.
-NOT_OURS = (".gitignore", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
+NOT_OURS = (".gitignore", ".vscode/settings.json", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
 
 
 def digest(text: str) -> str:
@@ -362,6 +393,9 @@ class Plan:
             if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
+        if pc.only_projects():
+            ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
+            write_file(pc.ADDED, as_text(merge(read_json(pc.ADDED), ours)))
         for folder in (self.project.temporary, pc.COMMAND_LOG):
             folder.mkdir(parents=True, exist_ok=True)
 
@@ -405,6 +439,8 @@ def set_author(repo: Path) -> None:
 def commit(plan: Plan, previous: str) -> None:
     repo, project = plan.project.repo, plan.project
     names = [name for name in [*plan.changed, *plan.removed] if name in plan.committed or name in plan.ours]
+    # git refuses to add a file that the human's own .gitignore leaves out, as many do with .vscode/.
+    names = [name for name in names if name not in NOT_OURS or not git(repo, "check-ignore", name, check=False)]
     if not names:
         return
     git(repo, "add", "--all", "--", *names)

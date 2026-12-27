@@ -56,7 +56,30 @@ def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent,
     assert json.loads((repo / setup.RECORD).read_text())["rules"] == [
         "GLOBAL_RULES.md", "rules/web-python.md", "rules/module-ai-api.md", "rules/module-deployment.md",
     ]
-    assert 'exclude-newer = "7 days"' in (repo / "pyproject.toml").read_text()
+    assert 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n' in (repo / "pyproject.toml").read_text()
+
+
+@pytest.mark.parametrize(("own", "expected"), [
+    (None, '{\n  "chat.disableAIFeatures": true\n}\n'),
+    ("{}", '{\n  "chat.disableAIFeatures": true}'),
+    ('// mine {\n{\n  "a": 1, // one\n}\n', '// mine {\n{\n  "chat.disableAIFeatures": true,\n  "a": 1, // one\n}\n'),
+    ('{\n  // none yet\n}\n', '{\n  "chat.disableAIFeatures": true\n  // none yet\n}\n'),
+    ('{ "chat.disableAIFeatures": false }', '{ "chat.disableAIFeatures": false }'),
+])
+@pytest.mark.parametrize("ignored", [False, True])
+def test_the_editors_own_chat_is_off_in_a_project_and_other_settings_stay(repo, own, expected, ignored):
+    file = repo / ".vscode" / "settings.json"
+    if own is not None:
+        file.parent.mkdir(parents=True)
+        file.write_text(own, encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        if ignored:
+            (repo / ".gitignore").write_text(".vscode/\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "add", "--all"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", "own"], check=True)
+    set_up(repo, "--agent", "claude")
+    set_up(repo)
+    assert file.read_text(encoding="utf-8") == expected
 
 
 @pytest.mark.parametrize("agent", [name for name in AGENTS if name != "copilot"])  # Copilot has no settings in the project

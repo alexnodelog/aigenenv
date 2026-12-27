@@ -13,7 +13,8 @@ MANAGED = {
     "copilot": Path(os.environ.get("ProgramFiles", "")) / "GitHubCopilot/managed-settings.json" if pc.WINDOWS
     else Path("/Library/Application Support/GitHubCopilot/managed-settings.json") if pc.MACOS else Path("/etc/github-copilot/managed-settings.json"),
 }
-# Lets nothing run in a project that was opened without the start command, and so without the fence.
+# Lets nothing run in a project that was opened without the start command, and so without the fence. Where the agents
+# work only in projects, another hook is at the same place.
 COPILOT_HOOK = Path(os.environ.get("ProgramData", "")) / "GitHub/Copilot/policy.d/aigenenv.json" if pc.WINDOWS else Path("/etc/github-copilot/policy.d/aigenenv.json")
 LINUX_PROGRAMS = {
     "claude": ["bwrap", "socat"],

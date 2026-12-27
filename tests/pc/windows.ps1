@@ -33,7 +33,7 @@ function Install-All {
     # The script shows its errors and returns, so its own log says how it went.
     if (Test-Path $log) { Remove-Item -LiteralPath $log }
     $install = [scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))
-    & $install -Source $source -Agents $Agents -Tools $tools -Folder $Folder -Yes -AllowAdministrator | Out-Host
+    & $install -Source $source -Scope $scope -Agents $Agents -Tools $tools -Folder $Folder -Yes -AllowAdministrator | Out-Host
     Update-Environment
     if (-not (Test-Path $log)) { return , @('the script stopped before it installed anything') }
     return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') -and -not ($NoWinget -and $_.Contains('winget')) })
@@ -60,6 +60,7 @@ $policies = "$env:ProgramData\OpenAI\Codex"
 New-Item -ItemType Directory -Force -Path $policies | Out-Null
 & icacls.exe $policies /grant '*S-1-5-32-545:(OI)(CI)F' | Out-Null
 
+$scope = 'everywhere'
 Write-Host '::group::install'
 $warnings = Install-All
 Write-Host '::endgroup::'
@@ -86,19 +87,34 @@ if ('codex' -in $Agents) {
 $run = Join-Path $Folder 'as-a-person'
 New-Item -ItemType Directory -Force -Path $run | Out-Null
 & icacls.exe $run /grant "$($env:USERNAME):(OI)(CI)F" | Out-Null
-[IO.File]::WriteAllText("$run\try.cmd", @"
+
+function Test-Agents([string]$Name, [string]$Options, [int]$Minutes) {
+    Remove-Item "$run\ended.txt", "$run\summary.md", "$run\output.txt" -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText("$run\try.cmd", @"
 @echo off
 set GITHUB_STEP_SUMMARY=$run\summary.md
 whoami /groups | findstr /C:"S-1-5-32-544" > $run\administrators.txt
-uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -join ',') > $run\output.txt 2>&1
+uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -join ',') $Options > $run\output.txt 2>&1
 >$run\ended.txt echo %ERRORLEVEL%
 "@)
-& runas.exe /trustlevel:0x20000 "cmd.exe /c $run\try.cmd" | Out-Host
-for ($i = 0; $i -lt 540 -and -not (Test-Path "$run\ended.txt"); $i++) { Start-Sleep 5 }
-if (Test-Path "$run\output.txt") { Get-Content -Encoding UTF8 "$run\output.txt" | Out-Host }
-if (Test-Path "$run\summary.md") { Write-Summary ([IO.File]::ReadAllText("$run\summary.md")) }
-Assert-That 'no administrator rights while the agents run' ([bool](Select-String -Quiet -Path "$run\administrators.txt" -Pattern 'deny only'))
-Assert-That 'coding agents (the table above)' ((Test-Path "$run\ended.txt") -and (Get-Content "$run\ended.txt").Trim() -eq '0')
+    & runas.exe /trustlevel:0x20000 "cmd.exe /c $run\try.cmd" | Out-Host
+    for ($i = 0; $i -lt $Minutes * 12 -and -not (Test-Path "$run\ended.txt"); $i++) { Start-Sleep 5 }
+    if (Test-Path "$run\output.txt") { Get-Content -Encoding UTF8 "$run\output.txt" | Out-Host }
+    if (Test-Path "$run\summary.md") { Write-Summary ([IO.File]::ReadAllText("$run\summary.md")) }
+    Assert-That "no administrator rights while the agents run ($Name)" ([bool](Select-String -Quiet -Path "$run\administrators.txt" -Pattern 'deny only'))
+    Assert-That "coding agents, $Name (the table above)" ((Test-Path "$run\ended.txt") -and (Get-Content "$run\ended.txt").Trim() -eq '0')
+}
+
+Test-Agents 'projects and other folders' '' 45
+# The same PC, changed to projects only, and back.
+foreach ($step in @('projects', 'projects only', '--only-projects'), @('everywhere', 'changed back', '--elsewhere')) {
+    $scope = $step[0]
+    Write-Host "::group::change to $scope"
+    $warnings = Install-All
+    Write-Host '::endgroup::'
+    Assert-That "change to $scope" ($warnings.Count -eq 0) ($warnings -join ' / ')
+    Test-Agents $step[1] $step[2] 20
+}
 
 Write-Host '::group::uninstall'
 & ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator

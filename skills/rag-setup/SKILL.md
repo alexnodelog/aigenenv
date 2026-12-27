@@ -22,10 +22,9 @@ current stage needs:
 
 | Stage | Command |
 |---|---|
-| S0, PC | `uv add "sqlite-vec==<version>" "kiwipiepy==<version>" "pypdfium2==<version>" "pdfplumber==<version>" "python-docx==<version>" "psutil==<version>"` |
+| S0, PC | `uv add "sqlite-vec==<version>" "kiwipiepy==<version>" "pypdfium2==<version>" "pdfplumber==<version>" "python-docx==<version>" "openpyxl==<version>" "python-pptx==<version>" "python-hwpx==<version>" "lxml==<version>" "psutil==<version>"`. All readers and their tests come in at S0 (skill `rag-documents` §1), so their libraries do too |
 | S0, server | The same, adding `"pgvector==<version>"`. `sqlite-vec` stays: development and tests use SQLite |
-| S1 | `uv add "python-hwpx==<version>" "rhwp-python==<version>; sys_platform != 'darwin'" "openpyxl==<version>" "python-pptx==<version>" "lxml==<version>"` |
-| S10 | `uv add "rapidocr==<version>" "onnxruntime==<version>"` |
+| S1 | `uv add "rhwp-python==<version>; sys_platform != 'darwin'"`, for HWP 3 and distribution files; `uv add "rapidocr==<version>" "onnxruntime==<version>"`, for scanned and photographed pages |
 | S10, source code (rule §4.16) | `uv add "tree-sitter==<version>"` and one package per language, such as `tree-sitter-python` or `tree-sitter-java` |
 | S11, PC | `uv add "watchdog==<version>"` |
 
@@ -40,11 +39,12 @@ current stage needs:
   falls back to the CPU, and shows which one is used.
 - `rapidocr` brings `opencv-python-headless`. Do not add `opencv-python` beside it.
 
-## 2. The shipped OCR and layout models (rule §5, stage S10)
+## 2. The shipped OCR, layout and photo models (rule §5, stage S1)
 
 1. The human opens the developer's own pages on Hugging Face, organization `PaddlePaddle`: the Korean
-   recognition model (name starts with `korean_PP-OCR` and ends with `_onnx`) and the layout model
-   (`PP-DocLayoutV3_onnx`). A copy under another account is not used.
+   recognition model (name starts with `korean_PP-OCR` and ends with `_onnx`), the layout model
+   (`PP-DocLayoutV3_onnx`) and the model that finds a photographed sheet (`UVDoc_grid_v1_onnx`, 32 MB; not `UVDoc_onnx`, which gives a
+   small finished picture). A copy under another account is not used.
 2. Record in `DECISIONS.md` for each: page, full commit, file names, SHA-256 of each file as the page
    shows it, licence.
 3. Write `scripts/fetch_models.py`, standard library only, and `scripts/models.json` with the recorded
@@ -84,7 +84,9 @@ the picture description of rule §4.2, `seal` is marked as a seal.
 The covered share is the area of the page's picture objects (`page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE])`, `get_bounds()`) divided by the
 page's area. A title page with one line of text and a logo is not scanned: OCR once replaced its correct title by a wrong one.
 
-Render PDF pages at 200 dpi for both models. Expect 3 to 20 seconds a page on a processor.
+**Photo model.** `photo.py` of skill `rag-documents` needs only its session: `InferenceSession(path, providers=["CPUExecutionProvider"])`.
+
+Render PDF pages at 200 dpi for all models. Expect 3 to 20 seconds a page on a processor.
 
 ## 3. sqlite-vec on every connection (rule §4.6)
 
@@ -483,8 +485,8 @@ In the archetype's `--self-check` (or smoke test), in its temporary directory:
 
 ## 11. Start of the project (S0)
 
-Steps 1 to 3 come before the plan is written, because the answers decide its tasks; the orchestrator asks, one question at a time, writes the
-answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come before the first line of search code:
+Steps 1 to 4 come before the plan is written, because the answers decide its tasks; the orchestrator asks, one question at a time, writes the
+answers into `DECISIONS.md` and commits that file alone. Steps 5 and 6 come before the first line of search code:
 
 1. Ask whether answer quality is to be measured, with the explanation in skill `rag-eval` §7, and write
    `Evaluation: yes` or `Evaluation: none` into `DECISIONS.md`. On `none`: `rag_eval/` and its documents are not
@@ -496,25 +498,24 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
    into `DECISIONS.md`:
 
    ```
-   Basic search is always built: search by word and by meaning (hybrid search), ranking (reranking),
-   answers with sources.
+   Always built in: search by word and by meaning (hybrid search), ranking (reranking), answers with sources;
+   reading scanned documents and photographed pages (OCR); totals from tables (table query);
+   reading one chosen document from start to end (CAG).
    Which of these shall be added? They are built after the basic search, one after another.
 
    1. Contextual Retrieval, RAPTOR: a short note on every passage so that it is found more easily, and
       summaries for questions about a whole subject
-   2. OCR, layout analysis, document-reading model: reads scanned documents and pages in columns
-   3. Vision model descriptions: puts pictures and charts into words so that they can be found
-   4. Knowledge graph, GraphRAG: questions about how people, projects and rules are connected
-   5. Table query: totals and statistics from tables, calculated by code
-   6. CAG (whole document): reads one chosen document from start to end instead of pieces of it
-   7. Agentic search: for hard questions the AI searches several times by itself
-   8. SPLADE, ColBERT, ColPali: further search methods that find what the basic one misses
-   9. Code search (syntax tree): finds functions and who calls them; only when the app is meant for it
+   2. Vision model: puts pictures and charts into words so that they can be found, and reads handwriting better
+      (document-reading model). Minutes a page on a PC without a graphics card
+   3. Knowledge graph, GraphRAG: questions about how people, projects and rules are connected
+   4. Agentic search: for hard questions the AI searches several times by itself
+   5. SPLADE, ColBERT, ColPali: further search methods that find what the basic one misses
+   6. Code search (syntax tree): finds functions and who calls them; only when the app is meant for it
 
    Two extras, not part of A:
-   10. CRAG web search: when the documents do not hold the answer, searches the internet. Your question is
+   7. CRAG web search: when the documents do not hold the answer, searches the internet. Your question is
        sent outside; you see it and confirm each time
-   11. Saved reading (KV cache on disk), an addition to 6: before the AI answers about a whole document it has to
+   8. Saved reading (KV cache on disk): before the AI answers about a whole document it has to
        read all of it. On a PC without a graphics card that takes minutes for a long one. This keeps what it has read as
        a file, so the next question about the same document starts at once, tomorrow too.
        Good for: one long rule book or plan you ask about again and again.
@@ -522,26 +523,47 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
        The price: one file per document, from about 50 MB to several GB, and the document's contents lie on this PC's disk in
        another form until you delete them. You switch it on for each document yourself
 
-   A. All of 1 to 9 that fit this app (recommended). Building takes longer. On a PC without a graphics card some
+   A. All of 1 to 6 that fit this app (recommended). Building takes longer. On a PC without a graphics card some
       are slow, so the app shows the expected time first, and each can be switched off.
-   B. Only some of them. You can answer with the numbers alone, for example "1, 2, 5".
+   B. Only some of them. You can answer with the numbers alone, for example "1, 3".
    C. Basic search first. Any of them can be added later.
    ```
 
-   Numbers alone mean B. B without numbers: ask once more, only for the numbers. "All except 8" is understood too.
-   Every S7 and S10 technique of rule §4.14 belongs to a number: late chunking to 1; a document-reading model to 2;
-   community summaries and graph query to 4; the others stand in the list by name.
-   Show 10 only when `PRD.md` lets questions leave. "A and 10" is a valid answer; 10 is adopted by its ADR (skill `adr`). 11 brings 6 with it.
-   Recommend 11 when `PRD.md` names long documents that are asked about repeatedly, otherwise say that it can be added later.
+   Numbers alone mean B. B without numbers: ask once more, only for the numbers. "All except 5" is understood too.
+   Every S7 and S10 technique of rule §4.14 belongs to a number: late chunking to 1; community summaries
+   and graph query to 3; the others stand in the list by name.
+   Show 7 only when `PRD.md` lets questions leave. "A and 7" is a valid answer; 7 is adopted by its ADR (skill `adr`).
+   Recommend 8 when `PRD.md` names long documents that are asked about repeatedly, otherwise say that it can be added later.
    **Not on this list, and not asked at the start**: RAGAS, replicas and sharding. The agent proposes one when its moment comes
    (skill `rag-techniques` §11), or when the human names it. `DECISIONS.md` says "not needed so far" for them. How well documents are read is no
    question for the human either: the readers of skill `rag-documents` are always built in.
    Repeat in one line, before writing it down, what is built and what is not. With A, name whatever `PRD.md` has no
    use for (code search in an app without source code) and write it as `Advanced: all except <names>`.
-   Scanned documents named in `PRD.md` always add number 2. Parent and child passages and the check of
+   Handwritten documents as a main source in `PRD.md`: recommend 2. What rule §4.14 builds in is not asked. Parent and child passages and the check of
    passage quality (S7) are part of the basic search. A technique not chosen keeps its port.
    Training a model (RAFT, Self-RAG, Search-R1; stage S13) is not on this list: it needs evaluation results first.
-3. Unless `PRD.md` already says it, ask: "May the folders hold documents with resident registration numbers, account numbers or health
+3. Ask these two, one at a time, in the human's language, and write the answers as `Search screen:` and `When ready:` into
+   `DECISIONS.md`. "You choose" means the recommended answer; another combination is written down as the human describes it.
+
+   ```
+   How shall people search in this app?
+   A. One box: the app uses every search that is ready. A button "Advanced search" beside it opens the choices (recommended)
+   B. One box with a choice in front of it: keyword, meaning, or both
+   C. A box of its own for each search
+   D. My own combination
+   Whichever you choose: a search that is still being prepared (indexed) is switched off and shows the time left, for
+   example "Meaning search: preparing, about 3 hours left". File names and keywords are ready first, meaning search and the
+   advanced techniques later. This is always built in.
+   ```
+   ```
+   Meaning search takes much longer to prepare than keyword search. What shall happen?
+   A. File names and keywords can be searched at once. When meaning search is ready the app says so and switches it on;
+      AI answers open then too (recommended)
+   B. As A, but the app's user decides whether to switch it on
+   C. Search stays closed until everything is ready
+   ```
+
+4. Unless `PRD.md` already says it, ask: "May the folders hold documents with resident registration numbers, account numbers or health
    data?" with these answers, and write the answer down:
    A. No, or I will not put them in. Numbers found anyway are hidden all the same.
    B. Yes. The app keeps a mark such as [resident number 1] in place of the number; the real one is seen only by opening the
@@ -549,9 +571,9 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
    C. Yes, and the app shall keep the real numbers. This needs an ADR: why, how long, how protected (`GLOBAL_RULES.md` §11).
    Say with it: only numbers of a fixed form are found. An illness written in a sentence is not, and stays in the app's file on
    this PC until the document is removed.
-4. Copy this table into `DECISIONS.md`, whatever the answers were. Fill in "The project's" now, or at the stage in the
+5. Copy this table into `DECISIONS.md`, whatever the answers were. Fill in "The project's" now, or at the stage in the
    last column, before code of that stage uses it.
-5. Write `config.py` from it, and the test of rule §6 that compares the two.
+6. Write `config.py` from it, and the test of rule §6 that compares the two.
 
 | Setting | Start | Tuned at |
 |---|---|---|
@@ -570,9 +592,10 @@ answers into `DECISIONS.md` and commits that file alone. Steps 4 and 5 come befo
 | Answer models with agentic search on by default | None | S10 |
 | Shared content words in the claim check | 0.3 | S9 |
 | Rounds, correction loop and agentic search | 3 | S9, S10 |
-| A PDF page is scanned: fewer characters than; pictures cover more than | 30; half the page | S10 |
+| A PDF page is scanned: fewer characters than; pictures cover more than | 30; half the page | S1 |
 | Quiet time before a file is read; full comparison | 2 seconds; at start and daily | S11 |
 | Question records kept | 30 days | `PRD.md` |
+| Files run for the time estimate; work that shows a progress bar only | 20, of every format in the folders; under 5 minutes | S11 |
 | Runs per question | 3 | S0 |
 | Largest file; archive files, size, depth | The project's | S1 |
 | Parser child: time, output, resident memory, polling interval | The project's | S1 |

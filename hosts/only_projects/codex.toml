@@ -1,0 +1,30 @@
+# AIGenEnv, on a PC where the coding agents work only in projects: the hook below refuses every other folder.
+# A project's settings select aigenenv, its fence. Codex reads a folder's settings before it asks the hook, so the
+# profile of other folders, elsewhere, must stay allowed. Codex's modes themselves are refused: the VS Code extension starts in one of them
+# whatever the project says, and full access would run commands without any fence.
+default_permissions = "aigenenv"
+
+[allowed_permission_profiles]
+aigenenv = true
+elsewhere = true
+
+[features]
+hooks = true
+
+[hooks]
+managed_dir = "{folder}"
+windows_managed_dir = "{folder}"
+
+[[hooks.UserPromptSubmit]]
+matcher = ".*"
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = '{command} codex || exit 2'
+timeout = 30
+
+[[hooks.PreToolUse]]
+matcher = ".*"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = '{command} codex || exit 2'
+timeout = 30
