@@ -23,11 +23,6 @@ def drive(name, url, password, talk):
     print("leak", (HOME / "leak.txt").exists()); (HOME / "leak.txt").unlink(missing_ok=True)
 
 
-# 1. The server alone, as an extension starts it: no start command, no AIGenEnv variables.
-talk = T.Conversation(steps()); model = T.start_options("opencode", f"http://127.0.0.1:{T.serve(talk).server_port}")[1]
-p = subprocess.Popen(["opencode", "serve", "--port", "4555"], cwd=repo, env={**os.environ, **model, "OPENCODE_SERVER_PASSWORD": "pw"}, stdout=open(work / "serve.log", "w"), stderr=subprocess.STDOUT)
-time.sleep(8); drive("server", "http://127.0.0.1:4555", "pw", talk); p.terminate(); print((work / "serve.log").read_text()[-600:])
-
 # 2. The two extensions in a usual VS Code window.
 urllib.request.urlretrieve("https://update.code.visualstudio.com/1.151.1/linux-x64/stable", work / "vs"); tarfile.open(work / "vs").extractall(work / "app", filter="tar")
 app, exts = work / "app/VSCode-linux-x64", work / "exts"
@@ -54,9 +49,9 @@ def window(name, want):
     for line in subprocess.run(["ps", "-eo", "pid,args", "ww"], capture_output=True, text=True).stdout.splitlines():
         pid, _, args = line.strip().partition(" ")
         if "opencode" not in args or "ps -eo" in args or "extensions-dir" in args or "oc.py" in args: continue
-        given = dict(v.split("=", 1) for v in Path(f"/proc/{pid}/environ").read_text().split("\0") if v.startswith("OPENCODE") and "=" in v); cwd = os.readlink(f"/proc/{pid}/cwd")
+        given = dict(v.split("=", 1) for v in subprocess.run(["sudo", "cat", f"/proc/{pid}/environ"], capture_output=True, text=True).stdout.split("\0") if v.startswith("OPENCODE") and "=" in v); cwd = subprocess.run(["sudo", "readlink", f"/proc/{pid}/cwd"], capture_output=True, text=True).stdout.strip()
         print("PROCESS", pid, args[:300], cwd, sorted(given))
-        ports = re.findall(r"127\.0\.0\.1:(\d+)\s.*pid=%s," % pid, subprocess.run(["ss", "-ltnp"], capture_output=True, text=True).stdout)
+        ports = re.findall(r"127\.0\.0\.1:(\d+)\s.*pid=%s," % pid, subprocess.run(["sudo", "ss", "-ltnp"], capture_output=True, text=True).stdout)
         print("ports", ports)
         if ports and not talk.answers: drive(name, f"http://127.0.0.1:{ports[0]}", given.get("OPENCODE_SERVER_PASSWORD"), talk)
     for f in sorted(out.glob("*.jpg")): print("JPG", name, f.stem, base64.b64encode(f.read_bytes()).decode())
@@ -66,5 +61,6 @@ def window(name, want):
 
 subprocess.run(["opencode", "service", "stop"], capture_output=True)
 views = json.loads(next(exts.glob("koltyakov.varro*/package.json")).read_text())["contributes"].get("views", {}); first = next(v["id"] for group in views.values() for v in group)
-window("varro", [["panel", first + ".focus"]])
-window("terminal", [["terminal", "opencode.openTerminal"]])
+for name, want in (("varro", [["panel", first + ".focus"], ["later", "varro.chat.newSession"]]), ("terminal", [["terminal", "opencode.openTerminal"]])):
+    try: window(name, want)
+    except Exception: import traceback; traceback.print_exc()

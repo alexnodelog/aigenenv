@@ -18,3 +18,12 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick xvfb >/dev/null
       - if: runner.os != 'Windows'
         run: bash lab/unix.sh "$GITHUB_WORKSPACE" copilot,antigravity win2.py
+  opencode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick xvfb >/dev/null
+      - run: bash lab/unix.sh "$GITHUB_WORKSPACE" opencode oc.py
