@@ -109,7 +109,8 @@ install_os_row() {
     fence) apt_install $(fence_packages) ;;
     apparmor) add_apparmor bwrap /usr/bin/bwrap ;;
     # Copilot runs unshare itself. A program it starts keeps this profile.
-    antigravity_apparmor) add_apparmor aigenenv-antigravity "$HOME/.local/bin/agy" ;;
+    # The panel in VS Code brings an agy of its own, in .gemini.
+    antigravity_apparmor) add_apparmor aigenenv-antigravity "$HOME/{.local,.gemini}/bin/agy" ;;
     copilot_apparmor) add_apparmor aigenenv-copilot "/opt/aigenenv/agents/lib/node_modules/@github/copilot/node_modules/@github/copilot-linux-*/copilot" ;;
     tun) install_tun ;;
     postgresql) install_postgresql ;;
