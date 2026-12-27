@@ -227,6 +227,22 @@ def package_settings(project: pc.Project) -> dict[str, str]:
     return files
 
 
+def editor_settings(repo: Path) -> dict[str, str]:
+    """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours."""
+    file = repo / ".vscode" / "settings.json"
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    if '"chat.disableAIFeatures"' in text:
+        return {}  # already there, or the human decided otherwise
+    line = '  "chat.disableAIFeatures": true'
+    # The file may hold comments, so the line goes in as text, after the first brace outside a comment.
+    start = re.match(r"(?:\s|//[^\n]*|/\*.*?\*/)*\{", text, flags=re.DOTALL)
+    if text.strip() and not start:
+        raise pc.SetupError(f"VS Code 설정 파일을 읽을 수 없어 고치지 않았습니다: {file}")
+    rest = text[start.end():] if start else "\n}\n"
+    comma = "" if re.fullmatch(r"(?:\s|//[^\n]*|/\*.*?\*/)*\}\s*", rest, flags=re.DOTALL) else ","
+    return {".vscode/settings.json": (text[:start.end()] if start else "{") + f"\n{line}{comma}{rest}"}
+
+
 def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
     repo, host = project.repo, HOSTS[project.agent]
     files = copied_files(project)
@@ -239,6 +255,7 @@ def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
         name, text = host.agent_file(read_definition(source), project)
         files[name] = text
     files |= package_settings(project)
+    files |= editor_settings(repo)
     files[".gitignore"] = ignore_file(repo, local)
     return files
 
@@ -259,7 +276,7 @@ def with_entry_and_record(project: pc.Project, files: dict[str, str]) -> dict[st
 
 
 # The project's own files, to which only a few lines are added.
-NOT_OURS = (".gitignore", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
+NOT_OURS = (".gitignore", ".vscode/settings.json", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
 
 
 def digest(text: str) -> str:
@@ -403,6 +420,8 @@ def set_author(repo: Path) -> None:
 def commit(plan: Plan, previous: str) -> None:
     repo, project = plan.project.repo, plan.project
     names = [name for name in [*plan.changed, *plan.removed] if name in plan.committed or name in plan.ours]
+    # git refuses to add a file that the human's own .gitignore leaves out, as many do with .vscode/.
+    names = [name for name in names if name not in NOT_OURS or not git(repo, "check-ignore", name, check=False)]
     if not names:
         return
     git(repo, "add", "--all", "--", *names)
