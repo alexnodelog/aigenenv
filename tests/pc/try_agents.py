@@ -416,6 +416,11 @@ def try_only_projects(agent: str, folder: Path) -> list[tuple[str, str]]:
     # Codex is refused before it asks the model anything. The others are told why.
     told = agent == "codex" or "AIGenEnv" in "".join(talk.answers) or agent == "opencode" and "denied" in "".join(talk.answers)
     found.append(("only projects: another folder is refused", "" if told and not done else f"done: {done}, answers: {talk.answers}"))
+    if agent == "opencode":
+        talk = Conversation([Step(f"only projects: {step.name}, typed by itself", step.command, step.write, step.expect)
+                             for step in steps_for(project) if step.name in ("fence: check_fence.py", "uv sync", "file tool outside the project")])
+        converse(agent, talk, [shutil.which(agent) or agent], project)
+        found += judge(talk)
     if agent == "copilot":
         secret = Path.home() / "try-agents-secret.txt"
         secret.write_text("only outside the fence", encoding="utf-8")
