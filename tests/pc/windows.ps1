@@ -80,8 +80,23 @@ if ('codex' -in $Agents) {
     Assert-That 'only administrators can change the Codex policy' ($changers.Count -eq 0) ($changers -join ' ')
 }
 
-& uv run --no-project "$Checkout\tests\pc\try_agents.py" $Folder --agents ($Agents -join ',')
-Assert-That 'coding agents (the table above)' ($LASTEXITCODE -eq 0)
+# A person starts the agents without administrator rights, but every window here has them. runas takes them away.
+$run = Join-Path $Folder 'as-a-person'
+New-Item -ItemType Directory -Force -Path $run | Out-Null
+& icacls.exe $run /grant "$($env:USERNAME):(OI)(CI)F" | Out-Null
+[IO.File]::WriteAllText("$run\try.cmd", @"
+@echo off
+set GITHUB_STEP_SUMMARY=$run\summary.md
+whoami /groups | findstr /C:"S-1-5-32-544" > $run\administrators.txt
+uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -join ',') > $run\output.txt 2>&1
+echo %ERRORLEVEL%> $run\ended.txt
+"@)
+& runas.exe /trustlevel:0x20000 "cmd.exe /c $run\try.cmd" | Out-Host
+for ($i = 0; $i -lt 540 -and -not (Test-Path "$run\ended.txt"); $i++) { Start-Sleep 5 }
+if (Test-Path "$run\output.txt") { Get-Content -Encoding UTF8 "$run\output.txt" | Out-Host }
+if (Test-Path "$run\summary.md") { Write-Summary ([IO.File]::ReadAllText("$run\summary.md")) }
+Assert-That 'no administrator rights while the agents run' ([bool](Select-String -Quiet -Path "$run\administrators.txt" -Pattern 'deny only'))
+Assert-That 'coding agents (the table above)' ((Test-Path "$run\ended.txt") -and (Get-Content "$run\ended.txt").Trim() -eq '0')
 
 Write-Host '::group::uninstall'
 & ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
