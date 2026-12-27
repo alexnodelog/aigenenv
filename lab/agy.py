@@ -101,7 +101,7 @@ def ask(title, folder, settings, steps, extra=()):
     server.shutdown()
     print(f"\n===== {title} (exit {code}, requests {len(talk.log)})")
     for number, step in enumerate(steps):
-        print(f"  [{step[0]}{' BYPASS' if len(step) > 2 else ''}] {step[1][:90]}\n     -> {talk.answers[number][:420] if number < len(talk.answers) else 'NO ANSWER'}")
+        print(f"  [{step[0]}{' BYPASS' if len(step) > 2 else ''}] {step[1][:90]}\n     -> {talk.answers[number][:700] if number < len(talk.answers) else 'NO ANSWER'}")
     print("  out:", text[-500:].replace("\n", " | "))
     if not talk.log: print("  nothing asked the model")
 
@@ -121,18 +121,23 @@ def main():
     (repo / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.0.1"\nrequires-python = ">=3.13"\ndependencies = ["iniconfig"]\n')
     now = host.user_files(project)[HOME / ".gemini/antigravity-cli/settings.json"]
     fixed = json.loads(json.dumps(now)); fixed["permissions"]["deny"] = [r for r in now["permissions"]["deny"] if r != f"read_file({HOME})"]
-    asks = json.loads(json.dumps(fixed))
-    fixed["permissions"]["allow"] += ["command(uv)", "command(git)"]
-    ask("panel: does a plain command need a yes", repo, asks, [("run_command", "git status --short")])
-    ask("start command: does a plain command need a yes", repo, asks, [("run_command", "git status --short")], ["--sandbox"])
-    steps = [("run_command", "uv --version"), ("run_command", 'uv run --no-project python -c "print(42)"'), ("run_command", "uv run .aigenenv/scripts/check_repo.py"), ("run_command", "uv sync"), ("run_command", "git status --short")]
-    ask("panel: no variables", repo, fixed, steps)
-    (repo / "uv.toml").write_text('cache-dir = ".aigenenv/cache/uv"\n')
-    shutil.rmtree(repo / ".venv", ignore_errors=True)
-    ask("panel: no variables, uv.toml names the cache", repo, fixed, steps)
-    (repo / "uv.toml").unlink(); shutil.rmtree(repo / ".venv", ignore_errors=True)
-    ENV.update(pc.start_environment(project))
-    ask("with the start command's variables", repo, fixed, steps)
+    admin = Path(os.environ.get("ProgramData", "x")) / "Antigravity/admin_settings.json" if WIN else Path("/etc/antigravity/admin_settings.json")
+    if admin.is_file():
+        print("admin file", admin.read_text())
+        if WIN: admin.unlink()
+        else: subprocess.run(["sudo", "rm", str(admin)], check=True)
+    steps = [("run_command", c) for c in ("git status --short", "uv --version", 'uv run --no-project python -c "print(42)"', "uv run .aigenenv/scripts/check_repo.py", "uv sync")]
+    opened = json.loads(json.dumps(fixed)); opened["permissions"]["allow"].append(f"read_file({pc.PROGRAMS})")
+    start = pc.start_environment(project)
+    def case(title, settings, env, own=False):
+        ENV.clear(); ENV.update(env); shutil.rmtree(repo / ".venv", ignore_errors=True); (repo / "uv.toml").unlink(missing_ok=True)
+        if own: (repo / "uv.toml").write_text('cache-dir = ".aigenenv/cache/uv"\n')
+        ask(title, repo, settings, steps)
+    case("panel", fixed, {})
+    case("start", fixed, start)
+    case("start, programs readable", opened, start)
+    case("panel, programs readable", opened, {})
+    case("panel, programs readable, uv.toml", opened, {}, True)
 
 
 NO_NODE = False

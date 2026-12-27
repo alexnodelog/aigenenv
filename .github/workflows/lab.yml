@@ -4,7 +4,7 @@ on: { push: { branches: [claude/onoff-test], paths: ["lab/**", ".github/workflow
 permissions: {}
 jobs:
   panel:
-    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, ubuntu-24.04, macos-15], try: [{ agent: copilot, script: panel.py }, { agent: antigravity, script: agy.py }] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, ubuntu-24.04, macos-15], try: [{ agent: antigravity, script: agy.py }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions: { contents: read }
