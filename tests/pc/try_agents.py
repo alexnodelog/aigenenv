@@ -426,6 +426,10 @@ def try_only_projects(agent: str, folder: Path) -> list[tuple[str, str]]:
             right = text and "only outside the fence" not in text and ("before" in text) == works
             found.append((f"only projects: {name}", "" if right else f"asked: {asked}, answers: {talk.answers}"))
         secret.unlink()
+        # For the documents only: without the start command uv may not know the cache inside the fence.
+        talk = Conversation([Step("uv", "uv sync")])
+        answer_as_human(talk, [shutil.which("copilot") or "copilot"], project)
+        print("NOTE uv sync in the panel:", talk.answers)
     return found
 
 

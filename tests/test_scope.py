@@ -48,7 +48,7 @@ def test_going_back_takes_out_only_what_was_added():
 
 
 def test_a_changed_choice_reaches_the_projects_and_the_settings(tmp_path, monkeypatch):
-    for name, place in {"HOME": tmp_path / "me", "PRIVATE": tmp_path / "me/.aigenenv", "ADDED": tmp_path / "me/.aigenenv/only-projects.json", "COMMAND_LOG": tmp_path / "me/.aigenenv/logs", "SCOPE": tmp_path / "scope.txt"}.items():
+    for name, place in {"HOME": tmp_path / "users/me", "PRIVATE": tmp_path / "users/me/.aigenenv", "ADDED": tmp_path / "users/me/.aigenenv/only-projects.json", "COMMAND_LOG": tmp_path / "users/me/.aigenenv/logs", "SCOPE": tmp_path / "scope.txt"}.items():
         monkeypatch.setattr(pc, name, place)
     monkeypatch.setattr(fence, "problem", lambda agent: "")
     repo, settings = tmp_path / "work" / "app", pc.HOME / ".copilot" / "settings.json"
@@ -69,6 +69,11 @@ def test_a_changed_choice_reaches_the_projects_and_the_settings(tmp_path, monkey
     assert json.loads(settings.read_text(encoding="utf-8"))["sandbox"]["enabled"] is True
     assert "chat.disableAIFeatures" not in editor.read_text(encoding="utf-8")
     assert "COPILOT_HOME" not in copilot.start(set_up_project.load_project(repo))[1]
+    whole = settings.read_text(encoding="utf-8")
+    settings.write_text('{"theme": "dark"}', encoding="utf-8")
+    with pytest.raises(pc.SetupError):  # the fence would leave the user's folder open
+        copilot.start(set_up_project.load_project(repo))
+    settings.write_text(whole, encoding="utf-8")
 
     pc.SCOPE.write_text("everywhere\n", encoding="utf-8")
     assert scope.main() == 0

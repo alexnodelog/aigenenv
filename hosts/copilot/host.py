@@ -1,5 +1,6 @@
 """Copilot CLI: which files a project gets, what goes in the user's own settings, how it starts."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -92,6 +93,17 @@ def approve_code() -> str:
     return code.replace("__SETTINGS__", (project_folder() / "settings.json").as_posix())
 
 
+def fenced(project: pc.Project) -> bool:
+    """Whether the user's own settings, which the human may change too, still hold the folders the fence closes."""
+    file = project_folder() / "settings.json"
+    ours = user_files(project)[file]["sandbox"]["userPolicy"]["filesystem"]
+    try:
+        own = json.loads(file.read_text(encoding="utf-8"))["sandbox"]["userPolicy"]["filesystem"]
+        return all(set(ours[name]) <= set(own[name]) for name in ("deniedPaths", "readonlyPaths"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     command = ["copilot", "--add-dir", str(project.worktrees)]
     if project.isolated:
@@ -99,6 +111,8 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
         command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
+    if project.isolated and pc.only_projects() and not fenced(project):
+        raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
     if project.isolated and not pc.only_projects():
         own = project_folder()
         if not (own / "settings.json").is_file():
