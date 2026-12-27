@@ -28,17 +28,4 @@ if (['bash', 'powershell'].includes(input.toolName)) {
   const inside = files.every(function (name) { return (path.resolve(input.cwd, name).toLowerCase() + path.sep).startsWith(folder) });
   if (files.length) if (inside) answer = !deletes;
 }
-const result = {};
-if (answer) if (fenced) result.permissionDecision = 'allow';
-// A project opened without the start command, as in an editor's panel. There the administrator's hook refuses to repeat a
-// stopped command outside the fence, and Copilot then throws away what the command had printed. It does not offer to
-// repeat a command that names a temporary folder of its own, so the output stays. If a later version offers it again,
-// the refusal still holds and only the output is lost.
-let project = false;
-for (let at = path.resolve(input.cwd); at; at = path.dirname(at) === at ? '' : path.dirname(at)) if (fs.existsSync(path.join(at, '.aigenenv', 'project.json'))) project = true;
-if (project) if (!process.env.AIGENENV_WORKTREES) if (['bash', 'powershell'].includes(input.toolName)) if (isText(given.command)) {
-  const quote = String.fromCharCode(39);
-  const first = input.toolName === 'bash' ? ': /tmp' : '$null = ' + quote + ['C:', 'Windows', 'Temp'].join(String.fromCharCode(92)) + quote;
-  result.modifiedArgs = Object.assign({}, given, { command: first + String.fromCharCode(10) + given.command });
-}
-if (Object.keys(result).length) console.log(JSON.stringify(result));
+if (answer) if (fenced) console.log(JSON.stringify({ permissionDecision: 'allow' }));
