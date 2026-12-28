@@ -1,6 +1,6 @@
 ---
 name: ci-setup
-description: Set up and change GitHub Actions for any archetype, and prepare a release. Use when adding the first file under .github/workflows/; when creating or changing ci.yml, release.yml, .github/dependabot.yml or .gitleaks.toml; when adding or updating a uses: line or an action SHA; when zizmor or Gitleaks fails; when checking repository settings (SHA pinning, workflow permissions, immutable releases, the release environment); when a job fails with "Resource not accessible by integration"; when proposing a version, tagging, or resuming a failed release; or when a draft release of a desktop or mobile app waits for a person to try its installer.
+description: Set up and change GitHub Actions for any archetype, and prepare a release. Use when adding the first file under .github/workflows/; when creating or changing ci.yml, release.yml, .github/dependabot.yml or .gitleaks.toml; when adding or updating a uses: line or an action SHA; when zizmor or Gitleaks fails; when checking repository settings (SHA pinning, workflow permissions, immutable releases, the release environment); when a job fails with "Resource not accessible by integration"; when proposing a version, tagging, or resuming a failed release; or when a release of a desktop or mobile app was just published.
 ---
 
 # ci-setup
@@ -223,12 +223,11 @@ In the publish job, after the artifacts are downloaded into `out/`:
     mkdir ../check && cd ../check
     gh release download "$TAG"
     sha256sum -c SHA256SUMS
+    gh release edit "$TAG" --draft=false
 ```
 
-- For an archetype whose release file a person installs (`pc-app-python`, `pc-app-electron`,
-  `mobile`), the job ends here, at a draft only people with write access can see. The human
-  tries it and publishes it (§10). For any other archetype that attaches files, the last line
-  of the step is `gh release edit "$TAG" --draft=false`.
+- For `pc-app-python` and `pc-app-electron` the publish job also needs the job of §5b; for
+  `mobile`, the device job of skill `expo-android-release` §7.
 - `notes.md` comes from the approved version proposal (§9), with the check lines §5a adds.
 - If a release for the tag already exists as a draft (a resumed run, §9), skip
   `gh release create` and upload only the files it lacks. If it is already published,
@@ -289,6 +288,63 @@ The publish job runs no project code, so the files are made before it.
   `record_property("requirement", "R3")`. A pytest marker does not reach the report.
 - An archetype without downloaded files runs the same `gh release create` with these two files
   only, then `gh release edit "$TAG" --draft=false`.
+
+## 5b. Try the installer (rule §5.4)
+
+For `pc-app-python` and `pc-app-electron`, one job between the build and the publish job. Its
+runner built nothing, so a file the installer forgot is missing here as on a user's computer.
+Each build job uploads its file as `installer-<os>`.
+
+```yaml
+  try-installer:
+    needs: build
+    strategy:
+      matrix:
+        include:   # the declared OSes only; file is the pattern of the file's name
+          - { os: windows-2025, file: "*-setup.exe", data: "<data folder>" }
+          - { os: macos-15, file: "*-macos.zip", data: "<data folder>" }
+          - { os: ubuntu-24.04, file: "*.AppImage", data: "<data folder>" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@<sha> # <tag>
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@<sha> # <tag>
+        with:
+          name: installer-${{ matrix.os }}
+          path: new
+      # Linux only: xvfb and the window libraries the archetype's release skill lists
+      - name: Install, start, update and remove it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          FILE: ${{ matrix.file }}
+          DATA: ${{ matrix.data }}
+          TITLE: "<title>"
+        run: |
+          set -- new/$FILE --title "$TITLE" --version "${TAG#v}" --data "$DATA"
+          previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')"
+          if [ -n "$previous" ]; then
+            gh release download "$previous" --pattern "$FILE" --dir old
+            set -- "$@" --previous old/$FILE --previous-version "${previous#v}"
+          fi
+          if [ "$RUNNER_OS" = Linux ]; then set -- xvfb-run -a python3 .aigenenv/scripts/try_installer.py "$@"
+          else set -- python3 .aigenenv/scripts/try_installer.py "$@"; fi
+          "$@"
+```
+
+- `<title>` is the name of the installed program, without `.exe` or `.app`. `<data folder>` is
+  the app's data directory with `~` or `%APPDATA%`, such as `%LOCALAPPDATA%/<author>/<app>`. An app that stores
+  nothing leaves out `--data`.
+- An OS added in this version has no file in the previous release: leave its `previous` out in
+  this one release.
+- It fails: nothing was published. Read the job's log, make a fix task, and release the fix as
+  the next patch version. The draft does not exist yet, and the tag stays where it is.
 
 ## 6. `.github/dependabot.yml` (rule §1, §4.4)
 
@@ -352,6 +408,8 @@ in place of `<prev>..HEAD`.
 - Give the human the version, `git rev-parse HEAD`, the notes grouped as Breaking,
   Features, Fixes, Other, and every change to `release.yml` since `<prev>`
   (`git diff <prev> -- .github/workflows/release.yml`).
+- In the same question, in plain words: a yes publishes it. GitHub builds it, tries it and
+  publishes it by itself, and a published file cannot be replaced. This is the last question.
 
 After approval of that version and that SHA:
 
@@ -379,35 +437,17 @@ gh run rerun <run-id> --failed
 
 Never delete or move the tag, and never push a new tag for the same version.
 
-## 10. Try the installer, then publish (rule §5.4)
+## 10. After a desktop or mobile release (rule §5.4)
 
-For `pc-app-python`, `pc-app-electron` and `mobile`, the walking skeleton included. `try-it`
-ran the source; this is the first time a person runs what users will get, and a published file
-can never be replaced.
+For `pc-app-python`, `pc-app-electron` and `mobile`, the walking skeleton included.
 
 1. The run has succeeded, and `gh release view v<version> --json isDraft,assets --jq '[.isDraft, [.assets[].name]]'`
-   prints `true` and every expected file.
-2. Send the human to the repository's Releases page, to the draft `v<version>`, and name the
-   one file for their computer. Give the steps in their language, in plain words:
-   1. Download the file in the browser and open it, as a user would. Say which warning will
-      come, since the app is unsigned: SmartScreen on Windows, Gatekeeper on macOS, "unknown
-      apps" on Android; and what to press.
-   2. Install and start it from the Start menu, the applications list or the home screen.
-   3. The version in the app's About is `<version>`.
-   4. One `Acceptance` example of `PRD.md` with made-up data. The skeleton: its one screen.
-   5. Close it and start it again: what was typed is still there.
-   6. From the second release on: do 1 and 2 on a computer that still has the previous
-      version and its data, without removing it first. The data is still there.
-   7. Remove it the usual way. It asks, or leaves the data; it never deletes it unasked. Skip
-      this on a computer where the human goes on using the app.
-3. Ask for the answers one step at a time. "I did not try that" is an answer: record it.
-4. Every declared OS the human has no computer for: add `Not tried by a person: <OS>` to the
-   notes, before publishing: `gh release edit v<version> --notes-file <notes file>`. Its
-   self-check ran in CI, and nothing more is known.
-5. **All as expected.** The human publishes, since it cannot be undone: on the draft's page,
-   Edit → Publish release; or in their terminal, `gh release edit v<version> --draft=false`.
-   Then record in `state.md` `## History`, with skill `handoff`:
-   `- YYYY-MM-DD released v<version> @ <full SHA>; installer tried on <OS>; not tried on <OS | none>`.
-6. **Something is wrong.** Nothing is published. The human deletes the draft on its page; the
-   tag stays where it is. Record what they saw in `known-issues.md` as the reason, make it a
-   fix task, and release the fix as the next patch version.
+   prints `false` and every expected file. Record in `state.md` `## History`, with skill `handoff`:
+   `- YYYY-MM-DD released v<version> @ <full SHA>; installer tried by CI on <OS list>`.
+2. Give the human the address of the release and name the one file for their computer or phone.
+   Ask them to install it once, in their language and in plain words. Say which warning will
+   come, since the app is unsigned: SmartScreen on Windows, Gatekeeper on macOS, "unknown apps"
+   on Android; and what to press. Nothing waits for this: the next task may start.
+3. They report something wrong: a fix task, and the next patch version. The published release
+   stays; when it does harm, such as losing data, the human also marks it as a pre-release on
+   its page, so that it is no longer offered as the latest.

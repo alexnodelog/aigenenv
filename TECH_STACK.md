@@ -1253,7 +1253,7 @@ release: a workflow that only runs tests still executes third-party code with a 
 | SBOM | Production level: Syft over the tagged checkout, CycloneDX JSON attached to the release | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary, version and SHA-256 in `DECISIONS.md` | Betterleaks | gitleaks-action |
 | Backup encryption | age, tagged release binary, version and SHA-256 in `DECISIONS.md`; CI holds only the recipient public key | — | A passphrase or private key stored as a CI secret |
-| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by the human once its installer has been tried | — | Assets added or replaced after publish |
+| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by CI once its installer has passed on another computer | — | Assets added or replaced after publish |
 | Versioning | SemVer from Conventional Commits; the agent proposes the version, the human approves | — | semantic-release and any tool that tags or publishes on merge |
 
 **Why age for backups.** A backup job encrypts with a public key only, so neither CI nor

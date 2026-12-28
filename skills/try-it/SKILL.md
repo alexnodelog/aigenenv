@@ -9,7 +9,7 @@ Only the human says whether the product is what they wanted. This session runs t
 asks, and records; it fixes nothing and judges nothing for the human.
 
 What is tried is the source at the reviewed commit, on the human's own computer, with test
-configuration. The installer a release builds is not tried here, and every record says so.
+configuration. The installer a release builds is not tried here, and every record says so: CI installs it before it is published.
 
 The human starts the app, from the "AIGenEnv" desktop icon. An app the coding agent
 starts runs inside the fence: on Linux no browser outside reaches it, and it ends with the

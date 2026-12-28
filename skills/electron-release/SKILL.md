@@ -343,13 +343,14 @@ off instead is PROHIBITED.
 
     If the exit code is 0 but the version is missing, the output did not reach the file:
     stop and report. Do not drop the version check.
-  - Publish job on Linux, needing every matrix job:
+  - Another job per declared OS installs and starts that file: skill `ci-setup` §5b.
+  - Publish job on Linux, needing every one of these jobs:
     1. Download the artifacts and write `SHA256SUMS` with `sha256sum`.
     2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
     3. `gh release upload "$TAG" <files> SHA256SUMS`.
     4. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
+    5. `gh release edit "$TAG" --draft=false`.
 
-    It stops at the draft: the human publishes it (§8).
     Only this job gets `contents: write`.
 
 ## 8. Release
@@ -364,8 +365,8 @@ off instead is PROHIBITED.
    test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
    ```
 
-4. Confirm the draft holds one installer per declared OS plus `SHA256SUMS`. Then the human
-   tries the installer and publishes: skill `ci-setup` §10.
+4. Confirm the release holds one installer per declared OS plus `SHA256SUMS`, then go on with
+   skill `ci-setup` §10.
 5. The Linux install section of `README.md` tells Ubuntu 24.04+ users that the AppImage
    needs unprivileged user namespaces allowed for it (an AppArmor profile for that file, or
    the sysctl above). It never suggests `--no-sandbox`.

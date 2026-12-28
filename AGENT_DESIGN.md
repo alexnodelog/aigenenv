@@ -232,9 +232,9 @@ outside the fence anyway. What stays inside is `Setup`, which downloads and runs
 people's code; the script lets `uv` and `pnpm` download nothing outside, and hands the app no
 variable that looks like a secret. An Android build is the exception, since its build tool
 downloads by itself. What is tried is the source run on the human's PC, not the installer a
-release builds, and the record says so. A desktop or mobile release is therefore tried once
-more: CI stops at a draft, the human installs that file on their own computer, and only then
-publishes it (`rules/module-deployment.md` §5.4, skill `ci-setup` §10). An item that
+release builds, and the record says so. The file of a desktop or mobile release is therefore tried by
+CI: a computer that built nothing installs, starts, updates and removes it, and only then is it
+published, with no second question to the human (`rules/module-deployment.md` §5.4, skill `ci-setup` §5b). An item that
 needs a live service cannot be tried there, since the copy reaches none. Each Acceptance example becomes a
 plain-language check, and the human answers works, odd, or could not try. An odd item is
 asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
@@ -726,7 +726,7 @@ section, never by editing someone else's text.
   Every way the session ends — finished, failed start, stopped early — asks the human to stop
   the app and removes the copy, with the human's yes; what cannot be removed is recorded.
 - Says what was tried: the source on the human's PC, not the installer a release builds,
-  which skill `ci-setup` §10 has the human try before publishing.
+  which CI installs and starts before it is published (skill `ci-setup` §5b).
 - An item that needs a service in `PLAN.md`'s live checks is not tried; the human decides
   what happens to it.
 - Reports an error in the app's log to the human as a fact, without judging the item.

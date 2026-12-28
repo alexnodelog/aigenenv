@@ -98,7 +98,7 @@ Human:
 - YYYY-MM-DD <what landed> @ <full SHA>; verified by <checks or verdict>
 - YYYY-MM-DD task <id> done: approved @ <full SHA>, merged @ <full SHA>; check: <verdict stands | re-review: verdict>
 - YYYY-MM-DD acceptance passed @ <full SHA>; deferred: <requirement ids | none>
-- YYYY-MM-DD released v<version> @ <full SHA>; installer tried on <OS>; not tried on <OS | none>
+- YYYY-MM-DD released v<version> @ <full SHA>; installer tried by CI on <OS list | no installer>
 ```
 
 - `## Next` is always first and always one action. A list of next steps is a plan, and plans

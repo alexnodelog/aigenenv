@@ -116,7 +116,7 @@ def main(place: Path) -> int:
     results = []
     data = {
         "Pyside Memo": "~/pyside-memo-data",
-        "Electron Memo": "%APPDATA%/electron-memo" if WINDOWS else "~/Library/Application Support/electron-memo" if MACOS else "~/.config/electron-memo",
+        "Electron Memo": "%APPDATA%/Electron Memo" if WINDOWS else "~/Library/Application Support/Electron Memo" if MACOS else "~/.config/Electron Memo",
     }
     for title, make in (("Pyside Memo", pyside), ("Electron Memo", electron)):
         folder = place / make.__name__

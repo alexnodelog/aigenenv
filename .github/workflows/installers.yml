@@ -33,3 +33,12 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libegl1 libgl1 libxkbcommon0 libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
       - run: uv run --no-project --python 3.13 tests/pc/try_installers.py apps.tmp
+      # What the job of skill ci-setup §5b relies on: python3 in bash on every runner, and an empty answer where there is no release.
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 scripts/try_installer.py --help
+          previous="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')"
+          echo "previous release: '$previous'"
