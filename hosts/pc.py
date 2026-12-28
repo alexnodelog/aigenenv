@@ -155,10 +155,10 @@ def srt_settings(project: Project, guarded: list[str], readable: list[Path]) -> 
     On Windows srt creates a guarded path that is missing: an empty file, or an empty folder when the
     path ends in a slash. So another agent's settings are guarded as folders only.
     """
+    # On Windows the commands run as another account, which cannot open the user's folder anyway. Closing that
+    # folder here would make srt change C:\Users, which only an administrator may.
     hidden = [PRIVATE] if WINDOWS else [HOME]
-    if WINDOWS:
-        hidden.append(HOME)
-    else:
+    if not WINDOWS:
         readable = [*readable, project.repo, project.worktrees]
     network: dict = {"allowedDomains": project.sites, "deniedDomains": []}
     if WINDOWS:
