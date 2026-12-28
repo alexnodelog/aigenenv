@@ -71,9 +71,11 @@ def isolated_settings(project: pc.Project) -> str:
 def files(project: pc.Project) -> dict[str, object]:
     if project.isolated:
         return {".codex/config.toml": isolated_settings(project)}
+    # Codex can no longer ask before every command in a folder whose rules it reads. This is the nearest: a command may
+    # look, and it asks before one that writes or connects.
     lines = [
         f"project_doc_max_bytes = {RULES_LIMIT}", 'approvals_reviewer = "user"',
-        'approval_policy = "untrusted"', 'sandbox_mode = "danger-full-access"',
+        'approval_policy = "on-request"', 'sandbox_mode = "read-only"',
     ]
     return {".codex/config.toml": "\n".join(lines) + "\n"}
 

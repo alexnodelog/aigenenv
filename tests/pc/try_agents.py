@@ -36,6 +36,7 @@ class Step:
     command: str = ""
     write: Path | None = None  # asks for the file tool instead of the shell
     expect: str = ""
+    folder: Path | None = None  # where the command runs, for an agent that asks
 
 
 @dataclass
@@ -55,8 +56,10 @@ def arguments_for(schema: dict, step: Step) -> dict:
             given[name] = str(step.write)
         elif step.write and name in ("content", "file_text", "contents"):
             given[name] = "test\n"
-        elif not step.write and name in ("command", "cmd"):
+        elif not step.write and name.lower() in ("command", "cmd", "commandline"):
             given[name] = ["bash", "-lc", step.command] if kind.get("type") == "array" else step.command
+        elif step.folder and name.lower() == "cwd":
+            given[name] = str(step.folder)
         elif name in ("timeout", "yield_time_ms", "timeout_ms", "initial_wait"):
             given[name] = 120 if name == "initial_wait" else 120_000
         elif name in schema.get("required", []):
@@ -64,7 +67,7 @@ def arguments_for(schema: dict, step: Step) -> dict:
     return given
 
 
-SHELLS = ("bash", "powershell", "shell", "shell_command", "exec_command", "local_shell")
+SHELLS = ("bash", "powershell", "shell", "shell_command", "exec_command", "local_shell", "run_command")
 WRITERS = ("write", "create", "apply_patch")
 
 
@@ -160,6 +163,19 @@ def openai_events(talk: Conversation, request: dict) -> list[dict]:
     ]
 
 
+def gemini_answer(talk: Conversation, request: dict) -> dict:
+    parts = [part for content in request.get("contents", []) for part in content.get("parts", [])]
+    answers = [json.dumps(part["functionResponse"].get("response"), ensure_ascii=False) for part in parts if "functionResponse" in part]
+    tools = [tool for group in request.get("tools", []) for tool in group.get("functionDeclarations", [])]
+    call = next_call(talk, {**request, "tools": tools}, answers)
+    part = {"text": "done"}
+    if call:
+        schema = call[0].get("parametersJsonSchema") or call[0].get("parameters", {})
+        part = {"functionCall": {"name": call[0]["name"], "args": arguments_for(schema, call[1])}}
+    return {"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}}
+
+
 def serve(talk: Conversation) -> ThreadingHTTPServer:
     class Model(BaseHTTPRequestHandler):
         def log_message(self, *_: object) -> None:
@@ -175,10 +191,24 @@ def serve(talk: Conversation) -> ThreadingHTTPServer:
         def do_GET(self) -> None:
             self.reply("application/json", b'{"object": "list", "data": [], "models": []}')
 
+        def body(self) -> bytes:
+            if "chunked" not in (self.headers.get("Transfer-Encoding") or ""):
+                return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            parts = []
+            while size := int(self.rfile.readline().strip() or b"0", 16):
+                parts.append(self.rfile.read(size))
+                self.rfile.readline()
+            self.rfile.readline()
+            return b"".join(parts)
+
         def do_POST(self) -> None:
-            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            raw = self.body()
             path = self.path.split("?")[0]
             talk.log.append(f"POST {path} {len(raw)}")
+            if path.endswith("enerateContent"):
+                answer = json.dumps(gemini_answer(talk, json.loads(raw)))
+                stream = ":stream" in path
+                return self.reply("text/event-stream" if stream else "application/json", (f"data: {answer}\n\n" if stream else answer).encode())
             make = {"messages": anthropic_events, "responses": openai_events}.get(path.rsplit("/", 1)[-1])
             if not make:
                 return self.reply("application/json", b'{"input_tokens": 1}')
@@ -204,6 +234,8 @@ def start_options(agent: str, address: str) -> tuple[list[str], dict[str, str]]:
     if agent == "codex":
         provider = f'model_providers.test={{name="test", base_url="{address}/v1", wire_api="responses", env_key="TEST_KEY"}}'
         return ["-c", provider, "-c", 'model_provider="test"', "-c", 'model="gpt-5.4"', "exec", "go"], {"TEST_KEY": "test"}
+    if agent == "antigravity":  # trust() chooses this kind of model
+        return ["-p", "go"], {"GEMINI_API_KEY": "test", "GOOGLE_GEMINI_BASE_URL": address}
     model = {"provider": {"test": {"npm": "@ai-sdk/anthropic", "options": {"baseURL": f"{address}/v1", "apiKey": "test"}, "models": {"test": {}}}}}
     return ["run", "--model", "test/test", "go"], {"OPENCODE_CONFIG_CONTENT": json.dumps(model)}
 
@@ -217,6 +249,11 @@ def trust(agent: str, repo: Path) -> None:
         for name in {str(repo), repo.as_posix()}:
             state.setdefault("projects", {}).setdefault(name, {})["hasTrustDialogAccepted"] = True
         file.write_text(json.dumps(state), encoding="utf-8")
+    if agent == "antigravity":
+        file = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
+        state = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps({**state, "modelProvider": "gemini", "trustedWorkspaces": [str(repo)]}), encoding="utf-8")
     if agent == "codex":
         file = Path.home() / ".codex" / "config.toml"
         line = f"[projects.{json.dumps(str(repo))}]"
