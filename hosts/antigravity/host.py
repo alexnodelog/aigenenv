@@ -3,13 +3,13 @@
 from pathlib import Path
 
 import pc
+from build_entry import antigravity_parts, rules_to_read
 from definitions import Definition, frontmatter
 
 NAME = "Antigravity CLI"
 SKILLS = ".agents/skills"
 MODEL_PER_FILE = False
 GUARDED = [".agents/agents", ".agents/skills", ".agents/hooks.json", ".agents/fence.mjs"]
-RULES = ".agents/rules"  # filled by scripts/build_entry.py
 HOOKS = {
     "aigenenv-fence": {
         "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "node fence.mjs", "timeout": 10}]}]
@@ -30,8 +30,9 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
         tools.append("run_command")
     fields: dict[str, object] = {"name": definition.name, "description": definition.description, "tools": [*tools, "send_message"]}
     # Its subagents get no rules unless the definition names the files. // is the repository's root.
-    fields["rules"] = [f"//{RULES}/{Path(rule).name}" for rule in project.rules]
-    return f".agents/agents/{definition.name}/agent.md", frontmatter(fields, definition.body)
+    fields["rules"] = [f"//{part}" for rule in project.rules for part in antigravity_parts(rule)]
+    body = f"{definition.body.rstrip()}\n{rules_to_read(project.rules)}"
+    return f".agents/agents/{definition.name}/agent.md", frontmatter(fields, body)
 
 
 def files(project: pc.Project) -> dict[str, object]:
