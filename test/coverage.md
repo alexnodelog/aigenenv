@@ -14,7 +14,7 @@
 | A5 Claude Code 룰 전달 | 5·6번. 시험용은 `CLAUDE.md`가 룰 파일을 바로 가져옴 | `CLAUDE.md`의 `@AGENTS.md` 형태 |
 | A6 project-setup이 두 번 보이는지 | — | 전부 |
 | A7 플러그인 설치 | — | 전부 |
-| A8 Home 에디션 | 구할 수 있으면 Windows 1~3단계 | 비격리 모드로 가는지 |
+| A8 Home 에디션 | 집 PC(Windows 11 Home)에서 Claude Code의 설치와 격리를 확인함(2026-12-27). Codex, Copilot, Antigravity의 격리는 아직 확인하지 않음 | Codex, Copilot, Antigravity의 격리가 걸리는지 |
 | A9 비격리 모드 | OpenCode 20·21번(승인을 묻는지) | 전부 |
 | A10 `install/linux.sh` | — | 전부 |
 | A11 OS 판별 | — | 전부 |

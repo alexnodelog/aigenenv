@@ -87,9 +87,12 @@ Data shared between two people always means a web archetype, however few they ar
 |---|---|---|---|
 | personal, code may be public | GitHub Pages | Vercel Hobby + Neon | Render + Neon |
 | personal, code private | Cloudflare Workers | Vercel Hobby + Neon | Render + Neon |
+| free public | Cloudflare Workers | Vercel Hobby + Neon | Render + Neon |
 | work or revenue | Cloudflare Workers | Render + Neon | Render + Neon |
 
-Neon only when the app keeps data. When the use is work, the security level is production
+Neon only when the app keeps data. For free public use, say with the proposal what happens when
+many people come: Vercel Hobby pauses the app once a monthly limit is passed, and Render's free
+service sleeps when idle. When the use is work, the security level is production
 and the host is an outside cloud, put this warning above the proposal, whether or not
 `institution adoption is possible` is there: real work data or personal data would leave the
 institution, and a public institution may use an outside cloud only after its security review,
