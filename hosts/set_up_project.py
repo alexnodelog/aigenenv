@@ -44,6 +44,7 @@ SKILLS_FOR = {
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
 PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
+FENCED_PANELS = ("copilot", "antigravity")
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
@@ -129,9 +130,14 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
     known = record and (project.private / "here.json").is_file()
-    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
+    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes or only_terminal(project) else ask_place())
     project = replace(project, place=place)
     return project, record.get("agent", "")
+
+
+def only_terminal(project: pc.Project) -> bool:
+    """Without the fence that window.py gives, the VS Code panel of these two runs nothing."""
+    return project.agent in FENCED_PANELS and not project.isolated
 
 
 def ask_place() -> str:
@@ -147,6 +153,8 @@ def ask_place() -> str:
 def change_place(repo: Path, place: str) -> Path:
     """Makes the project's icon open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
+    if place == "vscode" and only_terminal(project):
+        raise pc.SetupError(f"격리 없이 쓰는 {HOSTS[project.agent].NAME}은(는) 에이전트 화면으로만 열 수 있습니다. 바꾸지 않았습니다.")
     write_file(project.private / "here.json", here(project))
     return shortcut.make(project)
 
