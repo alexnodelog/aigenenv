@@ -31,7 +31,6 @@ def settings(project: pc.Project) -> dict[str, object]:
         "defaultMode": "acceptEdits" if project.isolated else "default",
         "blockReadsOutsideWorkingDirectories": True,
         "blockWritesOutsideWorkingDirectories": True,
-        "additionalDirectories": [str(project.worktrees)],
         "deny": ["Read(./.env)", *protect],
     }
     ours: dict[str, object] = {
@@ -91,11 +90,14 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
             "allowUnsandboxedCommands": False,
             "network": {"strictAllowlist": True, "allowedDomains": project.sites},
         }
-    return {user_folder() / "settings.json": ours}
+    # The folder for the tasks' copies counts only from this file: Claude Code does not take a folder outside the
+    # project from .claude/settings.json. The VS Code panel has nothing else, since it starts without our command.
+    local = {"permissions": {"additionalDirectories": [str(project.worktrees)]}}
+    return {user_folder() / "settings.json": ours, project.repo / ".claude" / "settings.local.json": local}
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     environment = {"DISABLE_AUTOUPDATER": "1"}
     if pc.WINDOWS and project.isolated:
         environment |= {**windows_shell(), "CLAUDE_CODE_TMPDIR": str(project.temporary)}
-    return ["claude", "--add-dir", str(project.worktrees)], environment
+    return ["claude"], environment

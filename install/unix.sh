@@ -319,6 +319,8 @@ install_row() {
   esac
 }
 
+make_menu_icon() { env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/menu.py" --make-shortcut >/dev/null 2>&1; }
+
 show_results() {
   local row id name version state rest result failed=0 lines=() log
   for row in "${rows[@]}"; do
@@ -337,16 +339,18 @@ show_results() {
   if [ "$failed" = 1 ]; then printf '\n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다.\n'; return 1; fi
   {
     printf '\n다음에 할 일\n'
-    if [ "$os" = linux ]; then echo "1. 로그아웃했다가 다시 로그인한 뒤 터미널을 엽니다. 그래야 방금 설치한 명령이 실행됩니다."
-    else echo "1. 이 창은 그대로 두고 터미널 창을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다."; fi
-    echo "2. 아래 줄을 복사해 새 창에 붙여 넣고, my-app을 만들 프로젝트 이름으로 바꿔 실행합니다."
-    echo "   uv run --no-project \"$here/hosts/set_up_project.py\" \"$folder/my-app\" --agent ${agents%%,*}"
-    case "$agents" in
-      *,*) rest="${agents#*,}"; echo "   이 줄은 ${agents%%,*}로 시작합니다. 다른 에이전트로 시작하려면 --agent 뒤를 바꿉니다: ${rest//,/, }. 나중에도 언제든 바꿀 수 있습니다." ;;
-    esac
-    echo "3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다."
+    [ "$os" != linux ] || echo "먼저 로그아웃했다가 다시 로그인합니다. 그래야 방금 설치한 명령이 실행됩니다."
+    if make_menu_icon; then
+      echo "1. 바탕 화면(없으면 프로그램 목록)의 \"AIGenEnv\"를 열고 \"새 프로젝트 만들기\"를 고릅니다. 코딩 에이전트를 바꿀 때도 이것을 씁니다."
+    else
+      echo "1. 바로가기를 만들지 못했습니다. 터미널을 새로 열고 아래 줄을 붙여 넣으면 같은 메뉴가 열립니다."
+      echo "   uv run --no-project \"$here/hosts/menu.py\""
+    fi
+    echo "2. 프로젝트를 만들면 그 프로젝트의 바로가기가 따로 생깁니다. 그것으로 열고, 처음 한 번 에이전트에 로그인합니다."
+    echo "이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다."
   } | tee -a "$log"
   echo "이 안내는 $log 끝에도 적어 두었습니다."
+  if [ "$os" = darwin ] && [ -z "$source_dir" ] && [ "$yes" = 0 ] && [ -f "$HOME/Desktop/AIGenEnv.command" ]; then open "$HOME/Desktop/AIGenEnv.command"; fi
 }
 
 uninstall() {
@@ -357,6 +361,7 @@ uninstall() {
   confirm "지울까요?" || return 0
   grep '^policy|' "$record" | cut -d'|' -f2 | while IFS= read -r file; do sudo rm -f "$file"; done
   sudo rm -rf "$programs"
+  rm -f "$HOME/Desktop/AIGenEnv.command" "$HOME/.local/share/applications/aigenenv-AIGenEnv.desktop" "$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")/aigenenv-AIGenEnv.desktop"
   echo "지웠습니다. 에이전트 설정을 되돌리려면 이름 끝이 .before-aigenenv인 파일을 원래 이름으로 바꾸세요."
 }
 

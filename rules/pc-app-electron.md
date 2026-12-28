@@ -322,8 +322,8 @@ with the reason.
   Playwright against `out/` under Xvfb.
 - Version tag: one job per declared target OS — tests, build, package, read the packaged
   binary's fuses and fail if any differs from §5.2, `--self-check` on the packaged app.
-  The draft release is made only if every OS job succeeds; the human tries its installer and
-  publishes it (`rules/module-deployment.md` §5.4).
+  The release is published only if every OS job succeeds and the installer passed on another
+  computer (`rules/module-deployment.md` §5.4).
 
 ---
 

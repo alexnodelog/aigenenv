@@ -225,16 +225,16 @@ branch's HEAD now, and as its claim every requirement in `PRD.md` with its Accep
 examples, limits and errors. When it approves, the human tries the product in a `try-it`
 session. The app runs from a copy of the reviewed commit, made with `git archive` in the
 worktrees folder, with its home folders moved into the copy so that its own data can be
-deleted with it. The human starts it, with one line in their own terminal: an app started
+deleted with it. The human starts it, from the desktop icon "AIGenEnv" (`hosts/menu.py`), which runs `try_app.py`: an app started
 inside the fence cannot be used by a person (on Linux no browser outside reaches it, and it
 ends with the command that started it, on every system), and after a release it will run
 outside the fence anyway. What stays inside is `Setup`, which downloads and runs other
 people's code; the script lets `uv` and `pnpm` download nothing outside, and hands the app no
 variable that looks like a secret. An Android build is the exception, since its build tool
 downloads by itself. What is tried is the source run on the human's PC, not the installer a
-release builds, and the record says so. A desktop or mobile release is therefore tried once
-more: CI stops at a draft, the human installs that file on their own computer, and only then
-publishes it (`rules/module-deployment.md` §5.4, skill `ci-setup` §10). An item that
+release builds, and the record says so. The file of a desktop or mobile release is therefore tried by
+CI: a computer that built nothing installs, starts, updates and removes it, and only then is it
+published, with no second question to the human (`rules/module-deployment.md` §5.4, skill `ci-setup` §5b). An item that
 needs a live service cannot be tried there, since the copy reaches none. Each Acceptance example becomes a
 plain-language check, and the human answers works, odd, or could not try. An odd item is
 asked once more: the app differs from `PRD.md` (a fix task), `PRD.md` is not what the human
@@ -301,7 +301,8 @@ this session is still on its way there — `spawned`, `built`, `reviewing`, `app
 `merged` — the orchestrator stops and tells the human to end this session. A session thus
 takes one task, or one approved parallel pair, to `done`, or runs one acceptance review. The human
 starts a new session with `orchestrate`, or with `try-it` when `state.md` says so, which
-resumes from `state.md` as described under Resuming. It waits for running tasks because
+resumes from `state.md` as described under Resuming. After a `try-it` round that found something,
+the same session goes on with `orchestrate` or `discover`, so that the human need not start one. It waits for running tasks because
 ending the session would end a subagent still working in it.
 
 **The plan** has its own status in `state.md`, separate from the tasks:
@@ -721,11 +722,11 @@ section, never by editing someone else's text.
 - Runs the app from a copy of that commit, never from the main checkout or a task copy, with
   the test configuration the project documents and its home folders inside the copy. The
   agent makes the copy and installs its libraries inside the fence; the human starts and
-  stops the app in their own terminal with one line of `try_app.py`; the agent reads the log.
+  stops the app from the desktop icon "AIGenEnv", which runs `try_app.py`; the agent reads the log.
   Every way the session ends — finished, failed start, stopped early — asks the human to stop
   the app and removes the copy, with the human's yes; what cannot be removed is recorded.
 - Says what was tried: the source on the human's PC, not the installer a release builds,
-  which skill `ci-setup` §10 has the human try before publishing.
+  which CI installs and starts before it is published (skill `ci-setup` §5b).
 - An item that needs a service in `PLAN.md`'s live checks is not tried; the human decides
   what happens to it.
 - Reports an error in the app's log to the human as a fact, without judging the item.
@@ -917,8 +918,32 @@ dropped.
 
 The fence holds in AIGenEnv projects only. In any other folder a coding agent works by its own
 settings, as on a PC without AIGenEnv, except: Codex cannot
-turn its sandbox off, and Copilot stays inside its sandbox with the hosts of the project that was
-set up last, because it reads both only from settings that apply to every folder.
+turn its sandbox off for a whole session (a single command the human approves still runs outside
+it), and Copilot cannot skip every approval (`--yolo`), because each reads that only from settings
+that apply to every folder.
+
+**Where the agents work is the human's choice.** The install script asks it for all five agents, after
+telling that Claude Code needs a paid account and what the difference is. An administrator's file (`scope.txt` in AIGenEnv's
+programs folder) holds the answer. Running the install script again, with or without
+`-Scope` / `--scope projects|everywhere`, changes it; `hosts/scope.py` then brings the user's settings
+and every project on the PC in line.
+
+| | Only in AIGenEnv projects (`projects`) | Projects and other folders (`everywhere`) |
+|---|---|---|
+| Another folder | A hook refuses every command and file tool of all five agents | As before AIGenEnv, with the exceptions above; not protected |
+| Copilot, Antigravity in a project | The fence is on for the whole PC: start command and VS Code panel | The fence comes with the start command; opened any other way, the panel included, a hook lets nothing run |
+| VS Code's own chat in a project | Off, except where the project's agent is Copilot: there it is Copilot's panel, and the managed settings switch its `Local` mode off | Off |
+
+- Copilot and Antigravity read their sandbox settings from the user's own settings, not from the
+  project, and their VS Code panels take none from a project either. That is why the panels need the first choice.
+- The hook of the first choice is one program, `hosts/only_projects/only-projects.mjs`: it looks for
+  `.aigenenv/project.json` in the folder or above it. Claude Code, Codex and Copilot run it from
+  settings only an administrator can change, OpenCode from a PC-wide plugin folder. Antigravity has no such place,
+  so there it is in the user's own `~/.gemini/config/hooks.json` and the user could delete it.
+- An agent that does not get the hook's answer in time may go on, so the hook is no fence. In a project the fence is.
+- VS Code's own chat has a `Local` mode that runs no administrator's hook. It is turned off with
+  `chat.disableAIFeatures: true` in the project's `.vscode/settings.json`, which also stops Copilot's code
+  suggestions there; the Claude Code and Codex panels stay.
 
 The role split is the same everywhere: the coding agent's own process stays outside the
 fence, only its shell commands run inside, and its file tools are limited by permission
@@ -929,8 +954,8 @@ settings. The fences differ; the blocking tests they must pass are one set.
 | Claude Code | Own sandbox: `sandbox.enabled`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, auto mode disabled, `autoAllowBashIfSandboxed: true`; the allowed domains and `strictAllowlist` go in the user settings (verified on Linux) | No own sandbox: the shell wrapper (§11) at `CLAUDE_CODE_GIT_BASH_PATH`, PowerShell tool off with `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`, both in the start environment and the user settings' `env`: in the project settings they apply only after the folder is trusted, and commands before that would run without the fence; `permissions.allow: ["Bash"]`, auto mode disabled |
 | OpenCode | The plugin (below) wraps every shell command with `srt` | The plugin sets the shell to the Windows shell wrapper (§11), and `opencode.json` names the same wrapper in `shell`; without it the model writes PowerShell commands, which are refused |
 | Codex | Own sandbox with the permission profile `aigenenv`, which holds the folders and the allowed sites | Own MXC: `windows.sandbox = "mxc"`, which fails instead of running unisolated when MXC cannot start |
-| Copilot | Own sandbox, enforced by the managed settings file (`sandbox.enabled`, `failIfUnavailable`, `allowBypass: false`); the start command passes `--allow-tool=shell`, `--allow-tool=write` and `--deny-tool` for the paths in §10.5 | Own MXC, same managed settings and start command (Windows path confirmed in 9-1) |
-| Antigravity | Own sandbox, off by default, turned on by our settings, plus the project hook (below) | The same |
+| Copilot | Own sandbox, turned on by the start command or for the whole PC (below); the start command passes `--allow-tool=shell`, `--allow-tool=write` and `--deny-tool` for the paths in §10.5 | Own MXC, same start command |
+| Antigravity | Own sandbox, off by default, turned on by the start command or for the whole PC, plus the project hook (below) | The same |
 
 **Codex approval policy.** `approval_policy = { granular = { sandbox_approval = false, … } }`:
 a command that fails inside the sandbox is never offered for a re-run outside it, so no one
@@ -942,33 +967,53 @@ user's own settings select it, so folders that are no AIGenEnv project keep Code
 limits. Codex's own modes are refused, `danger-full-access` (`--yolo`), `:workspace` and
 `:read-only` alike: they let shell commands read the user folder, and the VS Code extension
 starts in one of them even in a project. The file applies to the whole PC, so the user's
-settings also define both profiles; without them Codex does not start in other folders. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
+settings also define both profiles; without them Codex does not start in other folders. Codex
+ignores the settings of a folder it does not trust, so `set_up_project.py` enters the project as
+trusted. A task copy (§7) is not: opened by hand as a project of its own, it gets `elsewhere`,
+where commands can read outside the folder but not write there or reach the network. On Windows the
+install script makes the folder of the policy the administrators' own, because in `ProgramData`
+any account may create one and keeps the right to change it. On Linux, where Codex starts even when its sandbox cannot, the shortcut's start
 command checks the sandbox first (§10.8).
+
+**Copilot.** Where other folders are used too, three things together hold the fence:
+
+- The start command gives Copilot its own folder for projects (`COPILOT_HOME`, `~/.aigenenv/copilot`)
+  whose settings have `sandbox.enabled`, `failIfUnavailable: true` and `allowBypass: false`, so a stopped
+  command stays stopped and nobody is asked. Sign-in and the human's MCP servers are copied there
+  the first time. Nothing is written to `~/.copilot`.
+- The `preToolUse` hook in that folder (`hosts/copilot/approve-fenced.js`) refuses shell commands
+  after the human turns the sandbox off with `/sandbox disable`.
+- An administrator's `preToolUse` hook (`hosts/copilot/keep-projects-fenced.json`) refuses every tool
+  in a folder under a `.aigenenv/project.json` when the start command was not used.
+
+Where the agents work only in projects, the managed settings force the sandbox on, `~/.copilot` holds
+its folders and hosts, so the VS Code panel has them too, and the start command refuses to start when they are missing.
 
 **Antigravity.** Its sandbox is off by default and it starts in auto mode, in which a model
 decides which commands run outside the sandbox. No setting removes auto mode from the
-terminal on a personal account. Four things together hold the fence:
+terminal on a personal account. Two things together hold the fence:
 
 - The settings: `enableTerminalSandbox: true`, `agentMode: "accept-edits"`,
   `toolPermission: "proceed-in-sandbox"`, `allowNonWorkspaceAccess: false`, and deny rules for
-  the paths in §10.5. The start command passes them with `--settings`, together with
+  the paths in §10.5. The repository and its worktrees folder are named as writable, because
+  the sandbox lets commands write to no folder that is not named. The start command passes them with `--settings`, together with
   `--sandbox` and `--no-server` (a server left running may hold older settings).
 - The project hook, `.agents/hooks.json` and `.agents/fence.mjs`: a `PreToolUse` hook that
   refuses, in every mode, a command that asks to leave the sandbox and a file tool used outside
-  the repository and its worktrees folder. When it has no objection it returns no decision, so
+  the repository and its worktrees folder, and everything when the start command was not used, unless the
+  agents work only in projects. When it has no objection it returns no decision, so
   the settings still apply; `allow` would skip them.
-- The PC-wide file `admin_settings.json` (Windows `C:\ProgramData\Antigravity\`, Linux
-  `/etc/antigravity/`) with `agentControls.permissionPreset: "request_review"`. It greys out Auto
-  and Turbo in the VS Code panel. A wrong value makes Antigravity ignore the whole file.
-- The user's own settings, for a session opened without the start command: the VS Code panel
-  reads `~/.gemini/config/config.json`, a plain `agy` reads
-  `~/.gemini/antigravity-cli/settings.json`. The install script adds our values to both and
-  keeps what the user had.
+
+Where other folders are used too, nothing is written to the user's own settings. Where the agents work
+only in projects, the sandbox settings go there as well, for the VS Code panel and a plain `agy`. Such a
+session does not get the start command's environment, so `pyproject.toml` names uv's cache in the project. On Ubuntu the install script
+adds an AppArmor rule for `agy`, without which its sandbox does not start.
 
 The hook needs Node and does nothing when Node or its file is missing, so the start command
-checks both (§10.8). It cannot tell that the sandbox itself is off.
-Tests: with auto mode on, a command that asks to leave the sandbox is refused; a plain `agy`
-starts with the sandbox on; the panel passes the same blocking tests.
+checks both (§10.8). A project opened without the start command on a PC without Node is
+therefore not protected. The hook cannot tell that the sandbox itself is off.
+Tests: with auto mode on, a command that asks to leave the sandbox is refused; `uv sync` and a
+commit work in a project; a plain `agy` in a project and in another folder does what the human's choice says.
 
 **OpenCode plugin.** `hosts/opencode/fence.js` is copied to `.opencode/plugins/`, which
 OpenCode loads at start.
@@ -1084,7 +1129,9 @@ A pair of coding agents is called switchable only after the switch tests pass fo
 ### 10.8 Start
 
 The shortcut on the desktop runs `hosts/start.py`: it checks the fence (or shows
-the non-isolated warning), sets the environment the fence needs, and starts the coding agent
+the non-isolated warning), refuses to start when a protection file of the project is not what
+AIGenEnv makes (a program outside a fence can change it, and after an update of AIGenEnv the
+project is set up again), sets the environment the fence needs, and starts the coding agent
 by its `.cmd` or executable on Windows — scripts npm creates (`.ps1`) are blocked by the
 execution policy. A coding agent started by hand in the VS Code terminal skips this check;
 the settings in §10.4 are what still hold there.
@@ -1100,8 +1147,7 @@ Code, OpenCode, Codex and Copilot after every change (`.github/workflows/pc.yml`
 `tests/pc/`): the real agents with a made-up model that asks for fixed commands, so no login is
 needed. What only a person can see stays in `test/installed.md`.
 
-For Antigravity the check also confirms that Node runs and that `.agents/fence.mjs` is present
-and unchanged.
+For Antigravity the check also confirms that Node runs.
 
 ---
 

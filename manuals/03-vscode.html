@@ -313,7 +313,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <li><b>어떤 코딩 에이전트를 골라도 같은 화면에서.</b> 에이전트를 바꿔도 사람이 쓰는 편집기는 그대로입니다.</li>
   </ol>
   <p>AIGenEnv에서 코딩 에이전트를 실행하는 공식 방법은 <b>VS Code 아래쪽 터미널</b>과 <b>바탕화면 바로가기 아이콘</b> 두 가지입니다. 바로가기는 격리 장치를 먼저 점검하고 에이전트를 켭니다. 터미널에서 직접 켜면 그 점검은 건너뜁니다(격리 설정 자체는 적용됩니다). 자세한 것은 매뉴얼 00.</p>
-  <p>VS Code의 <b>옆 칸(패널)</b>에서 에이전트와 대화하는 방법도 있습니다. Claude Code, Codex, Copilot, Antigravity는 Windows에서 패널의 격리 시험을 통과했습니다(Linux·macOS는 시험 전). OpenCode는 터미널에서만 씁니다. 패널은 <b>AIGenEnv 설치 스크립트가 격리 설정을 넣은 PC에서만</b> 씁니다. 확장만 따로 설치하면 격리가 걸리지 않을 수 있습니다.</p>
+  <p>VS Code의 <b>옆 칸(패널)</b>에서 에이전트와 대화하는 방법도 있습니다. Claude Code와 Codex는 Windows에서 패널의 격리 시험을 통과했습니다(Linux·macOS는 시험 전). OpenCode는 프로젝트를 바탕 화면의 바로가기로 열어 터미널에서만 씁니다. Copilot과 Antigravity는 AIGenEnv를 설치할 때 <b>① AIGenEnv 전용</b>을 골랐으면 패널에서도 되고, <b>② AIGenEnv + 일반 폴더 함께 사용</b>를 골랐으면 바로가기로 씁니다. ②에서는 패널로 열거나 이름(<code>copilot</code>, <code>agy</code>)을 직접 치면 명령이 실행되지 않습니다. VS Code 터미널에서 열려면 프로젝트 폴더에서 <code>uv run --no-project C:\projects\AIGenEnv\hosts\start.py .</code>를 실행합니다(AIGenEnv를 다른 곳에 두었으면 그 경로로). 패널은 <b>AIGenEnv 설치 스크립트가 격리 설정을 넣은 PC에서만</b> 씁니다. 확장만 따로 설치하면 격리가 걸리지 않을 수 있습니다.</p>
 </section>
 
 <!-- ===== 3. OS별 설치 ===== -->
@@ -515,10 +515,10 @@ x64</pre>숫자는 달라도 됩니다. <code>Command 'code' not found</code>가
   </div>
 
   <div class="step" id="ai-off">
-    <div class="step-head"><h4>④ VS Code에 들어 있는 AI 끄기 (Copilot을 고르지 않았다면 권장)</h4><span class="where w-gui">VS Code 화면</span></div>
-    <p>VS Code에는 GitHub Copilot 채팅이 처음부터 들어 있습니다. <b>코딩 에이전트로 Copilot이 아닌 것을 골랐다면</b> 끕니다. 채팅 칸이 두 개 보이면 헷갈려서 엉뚱한 곳에 일을 시키기 쉽습니다.</p>
-    <div class="note"><b>Copilot을 골라 옆 칸(패널)에서 쓸 사람은 끄지 않습니다</b>
-      이 채팅 칸이 바로 그 패널입니다. 입력 칸에 <code>sandbox enabled</code>가 보이고 아래쪽 실행 방식이 <code>Copilot</code>인지 확인하고 씁니다. <code>Local</code>이면 격리가 걸리지 않습니다. Copilot을 터미널에서만 쓴다면 꺼도 됩니다.</div>
+    <div class="step-head"><h4>④ (선택) VS Code에 들어 있는 AI를 모든 폴더에서 끄기</h4><span class="where w-gui">VS Code 화면</span></div>
+    <p>VS Code에는 GitHub Copilot 채팅이 처음부터 들어 있습니다. AIGenEnv로 만든 프로젝트에서는 저절로 꺼집니다(①을 고르고 Copilot을 쓰는 프로젝트는 빼고). 다른 폴더에서도 쓰지 않을 사람은 아래대로 끕니다. 채팅 칸이 두 개 보이면 헷갈려서 엉뚱한 곳에 일을 시키기 쉽습니다.</p>
+    <div class="note"><b>이 채팅을 쓰고 있다면 끄지 않습니다</b>
+      다른 폴더에서는 전처럼 쓸 수 있습니다. 설치할 때 ①을 고르고 Copilot을 쓰는 프로젝트에서는 이 칸이 바로 Copilot 패널입니다. 아래쪽 실행 방식이 <code>Copilot</code>인지 확인하고 씁니다. 격리가 없는 <code>Local</code>은 고를 수 없게 되어 있습니다. ②를 골랐다면 바탕 화면의 바로가기로 엽니다.</div>
     <ol>
       <li><span class="menu"><span>파일</span><i>→</i><span>기본 설정</span><i>→</i><span>설정</span></span> (File → Preferences → Settings). 단축키 <code>Ctrl</code>+<code>,</code></li>
       <li>위쪽 검색 칸에 <code>chat.disableAIFeatures</code>를 붙여 넣습니다.</li>

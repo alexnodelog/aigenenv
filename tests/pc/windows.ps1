@@ -71,6 +71,20 @@ if (-not $NoWinget) { Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inn
 Write-Host '::group::install again'
 $warnings = Install-All
 Write-Host '::endgroup::'
+# Without winget VS Code fails, and then the script asks to run it again instead of making the icon.
+Assert-That 'the menu icon' ((Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')) -ne [bool]$NoWinget)
+if (-not $NoWinget) {
+    # The install script opens the menu this way when a person runs it.
+    & explorer.exe (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')
+    $menu = $null
+    foreach ($second in 1..30) {
+        $menu = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*\hosts\menu.py*' -and $_.Name -like 'python*' }
+        if ($menu) { break }
+        Start-Sleep -Seconds 1
+    }
+    Assert-That 'the menu opens from its icon' ([bool]$menu)
+    $menu | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
 Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
 
 if ('codex' -in $Agents) {
@@ -117,6 +131,7 @@ foreach ($step in @('projects', 'projects only', '--only-projects'), @('everywhe
 Write-Host '::group::uninstall'
 & ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
 Write-Host '::endgroup::'
+Assert-That 'uninstall: the menu icon' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')))
 Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))
 Assert-That 'uninstall: Windows account' (-not (Get-LocalUser -Name 'srt-sandbox' -ErrorAction SilentlyContinue))
 Assert-That 'uninstall: managed settings' (-not (Test-Path "$env:ProgramFiles\GitHubCopilot\managed-settings.json"))

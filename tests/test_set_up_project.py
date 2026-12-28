@@ -118,7 +118,8 @@ def test_switching_leaves_only_the_new_agents_files(tmp_path, home, previous, ag
     set_up(switched, "--agent", previous)
     set_up(switched, "--agent", agent)
     set_up(fresh, "--agent", agent)
-    assert files_of(switched) == files_of(fresh)
+    # Claude Code keeps this person's own answers in that file too, so it stays.
+    assert files_of(switched) - {".claude/settings.local.json"} == files_of(fresh) - {".claude/settings.local.json"}
     assert status(switched) == ""
 
 
@@ -128,6 +129,15 @@ def test_a_file_of_the_humans_own_is_not_overwritten(repo):
     with pytest.raises(pc.SetupError, match="CLAUDE.md"):
         set_up(repo, "--agent", "claude")
     assert (repo / "CLAUDE.md").read_text() == "mine"
+
+
+def test_claude_gets_the_tasks_folder_from_its_file_for_one_pc(repo):
+    local = repo / ".claude" / "settings.local.json"
+    set_up(repo, "--agent", "claude")
+    local.write_text('{"permissions": {"allow": ["WebSearch"]}}')
+    set_up(repo)
+    assert json.loads(local.read_text())["permissions"] == {"allow": ["WebSearch"], "additionalDirectories": [f"{repo}.worktrees"]}
+    assert status(repo) == ""
 
 
 def test_uncommitted_change_stops_the_run(repo):
@@ -168,6 +178,19 @@ def test_no_fence_stops_unless_the_human_chose_that(repo, monkeypatch):
     settings = json.loads((repo / ".claude/settings.json").read_text())
     assert "sandbox" not in settings and settings["permissions"]["ask"] == ["Bash"]
     assert setup.load_project(repo).isolated is False
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_without_the_install_script_the_project_brings_what_it_needs(repo, home, tmp_path, monkeypatch, agent):
+    monkeypatch.setattr(pc, "PROGRAMS", tmp_path / "missing")
+    set_up(repo, "--agent", agent, "--not-isolated")
+    skill = f"{setup.HOSTS[agent].SKILLS}/project-setup/SKILL.md"
+    assert (repo / skill).is_file() and f"/{skill}" in (repo / ".gitignore").read_text(encoding="utf-8")
+    assert "UV_PYTHON_DOWNLOADS" not in pc.start_environment(setup.load_project(repo))
+    assert "--not-isolated" in (repo / setup.COMMAND).read_text(encoding="utf-8")
+    monkeypatch.setattr(fence, "problem", lambda agent: "")
+    set_up(repo, "--agent", agent)
+    assert not (repo / skill).exists()
 
 
 @pytest.mark.parametrize("agent", AGENTS)

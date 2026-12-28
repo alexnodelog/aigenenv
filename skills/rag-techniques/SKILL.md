@@ -1,6 +1,6 @@
 ---
 name: rag-techniques
-description: Build, try or judge an advanced document-search technique under module-rag — learned sparse, multi-vector or page-image search, a knowledge graph with community summaries, agentic search, source-code search with tree-sitter, CRAG web search, Docling, sharding, and training an embedding, reranking, answer or search model — and look up what each technique of module-rag §4.14 costs on a PC without a graphics card. Use when a task belongs to stage S10 or S13; when planning which techniques a stage builds or leaves out; when the human asks whether their PC can run a technique, or why the app is slow with one; when code for the graph, search tools for a model, a code index or a training project is about to be written; or when DECISIONS.md has no line for a technique of a finished stage. Not for measuring (rag-eval) or for installing parsers, indexes and OCR (rag-setup).
+description: Build, try or judge an advanced document-search technique under module-rag — learned sparse, multi-vector or page-image search, a knowledge graph with community summaries, agentic search, source-code search with tree-sitter, CRAG web search, a finished conversion tool the human named, sharding, and training an embedding, reranking, answer or search model — and look up what each technique of module-rag §4.14 costs on a PC without a graphics card. Use when a task belongs to stage S10 or S13; when planning which techniques a stage builds or leaves out; when the human asks whether their PC can run a technique, or why the app is slow with one; when code for the graph, search tools for a model, a code index or a training project is about to be written; or when DECISIONS.md has no line for a technique of a finished stage. Not for measuring (rag-eval) or for installing parsers, indexes and OCR (rag-setup).
 ---
 
 # rag-techniques
@@ -34,6 +34,7 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 
 | Technique | Section | Stage | Expect |
 |---|---|---|---|
+| Layout analysis and OCR of scans and photographs | §4.2 | S1 | Light, built in; 3 to 20 seconds a scanned page on a processor, nothing for other pages |
 | Structure-based, fixed-length, semantic chunking; tables as chunks | §4.5 | S2 | Light |
 | Parent and child; chunk quality | §4.5 | S7 | Light |
 | Contextual retrieval; summary tree (RAPTOR) | §4.5 | S7 | Heavy for large collections: every chunk goes through a model |
@@ -48,14 +49,13 @@ made before any measurement; the project corrects them in `DECISIONS.md`. The se
 | Reranking by a chat model or a multi-vector model | §4.8 | S6 | Heavy |
 | Follow-up rewriting, splitting, several wordings, HyDE, filters | §4.7 | S8 | Light, one model call each |
 | Routing | §4.7 | S8 | Light |
-| Table query; whole document (CAG) | §4.7 | S10 | Light; the second needs a long context |
+| Table query; whole document (CAG) | §4.7 | S8 | Light, built in; the second needs a long context |
 | Whole document with its state saved to disk (KV cache) | §4.7 | S10 | Light; much disk space. Measured with a 0.5B model and 4,000 tokens on a processor: 21 seconds before the first word without it, about 1 with it, 48 MB |
 | Knowledge graph with typed steps; community summaries (GraphRAG) | §4.6, §4.7 | S10 | Heavy to build: every chunk goes through a model |
 | Context compression, conflicts, balance | §4.8 | S9 | Light |
 | Claim check; correction loop (CRAG) | §4.9 | S9 | Light |
 | Web supplement (CRAG web search) | §4.9 | S10 | Light; the question leaves the PC. A search service, often paid beyond a small quota |
 | Agentic search | §4.9 | S10 | Heavy: several model calls per question; a model that calls tools reliably |
-| Layout analysis and OCR | §4.2 | S10 | Light for a few pages; 3 to 20 seconds a page measured on a processor |
 | Picture and chart descriptions; document-reading model | §4.2 | S10 | Heavy; a vision model |
 | Answer cache; two indexes together | §4.10, §4.8 | S11, S12 | Light; the second needs a server |
 | Replicas, partitions, sharding | §1 | S12 | Several servers to keep running |
@@ -198,7 +198,7 @@ went wrong, what this part would change, what it costs, and its own recommendati
 | Part | The sign | What the agent proposes |
 |---|---|---|
 | RAGAS | `Evaluation: yes`, the fixed numbers are good, and answers still feel wrong; a strong judge model is there | A second opinion during development |
-| Saved document state, when it was not chosen at the start (`rag-setup` §11, number 11) | The person asks about the same picked document again after restarts, and reading it takes longer than the recorded wait | "This document need not be read again tomorrow. Its contents then stay on this PC's disk." |
+| Saved document state, when it was not chosen at the start (`rag-setup` §11, number 8) | The person asks about the same picked document again after restarts, and reading it takes longer than the recorded wait | "This document need not be read again tomorrow. Its contents then stay on this PC's disk." |
 | Replicas, partitions, sharding | A server app, and search is measured too slow on one server | The smallest step of §9 |
 
 Which document is read whole is never guessed: the person picks it on the screen ("answer from this document only"). If it does not

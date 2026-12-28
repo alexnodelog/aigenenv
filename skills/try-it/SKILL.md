@@ -9,9 +9,9 @@ Only the human says whether the product is what they wanted. This session runs t
 asks, and records; it fixes nothing and judges nothing for the human.
 
 What is tried is the source at the reviewed commit, on the human's own computer, with test
-configuration. The installer a release builds is not tried here, and every record says so.
+configuration. The installer a release builds is not tried here, and every record says so: CI installs it before it is published.
 
-The human starts the app, with one line in their own terminal window. An app the coding agent
+The human starts the app, from the "AIGenEnv" desktop icon. An app the coding agent
 starts runs inside the fence: on Linux no browser outside reaches it, and it ends with the
 command that started it. So the app runs as the human, outside the fence, as it will after a
 release. What stays inside is installing its libraries, which runs other people's code.
@@ -75,26 +75,28 @@ You should see: <the result the example states>
    - `ERROR: already there: …` → a copy left by an earlier try-it. In a round left unfinished,
      keep it and go to step 2. Otherwise say so and ask the human before removing it (§6).
    - Anything else → step 5.
-2. Give the human this line, with the repository's absolute path, and say where to paste it: a
-   new terminal window (PowerShell on Windows, Terminal elsewhere), not this chat.
+2. Tell the human to open the "AIGenEnv" icon on their desktop and pick `만든 앱 써 보기`: a
+   window opens and the app starts. Only when they have no such icon, give them this line
+   instead, with the repository's absolute path, and say where to paste it: a new terminal
+   window (PowerShell on Windows, Terminal elsewhere), not this chat.
 
    ```
    uv run "<repository>/.aigenenv/scripts/try_app.py" run <12 characters of R>
    ```
 
    Then what they will see: the app's messages in that window, and the app itself at `Open`.
-   Ctrl+C in that window, or closing it, stops the app. The same line starts it again.
+   Ctrl+C in that window, or closing it, stops the app. The same way starts it again.
 3. Tell them to type only made-up data. What the app keeps in the copy is deleted at the end.
    A desktop app on Windows or macOS may also write to its usual data folder: name that folder
    from the code at R, so that they can empty it before they use the released app.
 4. Ask whether the app appeared. On resuming a round, ask whether it is still running; if not,
-   the same line starts it.
+   the same way starts it.
 5. If it did not start, read the end of `<copy>/.try-it/log.txt` and what the human saw, quote
    the one line that matters, and ask (§5 format), suggesting the option the line points to:
    - A. The run instructions are wrong (`## Run` in `.aigenenv/entry.md`) — the human fixes
      them with `project-setup`, then try-it starts again.
    - B. This computer is missing something, or another program holds the port — the human fixes
-     it, then runs the line again.
+     it, then starts the app again.
    - C. The app itself fails to start — record the first item of the round as
      `odd: the app does not start (<that line>) → fix task`, every other item as
      `not tried — the app did not start → pending`, and go to §6.
@@ -157,4 +159,7 @@ leftover found on resuming — so no app or copy is left behind unrecorded.
 5. Otherwise — no `fix task` or `PRD` item, but some `not tried → pending` → stay `trying`; `## Next`:
    `Continue try-it: <requirement ids>`.
 6. Commit `state.md` and `known-issues.md` (handoff §6), and tell the human the next step as
-   `## Next` states it.
+   `## Next` states it. When it is `discover` or `orchestrate`, do not send the human away: say
+   in one sentence that what they found is now being fixed, and go on with that skill in this
+   session. It asks for the approvals it needs. After the fixes and the review, try-it runs
+   again and asks only about what changed.

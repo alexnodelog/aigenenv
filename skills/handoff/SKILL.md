@@ -98,7 +98,7 @@ Human:
 - YYYY-MM-DD <what landed> @ <full SHA>; verified by <checks or verdict>
 - YYYY-MM-DD task <id> done: approved @ <full SHA>, merged @ <full SHA>; check: <verdict stands | re-review: verdict>
 - YYYY-MM-DD acceptance passed @ <full SHA>; deferred: <requirement ids | none>
-- YYYY-MM-DD released v<version> @ <full SHA>; installer tried on <OS>; not tried on <OS | none>
+- YYYY-MM-DD released v<version> @ <full SHA>; installer tried by CI on <OS list | no installer>
 ```
 
 - `## Next` is always first and always one action. A list of next steps is a plan, and plans
@@ -199,6 +199,8 @@ At the start of Standard work, or whenever §6.1 fails:
    changes.
 2. Report every difference to the human. Change nothing — not `state.md`, not the tree.
    Uncommitted changes stay exactly as they are.
+   One difference is expected and needs no question: the set-up command of `project-setup`
+   has just run (its §8 says when).
 3. Approvals and the human's answers are never reconstructed from git history or file
    contents. A missing one is asked for again.
 4. Update `state.md` only after the human has decided, and record the decision under

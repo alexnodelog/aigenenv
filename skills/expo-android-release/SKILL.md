@@ -421,8 +421,8 @@ Upgrade flow (rule §6), from the second release on:
      2. `gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md`, with `--prerelease` for `v0.0.z`.
      3. `gh release upload "$TAG" <apk> SHA256SUMS`.
      4. `gh release download "$TAG" -D check && (cd check && sha256sum -c SHA256SUMS)`.
+     5. `gh release edit "$TAG" --draft=false`.
 
-     It stops at the draft: the human publishes it (§8).
      The AAB stays a workflow artifact and never goes on the release. Only this job gets
      `contents: write`.
 
@@ -433,7 +433,6 @@ Upgrade flow (rule §6), from the second release on:
 3. Tag locally and confirm that
    `git describe --exact-match --match 'v<version>' <approved SHA>` prints `v<version>` before
    pushing.
-4. The human tries the APK from the draft on their own phone, or on the emulator, and
-   publishes: skill `ci-setup` §10.
+4. After it is published: skill `ci-setup` §10.
 5. Store release: the human uploads the AAB to Google Play. A new personal Play account
    first runs the closed test the account requires.

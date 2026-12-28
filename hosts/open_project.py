@@ -8,6 +8,7 @@ It asks nothing. The choice is made with the project, and set_up_project.py's --
 import sys
 from pathlib import Path
 
+import new_version
 import pc
 import start
 import window
@@ -31,7 +32,11 @@ def main(arguments: list[str]) -> int:
     if len(arguments) != 1:
         print(__doc__)
         return 2
-    return (window if in_vscode(arguments[0]) else start).main(arguments)
+    if not in_vscode(arguments[0]):
+        return start.main(arguments)  # it tells of a new version itself
+    if sys.stdin.isatty():
+        new_version.remind()
+    return window.main(arguments)
 
 
 if __name__ == "__main__":

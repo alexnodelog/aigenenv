@@ -335,9 +335,8 @@ Checks on the signed files, before the smoke flow:
 - Version tag: all of the above → `pnpm build`, unsigned → the signing job of §5.2 → the
   checks of §5.3 → every flow in `maestro/flows/`, then the upgrade flow in
   `maestro/upgrade/` (§6), on an emulator with the signed APK →
-  draft GitHub Release with the APK and its checksum, and the AAB as a workflow artifact. The
-  draft is made only if every step passes; the human tries its APK and publishes it
-  (`rules/module-deployment.md` §5.4).
+  GitHub Release with the APK and its checksum, and the AAB as a workflow artifact. It is
+  published only if every step passes (`rules/module-deployment.md` §5.4).
 - The encoded keystore is set only on the step that decodes it, and the passwords only on
   the signing step; no other job or step can read them.
 

@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 import fence
+import new_version
 import pc
 from set_up_project import HOSTS, as_text, load_project
 
-NOT_ISOLATED = """이 PC에서는 격리를 켤 수 없어 비격리 모드로 씁니다.
+NOT_ISOLATED = """격리 없이 여는 프로젝트입니다(비격리 모드).
 - 에이전트가 실행하는 명령마다 승인 창이 뜹니다. 무엇을 하는 명령인지 읽고 승인하세요.
 - 저장소 밖 파일을 지우거나 고치는 명령은 거절하세요. git으로 되돌릴 수 없습니다.
 - 서브에이전트도 명령마다 멈추므로 느립니다.
@@ -29,7 +30,7 @@ def find_program(name: str) -> str:
     folders = [str(pc.AGENT_PROGRAMS), str(own), os.environ.get("PATH", "")]
     found = shutil.which(name, path=os.pathsep.join(folders))
     if not found:
-        raise pc.SetupError(f"{name}이(가) 설치되어 있지 않습니다. 설치 스크립트를 다시 실행해 이 에이전트를 고르세요.")
+        raise pc.SetupError(f"{name}이(가) 설치되어 있지 않습니다. 설치 스크립트를 실행해 이 에이전트를 고르거나, 격리 없이 쓰려면 이 에이전트를 직접 설치하세요.")
     return found
 
 
@@ -99,6 +100,8 @@ def main(arguments: list[str]) -> int:
         if sys.stdin.isatty():
             input("Enter를 누르면 닫힙니다.")
         return 1
+    if sys.stdin.isatty():
+        new_version.remind()
     if not project.isolated:
         print(NOT_ISOLATED)
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")

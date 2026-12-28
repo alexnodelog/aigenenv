@@ -52,6 +52,7 @@ check "change back" no_failure_in_log
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && say "- OK coding agents, changed back" || { say "- **FAIL** coding agents, changed back"; failures="$failures, changed back"; }
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
+check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
 check "uninstall: programs" test ! -e /opt/aigenenv
 check "uninstall: managed settings" test ! -e /etc/codex/requirements.toml
 

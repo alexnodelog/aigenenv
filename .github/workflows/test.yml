@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main, claude/agents-check]
+    branches: [main, claude/onoff-test]
   pull_request:
 
 permissions: {}
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os: [ubuntu-24.04, windows-2025, windows-11-arm, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:

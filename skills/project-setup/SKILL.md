@@ -34,9 +34,17 @@ A project is ready for work when `project.json` names an archetype or an own rul
 1. Ask, one question at a time: the folder, and the coding agent. On Windows the folder is
    beside AIGenEnv, such as `C:\projects\<name>`, never under `C:\Users`: the fence's account
    cannot open the user's folder.
-2. Ask where AIGenEnv is. If the human does not have it, or a tool is missing, they run the
-   install script first; its line is in the README of the AIGenEnv repository. Install
-   nothing from here.
+2. Ask where AIGenEnv is. If the human does not have it, explain the two ways and let them
+   choose. Install nothing from here.
+   - **With the fence**, suggested: they run the install script; its line is in the README of
+     the AIGenEnv repository. It installs what is missing, and asks once for administrator
+     rights. The agent's commands then run closed off from the rest of the PC.
+   - **Without it**, when they may not or do not want to install that: Git, uv and the coding
+     agent are enough. All rules and skills work, but nothing except the human's yes to each
+     command protects the PC. In a terminal window, in the folder that will hold both AIGenEnv
+     and the projects: `git clone https://github.com/alexnodelog/aigenenv AIGenEnv`. The line
+     in step 3 then ends with `--not-isolated`. Moving to the fence later is the install script,
+     and the same line without `--not-isolated`.
 3. Show the command for a terminal window, with the paths filled in:
    `uv run --no-project "<AIGenEnv>/hosts/set_up_project.py" "<folder>" --agent <claude | opencode | codex | copilot | antigravity>`
 4. Say what follows: it lists every file it will write and asks once; it makes a shortcut
@@ -160,7 +168,7 @@ fail until the first task has made the project's configuration files; the first 
 Then `uv run .aigenenv/scripts/build_entry.py`, and commit `.aigenenv/entry.md`, the entry
 file and `DECISIONS.md` together: `docs(decisions): add ADR-NNNN <archetype>`.
 
-Set `state.md` `## Next` with skill `handoff` to `Start orchestrate in a new session`, with
+Set `state.md` `## Next` with skill `handoff` to `Run project-setup §8, then orchestrate`, with
 `Waiting on: the human runs the set-up command`. Then show the human the command: the first
 line in `.aigenenv/setup-command.local.md`, with `--archetype <name>` and, if any,
 `--modules <a,b>` added. For an own rule, `--own-rule <project>` instead of both. Say:
@@ -200,7 +208,7 @@ closing the coding agent:
 | The human wants | Added to the line |
 |---|---|
 | Another coding agent | `--agent <name>` |
-| The newest rules and skills | nothing; first, in the AIGenEnv folder, `git pull --ff-only` |
+| The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that every shell command will then need their yes |
 
@@ -214,7 +222,11 @@ unexplained. Uncommitted work is the human's to keep or drop. Then do what `stat
 
 ## 8. After the command
 
-In the session that starts after it, before any other work:
+In the session that starts after it, before any other work. `state.md` is one step behind
+here: it still waits for the command, and the command made a commit of its own. When
+`.aigenenv/project.json` holds what the command was to set, and that commit is the only
+difference between `state.md` and git, tell the human that the command took effect, correct
+`state.md` and go on. With any other difference, stop and ask, as skill `handoff` says.
 
 1. `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`, and the archetype's rule is
    in this session's context: name its first heading.

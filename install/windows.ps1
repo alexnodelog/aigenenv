@@ -604,8 +604,8 @@ function Assert-Pc([string[]]$Chosen) {
     # Windows' own sandbox came with an update. The same numbers are in hosts/fence.py.
     $needed = @{ 26100 = 9278; 26200 = 9278; 26300 = 9550; 28000 = 2804 }[$build]
     $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
-    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot' })) {
-        throw "Codex와 Copilot의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 두 에이전트를 빼고 설치하세요."
+    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' })) {
+        throw "Codex, Copilot, Antigravity의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 이 에이전트들을 빼고 설치하세요."
     }
     if ($Folder.StartsWith((Split-Path $env:USERPROFILE), [StringComparison]::OrdinalIgnoreCase)) { throw 'AIGenEnv와 프로젝트는 C:\Users 아래에 둘 수 없습니다. 예: C:\projects' }
     if (($Chosen | Where-Object { $_ -in 'claude', 'opencode' }) -and (Get-Service seclogon).StartType -eq 'Disabled') {
@@ -661,6 +661,13 @@ function Start-Install {
     Show-Results $rows $results $Chosen $here
 }
 
+function New-MenuShortcut([string]$Here) {
+    # This window does not have the variables of a uv installed a moment ago. The icon runs the Python that uv finds.
+    $env:UV_PYTHON_INSTALL_DIR = "$Programs\python"
+    try { Invoke-Native "$Bin\uv.exe" @('run', '--no-project', "$Here\hosts\menu.py", '--make-shortcut'); return $true }
+    catch { return $false }
+}
+
 function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
     $failed = @($Rows | Where-Object { -not $_.present -and -not ($Results[$_.id] -and $Results[$_.id].ok) })
     $warnings = @($failed | ForEach-Object { "$($_.name): $(if ($Results[$_.id]) { $Results[$_.id].message } else { '실행되지 않음' }) (매뉴얼 $($_.manual))" })
@@ -682,13 +689,19 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
     Write-Log (@("$(Get-Date -Format s) install/windows.ps1 $Release scope=$Scope agents=$($Chosen -join ',')") + ($warnings | ForEach-Object { "! $_" }) + $table)
     if ($failed) { Write-Host "`n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다."; return }
     Write-Host "`n다음에 할 일" -ForegroundColor Cyan
-    Write-Host '1. 이 창은 그대로 두고, PowerShell 일반 창(관리자 아님)을 새로 엽니다. 이 창에서는 방금 설치한 명령이 아직 실행되지 않습니다.'
-    Write-Host '2. 아래 줄을 복사해 새 창에 붙여 넣고, my-app을 만들 프로젝트 이름으로 바꿔 실행합니다. 실행이 끝나면 두 창 모두 닫아도 됩니다.'
-    Write-Host "   uv run --no-project `"$Here\hosts\set_up_project.py`" `"$Folder\my-app`" --agent $($Chosen[0])"
-    if ($Chosen.Count -gt 1) {
-        Write-Host "   이 줄은 $($Chosen[0])로 시작합니다. 다른 에이전트로 시작하려면 --agent 뒤를 바꿉니다: $(@($Chosen)[1..($Chosen.Count - 1)] -join ', '). 나중에도 언제든 바꿀 수 있습니다."
+    if (New-MenuShortcut $Here) {
+        Write-Host '1. 바탕 화면의 "AIGenEnv" 바로가기를 두 번 누르고 "새 프로젝트 만들기"를 고릅니다. 코딩 에이전트를 바꿀 때도 이 바로가기를 씁니다.'
+        Write-Host '2. 프로젝트를 만들면 그 프로젝트의 바로가기가 따로 생깁니다. 그것으로 열고, 처음 한 번 에이전트에 로그인합니다.'
+        Write-Host '이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다. 이 창은 닫아도 됩니다.'
+        if (-not $Source -and -not $Yes) {
+            # Through Explorer: a program it starts has the new Path. This window does not.
+            Write-Host "`n메뉴를 엽니다."
+            & explorer.exe (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')
+        }
+        return
     }
-    Write-Host '3. 바탕 화면에 생긴 바로가기로 열고, 처음 한 번 에이전트에 로그인합니다.'
+    Write-Host '바탕 화면에 바로가기를 만들지 못했습니다. PowerShell 일반 창(관리자 아님)을 새로 열고 아래 줄을 붙여 넣으면 같은 메뉴가 열립니다.'
+    Write-Host "uv run --no-project `"$Here\hosts\menu.py`""
 }
 
 function Start-Uninstall {
@@ -702,6 +715,8 @@ function Start-Uninstall {
     if ($left) { Write-Host "- winget으로 설치한 프로그램: $($left -join ', ')" }
     if (-not $Yes -and (Read-Host "`n지울까요? (y/n)") -ne 'y') { return }
     Start-Elevated 'uninstall' @() @() | Out-Null
+    $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk'
+    if (Test-Path -LiteralPath $icon) { Remove-Item -LiteralPath $icon }
     Write-Host '지웠습니다. 에이전트 설정을 되돌리려면 이름 끝이 .before-aigenenv인 파일을 원래 이름으로 바꾸세요.'
     if (Test-Path "$env:USERPROFILE\.claude\settings.json") {
         Write-Host '특히 Claude Code는 설정을 되돌리기 전까지 명령을 실행하지 못합니다: ' -NoNewline

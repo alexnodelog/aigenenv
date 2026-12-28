@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import fence
+import new_version
 import pc
 import shortcut
 from build_entry import entry_files
@@ -51,7 +52,9 @@ TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
 REFERENCE = ".aigenenv/cache/reference"
 UV_LINES = 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n'
-IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
+# Claude Code's own file for one PC, and what it was before AIGenEnv.
+IGNORED = ["/.claude/settings.local.json*",
+           ".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
            "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage",
            "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
 IGNORE_START, IGNORE_END = "# AIGenEnv: made on each PC", "# AIGenEnv: end"
@@ -170,12 +173,22 @@ def tier_table(project: pc.Project, previous: str) -> str:
     return (pc.AIGENENV / "hosts" / project.agent / "model-tiers.md").read_text(encoding="utf-8")
 
 
-def copied_files(project: pc.Project) -> dict[str, str]:
-    """Rules, skills and scripts, as they are in AIGenEnv."""
-    host = HOSTS[project.agent]
+def skills_for(project: pc.Project) -> list[str]:
     names = [*COMMON_SKILLS, *SKILLS_FOR.get(project.archetype, ())]
     for module in project.modules:
         names += SKILLS_FOR.get(module.removeprefix("module-"), ())
+    return names
+
+
+def used_from_aigenenv(project: pc.Project) -> list[str]:
+    """What of AIGenEnv concerns this project. A folder ends in a slash."""
+    return [*project.rules, *(f"skills/{name}/" for name in [*skills_for(project), "project-setup"]), "agents/", "scripts/", "hosts/", "install/"]
+
+
+def copied_files(project: pc.Project) -> dict[str, str]:
+    """Rules, skills and scripts, as they are in AIGenEnv."""
+    host = HOSTS[project.agent]
+    names = skills_for(project)
     sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
                for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*"))
                if file.is_file() and file.parent.name != "__pycache__"}
@@ -187,6 +200,7 @@ def copied_files(project: pc.Project) -> dict[str, str]:
 def command_file(project: pc.Project) -> str:
     """The skill project-setup shows these to the human; a fenced session cannot find AIGenEnv by itself."""
     script = Path(__file__).resolve().as_posix()
+    mode = "" if project.isolated else " --not-isolated"
     if pc.WINDOWS:
         install = (f"$s = '{pc.AIGENENV}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\")))"
                    f" -Source $s -Agents {project.agent} -Tools <tools>")
@@ -195,7 +209,7 @@ def command_file(project: pc.Project) -> str:
         install = f'bash "{pc.AIGENENV}/install/{name}" --source "{pc.AIGENENV}" --agents {project.agent} --tools <tools>'
     return f"""# Set up, switch or update this project
 
-uv run --no-project "{script}" "{project.repo.as_posix()}"
+uv run --no-project "{script}" "{project.repo.as_posix()}"{mode}
 
 # Install more tools on this PC
 
@@ -217,6 +231,10 @@ def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
     host = HOSTS[project.agent]
     files = {TIERS: tiers, COMMAND: command_file(project), **reference_files(project)}
     files |= {name: as_text(value) for name, value in host.files(project).items()}
+    if not project.isolated:
+        # The install script gives every agent of the PC this skill. Without the script it comes with the project.
+        files |= {f"{host.SKILLS}/project-setup/{file.name}": file.read_text(encoding="utf-8")
+                  for file in sorted((pc.AIGENENV / "skills" / "project-setup").glob("*.md"))}
     if host.MODEL_PER_FILE:
         for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
             for definition in per_tier(read_definition(source), read_tiers(tiers)):
@@ -506,10 +524,13 @@ def confirm(plan: Plan) -> bool:
             return answer == "y"
 
 
-def run(arguments: argparse.Namespace) -> None:
+def run(arguments: argparse.Namespace) -> bool:
+    """Whether the project is ready."""
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
+    if not arguments.yes:
+        new_version.offer(used_from_aigenenv(project))
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -523,7 +544,7 @@ def run(arguments: argparse.Namespace) -> None:
         print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
     if not arguments.yes and not confirm(plan):
         print("아무것도 바꾸지 않았습니다.")
-        return
+        return False
     repo.mkdir(parents=True, exist_ok=True)
     if not (repo / ".git").exists():
         git(repo, "init", "--quiet", "--initial-branch=main")
@@ -533,9 +554,12 @@ def run(arguments: argparse.Namespace) -> None:
     log(plan)
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
+        if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
+            print(f"메뉴: {shortcut.make_menu()}")
     print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
     if project.place == "vscode":
         print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
+    return True
 
 
 def parse(arguments: list[str]) -> argparse.Namespace:

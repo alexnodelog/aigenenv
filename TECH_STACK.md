@@ -260,8 +260,8 @@ Rules, skills and agent roles all work as in isolated mode.
 | Claude Code | Own sandbox (bubblewrap; Seatbelt on macOS) | Own shell wrapper in place of Git Bash, running each command in `srt` (sandbox-runtime, Apache-2.0). PowerShell tool off |
 | OpenCode | Own plugin that runs each shell command in `srt` | The same shell wrapper |
 | Codex | Own sandbox, only the permission profile `aigenenv` allowed by the managed requirements file | Own MXC sandbox (Microsoft Execution Containers), same profile rule |
-| Copilot | Own sandbox, forced on by the managed settings file | Own MXC sandbox, same managed settings |
-| Antigravity | Own sandbox, turned on by settings, plus a project hook that refuses to leave it | The same |
+| Copilot | Own sandbox, turned on by the start command, or for the whole PC where the agents work only in projects | Own MXC sandbox, the same |
+| Antigravity | Own sandbox, turned on by the start command, or for the whole PC where the agents work only in projects, plus a project hook that refuses to leave it | The same |
 
 | Alternative | When |
 |---|---|
@@ -273,7 +273,7 @@ Rules, skills and agent roles all work as in isolated mode.
 | Running with the fence off or unavailable, other than in non-isolated mode; skipping approvals | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
 | A mode in which a model decides what is allowed (Claude Code and Antigravity auto mode, Codex `auto_review`), relied on for any requirement above | The answer can differ each time |
 | Codex's own modes (`:workspace`, `:read-only`, full access) | They let shell commands read the user's folder, and the VS Code panel starts in one of them |
-| Copilot's `Local` mode in VS Code | The managed settings do not force the sandbox there |
+| Copilot's and Antigravity's VS Code panels in a project | They take no sandbox settings from a project. They work only where the human chose that the agents work only in projects; otherwise a hook refuses their commands. Copilot's `Local` mode runs no administrator's hook, so `set_up_project.py` turns VS Code's own chat off (`chat.disableAIFeatures`), or the managed settings turn `Local` off |
 | WSL2 on Windows | A second OS, disk and toolchain to look after, and Windows apps could be run only as Linux builds |
 | `srt` around the whole agent process | On Windows it gives the program no console, so there is no chat; everywhere the agent's login ends up inside the fence with the commands |
 | MXC process container around Git Bash | Git Bash cannot start in it (`0xC0000142`); no setting changes that |
@@ -293,8 +293,8 @@ The version of `srt` that passed is 0.0.84.
 | Claude Code | 2.1.354 | Passed | Fence passed | Passed |
 | OpenCode | 2.6.6 | Passed | Fence passed | Not supported; terminal only |
 | Codex | 0.179.0 | Passed | Fence passed | Passed, only with the managed requirements file |
-| Copilot | 1.0.129 | Passed | Fence passed | Passed, only when the panel runs as `Copilot` |
-| Antigravity | 1.6.3 | Passed, with the hook | Hook and deny rules only; the fence is not tested | Passed, with the hook |
+| Copilot | 1.0.129 | Passed | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
+| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
 
 - Tested 2026-12-22 to 24, on Windows 11 Pro 26H2.
 - **Linux: "fence tested, real model not yet tested".** The Linux run used a stand-in model
@@ -966,9 +966,9 @@ and an ADR.
 | ODT | Project code: `zipfile` and lxml | — | odfpy — no release since 2020 |
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
-| Conversion of many formats by one tool | — | Docling (MIT), by ADR: in development to compare with, or in the app | A hosted conversion or OCR API |
+| Documents to blocks | Our own readers on the libraries above (skill `rag-documents`) | Docling (MIT), by ADR, only when the human names it | A hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
-| Page layout | PaddlePaddle's own PP-DocLayoutV3 ONNX model | A later version, once its reading order is checked on two-column pages | — |
+| Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse beside it | A search server |
 | Keyword index — server | PostgreSQL `tsvector`, `simple` configuration, over the same analysed words | pg_textsearch on a self-run server; lakebase_text on Neon; self-run OpenSearch (Apache-2.0) when PostgreSQL is measured too slow | pg_search (AGPL) |
@@ -1012,6 +1012,79 @@ no HWP or HWPX; blocks of a DOCX had no position. RAGAS 0.4.4: 627 MB, 94 packag
 connects to t.explodinggradients.com unless `RAGAS_DO_NOT_TRACK=true`. Both were Prohibited before; the reasons were size and
 dependencies, not licence, so they are now a choice.
 
+**Our readers against Docling, 26 December 2026, Linux, 4 cores, no graphics card.** Public Korean documents that exist as HWP or HWPX and as Hancom's
+PDF, so the HWP file says what is right: seven real documents (a 35-page work plan, a 74-page project proposal, a press release with 26 tables, an
+annual report, exam papers in two columns, a one-page form) and two made from their tables with no or few lines. Docling 2.159.2 with its Defaults, OCR off.
+
+| | First skill code | Docling | Skill `rag-documents` |
+|---|---|---|---|
+| Pairs of neighbouring table cells found, of 7,985 | 66% (of the documents tried) | 79% | 95% |
+| Pairs given that are right | 98% | 89% | 98% |
+| Paragraphs whole, in one block, of 1,264 | 52% (as above) | 69% | 95% |
+| Boxes to tick in a form, of 180, with the right state | — | Joined to other words in part, no table | 180 |
+| Time | — | 492 s | 47 s |
+| Ten pages as slightly turned, noisy scans, same Korean OCR model: exact pairs of 1,303 | — | 661 | 1,074; now 1,200 of 1,279 (below) |
+| "△" (minus) kept on three scanned pages, of 119 | — | 13 | 109; now 409 of 421 on eleven |
+
+- Tuned on the plan, the press release and the annual report; the proposal and the exam papers were looked at less, and one exam paper came
+  at the end: 99.5% of its paragraphs whole, Docling 78%. No document was read by a person cell by cell.
+- DOCX, XLSX, PPTX: one made-up file each. Same tables from both; Docling had no footer, speaker notes, comments, chart figures or number formats.
+- Left out of the sums: a maths paper whose PDF fonts give wrong letters (both read nonsense) and two forms whose HWP holds invisible or hidden cells.
+- The comparison also found two faults in our HWP reader, now mended: form fields (tick boxes) and boxed words in a sentence were missing.
+- Not tried: stamps over text, Docling's larger models.
+
+**Scanned tables, second round, 27 December 2026, same PC.** 62 pages of the same documents, turned by up to 0.8 degrees, blurred, with noise and JPEG loss.
+Correct: what the PDF reader takes from the original. A pair counts only when both cells are right letter for letter.
+
+| Pages | Before | After | Text after |
+|---|---|---|---|
+| 25 used while mending: pairs of 2,984 | 76% | 91% | 95% |
+| 13 and 12 looked at later: pairs of 2,616 | 58% | 81% | 92% |
+| 12 measured last, when the work was done: pairs of 1,357 | 31% | 83% | 95% |
+
+- Largest faults found: a page with a shaded table was tilted by up to 1.8 degrees; thin grey lines were not seen; letters
+  set far apart came out in the wrong order; text of two cells ran together; "-", ticks and single letters were passed over.
+- The angle is now the one at which the rows of ink part most sharply: right to 0.02 degrees on all 50 pages checked. Time per page did not grow.
+- Tried without gain: widening narrow letters before reading. Phone photos (below) stay as they were: 92% of the text, 72% of the pairs.
+- OCR as part of every app: about 0.45 GB (OpenCV 173 MB, ONNX Runtime 74, RapidOCR 32, models 175), loaded in 2 to 3 seconds with 0.4 GB of memory, only for a page that needs it.
+
+**Photographed pages and handwriting, 26 December 2026, same PC.** Photos: Real5-OmniDocBench of PaddlePaddle (Apache-2.0), six pages each taken by
+phone curved, aslant and in bad light; English, because no Korean set with a free licence and correct answers was found. Korean: two pages of a printed booklet and three handwritten
+notes of Korean_Handwritten_Notes_Dataset by HumynLabs (CC-BY-4.0), compared by eye or with a transcript made here. Used for measuring only; no file is in the repository.
+
+| | Reader for scans | With `photo.py` |
+|---|---|---|
+| 15 upright photos: three-character pieces of the text found, of 26,631 | 83% | 93% |
+| The same: pairs of neighbouring table cells, of 2,013 | 28% | 70% |
+| Of these, bad light alone, of 671 | 27% | 51% |
+| Korean booklet page with a two-column table | No table, columns run together | Table with all rows |
+
+- Three photos of a page on its side: turned rightly, 87% of the text, 18% of the table pairs. Worst cases: crumpled paper in hard shadow, a check list with nearly empty cells.
+- Photo or scan was told rightly for all 27 photos and 61 pages of documents. Whether a page is upright is read from OCR itself: PP-LCNet_x1_0_doc_ori, the ready model for
+  this, called pages on their side upside down and turned pages with little text wrongly, so it is not used.
+- UVDoc_grid_v1_onnx (PaddlePaddle, Apache-2.0, 32 MB, commit 5bc4999) gives the grid, so the photo is pulled flat at full size; UVDoc_onnx gives a finished small picture.
+- RapidOCR's own check of each line for "upside down" is off: it turned right lines over. With that and a better test for drawn lines, the scans above went from 1,011 to 1,074.
+- Handwriting, letters wrong in three short notes: OCR 25, 64 and 28%; PaddleOCR-VL-1.6 (0.9B, Apache-2.0) through llama-server 25, 45 and 19%, at 6 to 8 minutes a
+  page while other work ran on the PC; Qwen3-VL 2B invented text. So OCR stays the Default and the document-reading model a choice. Not tried with a graphics card.
+
+**Searching before indexing is done, 27 December 2026, Linux, 4 cores, no graphics card.** 720 pages of 32 public Korean documents
+with 114 questions (`yjoonjang/markers_bm`), and 30 of these questions rewritten by the agent in everyday words that the documents do not use.
+Qwen3-Embedding-0.6B (Q8), Kiwi with FTS5, fusion constant 60. A question counts when its one marked page is among the first 8; no
+reranker unless named. Preparing: words 6 seconds, vectors 820; reading the files not counted.
+
+| Share of the questions, % | As asked | Everyday words |
+|---|---|---|
+| Keywords only; vectors only; both | 100; 92; 97 | 53; 57; 70 |
+| Only finished documents can be found, 10, 30, 50, 80% done | 10, 30, 50, 78 | 8, 23, 35, 55 |
+| Keywords for all, plain fusion with the vectors there are | 89, 41, 53, 80 | 29, 29, 37, 55 |
+| The same, a passage without a vector counts its keyword rank twice | 100, 99, 99, 98 | 55, 58, 62, 65 |
+| Keywords, with search words added by Qwen3-4B (6 seconds a question) | — | 67 |
+| Both, added words, bge-reranker-v2-m3 (Q4) over 30 pages (20 for "as asked", 15 questions); 16 to 21 seconds a question | 100 | 73 |
+| Vectors of the first 150 characters of each page only (139 seconds), with keywords | 82 | 67 |
+| 30% of the vectors, bge-reranker-v2-m3 over 30 pages, before and after: only finished documents; plain fusion; keyword rank twice | — | 13 to 17; 17 to 67; 60 to 67 |
+| Contextual retrieval, Qwen3-4B, 120 easily confused pages, both searches, without and with it; 40 to 70 seconds a page | 100; 100 (42 questions) | 73; 70 |
+| Agentic search, Qwen3-4B, up to 4 rounds of 4 pages, against the basic search with 4 and with 8 pages; about 64 seconds a question; it stopped after one search in 29 of 30 | — | 67; 67, 70 |
+
 **Why the model left the app.** An earlier version of this module ran llama-cpp-python in a
 child process of the search app. With the model app of §7.3, one copy of a multi-gigabyte
 model serves the search app, the document app and a coding agent; the search app needs no C
@@ -1040,7 +1113,7 @@ Share of the text found, in six-character pieces, against the text inside the HW
 | Distribution files | Refused | Refused | Read | Converted |
 | HWP 3 | Refused | Refused | Refused | Converted |
 
-- The reader in skill `rag-setup` §5, built on python-hwpx, then read 304 files (HWPX and HWP 5). In every HWPX file
+- The reader `hwp.py` of skill `rag-documents`, built on python-hwpx, then read 304 files (HWPX and HWP 5). In every HWPX file
   among them it returned all the text, and it counts what it could not read.
 - rhwp-python's conversion: 16 of 17 HWP 3 files opened, the other has a password. Seven had a twin saved
   as HWP 5: 91 to 99.9% of the text by its own output. Three distribution files: 98 to 100% of what
@@ -1076,7 +1149,7 @@ pieces: 80 to 96% found at 200 dpi, 72 to 95% after tilting the page by 0.8° an
 page went from 69 to 94% of the text in the right order and the plan from 89 to 94%; the one-table form
 got slightly worse (84 to 80%). A page took 2 to 4 seconds for OCR alone and up to 18 with layout, on a
 small server processor. PP-DocLayoutV4 is newer, but its reading order could not be read from its output as
-documented, so it is not the Default. Real scans and handwriting were not tried. These models ship inside the installer or image, like the named-entity
+documented, so it is not the Default. These models ship inside the installer or image, like the named-entity
 model of §7.4: they are small, the app works on a PC with no network, and no other app's
 folder has to be found.
 
@@ -1180,7 +1253,7 @@ release: a workflow that only runs tests still executes third-party code with a 
 | SBOM | Production level: Syft over the tagged checkout, CycloneDX JSON attached to the release | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary, version and SHA-256 in `DECISIONS.md` | Betterleaks | gitleaks-action |
 | Backup encryption | age, tagged release binary, version and SHA-256 in `DECISIONS.md`; CI holds only the recipient public key | — | A passphrase or private key stored as a CI secret |
-| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by the human once its installer has been tried | — | Assets added or replaced after publish |
+| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by CI once its installer has passed on another computer | — | Assets added or replaced after publish |
 | Versioning | SemVer from Conventional Commits; the agent proposes the version, the human approves | — | semantic-release and any tool that tags or publishes on merge |
 
 **Why age for backups.** A backup job encrypts with a public key only, so neither CI nor

@@ -64,7 +64,7 @@ the thing they protect exists. They are marked **[safety]**.
 | Source code (§4.16) | tree-sitter with one grammar package per language | tree-sitter-language-pack | A parser made of regular expressions; running or importing the code to read it |
 | Documents to blocks | The readers of skill `rag-documents`, on the libraries above | A finished converter such as Docling behind `Parser`, only when the human names it (skill `rag-techniques` §8) | A hosted conversion or OCR API |
 | OCR | RapidOCR on ONNX Runtime, with PaddlePaddle's own Korean recognition model | A vision or document-reading model through `module-ai-api.md`, by an ADR its §4.5 asks for. Surya's weights are one such model, only when the purpose in `PRD.md` is personal | Surya in a project for work or income; EasyOCR and others that need PyTorch |
-| Page layout | PaddlePaddle's own PP-DocLayoutV3 ONNX model | A later version, once its reading order is checked on two-column pages | — |
+| Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index | In SQLite: FTS5 (BM25) over analysed words, plus a `trigram` index. In PostgreSQL: `tsvector`, `simple` configuration, over the same words | Learned sparse beside it. In PostgreSQL: pg_textsearch, or lakebase_text on Neon; a self-run OpenSearch when PostgreSQL is measured too slow | pg_search (AGPL); a search server on a PC |
 | Vector index | In SQLite: sqlite-vec inside the app's own file, exact version. In PostgreSQL: pgvector | In SQLite: usearch. In place of pgvector: a self-run Qdrant when PostgreSQL is measured too slow; replicas, partitions, sharding (skill `rag-techniques` §9) | A vector server on a PC; sqlite-vss; pickled index files |
@@ -84,7 +84,7 @@ Procedure: skill `rag-setup`.
 | Item | Scope |
 |---|---|
 | `PRD.md` | Which documents, in which formats; who asks; whether more than one person uses it; whether anything may leave the PC or the institution; whether institution adoption is possible (no line means no). A planner that finds another of these missing returns `BLOCKED` with a question starting `PRD:` |
-| `Evaluation:` and `Advanced:` lines in `DECISIONS.md` | The human's two choices at the start (skill `rag-setup` §11). A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section |
+| `Evaluation:`, `Advanced:`, `Search screen:` and `When ready:` lines in `DECISIONS.md` | The human's four choices at the start (skill `rag-setup` §11). A planner that finds one missing returns `BLOCKED`, `NEEDS:` naming that section |
 | A model server with the roles `answer`, `embedding`, `reranker` | Development of the pipeline needs none: tests use stand-ins. Evaluation runs need one. The human starts the model app or gives an address |
 | ONNX files: Korean recognition, page layout | From the developer's own page at a pinned commit. Not in the repository; the build fetches and checks them (§5) |
 | Evaluation documents and questions | Written by the agent, checked by the human (§4.11) |
@@ -128,7 +128,7 @@ Additions to the archetype layout. `core` stands for `application/` in `pc-app-p
 | Port | Job | Stage |
 |---|---|---|
 | `DocumentSource`, `ChangeDetector` | Read allowed documents only; say what was added, changed, moved, removed | S0, S11 |
-| `Parser`, `LayoutAnalyzer`, `OcrEngine` | A file → blocks with their positions | S0, S1, S10 |
+| `Parser`, `LayoutAnalyzer`, `OcrEngine` | A file → blocks with their positions | S0, S1 |
 | `StructureExtractor`, `ChunkingStrategy`, `ContextEnricher`, `SummaryTreeBuilder` | Blocks → chunks ready to index | S0, S2, S7 |
 | `Deduplicator`, `MetadataExtractor` | Same document, versions, fields | S2 |
 | `SparseIndex`, `VectorStore`, `MetadataStore`, `GraphStore` | Store, delete, search | S0, S3, S4, S10 |
@@ -172,9 +172,11 @@ Every rule below that a program can check has a test in §6, listed under the sa
 
 - A file still being written, and an office program's temporary or lock file, is left alone; a
   file is processed after it has been quiet for the recorded time.
-- One document is one transaction: everything is computed first, then replaces the old
-  entries. A failure at any step leaves the old entries searchable and the document listed as
-  failed.
+- Each stage of a document — its name, its words, its vectors, what an advanced technique makes of it — is one
+  transaction: computed first, then it replaces that stage's old entries. A changed document's new words and the removal of its
+  old vectors are one transaction. A failure leaves what the other stages hold searchable and the document listed as failed.
+- **Search opens in stages**, over all chosen folders: file names first, then words, then vectors, then the advanced
+  techniques. A stage finds a document as soon as it is done with it. An app that was closed continues with what is unfinished.
 - Archives (`.zip`) are opened and their files indexed with the archive's path in their position.
   The number of files, the total size and the depth have limits, checked on the bytes
   actually unpacked; an entry name is never used as a path to write to.
@@ -187,7 +189,7 @@ Every rule below that a program can check has a test in §6, listed under the sa
 - Indexing never runs on the GUI thread or inside a web request. On a server it is a command
   of the same code, started by a person or by the scheduler the ADR names.
 
-### 4.2 Parsing — S1; OCR and layout S10
+### 4.2 Parsing — S1; picture descriptions S10
 
 Procedure: skill `rag-documents`. Its readers are copied and used as they are; a document read wrongly is repaired in them, with a test.
 
@@ -212,7 +214,7 @@ Procedure: skill `rag-documents`. Its readers are copied and used as they are; a
 - **Scanned pages and image files**: layout analysis first (regions and reading order), then OCR
   per region. OCR of a whole multi-column page mixes the columns. A PDF page is scanned when it holds less text
   than the recorded amount and pictures cover more than the recorded share of it. Text the file itself holds
-  is never replaced by OCR text.
+  is never replaced by OCR text. A page photographed with a phone is made flat, upright and evenly lit before OCR, without asking the person.
 - **Diagrams, charts and photographs** (S10): a vision model describes in words what they show, and turns a
   chart into a table. The text is indexed, marked as written by a model, and points to the picture. A
   page that OCR reads badly can go to a document-reading model. Both need the ADR of §1.
@@ -356,8 +358,6 @@ Procedure: skill `rag-documents`. Its readers are copied and used as they are; a
   switches it on for that document.
   Then (procedure: skill `rag-techniques` §10) the file goes with the document, and is restored only for a person
   who may see it.
-- **Several years or versions side by side.** The person picks the documents; code pairs rows and sections and calculates every difference, the
-  model only describes them. Things whose names merely resemble each other are confirmed by the person. Procedure: skill `rag-documents` §6.
 - A question over several documents is split into sub-questions, each searched on its own. Dates,
   departments and document kinds in the question become filters. Expansion uses the dictionary,
   several wordings, or a hypothetical answer (HyDE); the text of a hypothetical answer is only
@@ -375,6 +375,7 @@ Procedure: skill `rag-documents`. Its readers are copied and used as they are; a
 Procedure: skill `rag-setup` §12.
 
 - Hybrid search runs keyword and vector search and joins them by rank (reciprocal rank fusion).
+  A passage without a vector counts its keyword rank in both lists; otherwise it sinks for being unfinished.
   Weighted scores are the Alternative. Then a cross-encoder reranks the candidates through
   `Reranker`; ordering by a chat model, or by a multi-vector model, is the Alternative.
 - **Metadata ranks too.** A profile per kind of question gives weight to date, kind, department and authority.
@@ -460,8 +461,17 @@ declines, or `PRD.md` rules out, is not built, and `DECISIONS.md` says so.
 - **Hardware profiles** (8, 16, 32 GB; with a graphics card; server) change when work runs, never
   what is built or offered: on 16 GB, model work over all chunks runs at night, only the embedding model runs during
   indexing, only the answer and
-  reranking models while answering. With a graphics card or on a server it runs at once. Analyser
-  and OCR are loaded once, at start before the window accepts a question: loading them later stops the window even from another thread.
+  reranking models while answering. With a graphics card or on a server it runs at once. The
+  analyser is loaded once, at start before the window accepts a question: loading it later stops the window even from another thread.
+  OCR and layout are loaded in the parser child, at the first page that needs them: who reads no scans never waits for them.
+- **Expected and remaining time.** After folders are chosen the app counts files and sizes, runs a few of them on this PC and shows
+  the expected time of each stage, then the time left, corrected as it goes. An advanced technique shows its own added time
+  before it starts. Work shorter than the recorded time shows a progress bar only.
+- **What is ready.** The screen names the searches that are ready and how many documents each still lacks. "Not found" while a
+  stage is unfinished says so and offers to search again when it is done. A finished stage is announced.
+- **Search screen.** Its form, and what happens when a stage is ready, are the lines `Search screen:` and `When ready:` of `DECISIONS.md`. In
+  every form permission and sending scope apply; a search that is not ready is switched off and shows the time left, in Korean as
+  "검색 준비 중", not "색인"; a result says which search found it.
 - **Heavy work is measured, not forbidden.** The app looks for a graphics card itself and shows what it found, but
   no feature is switched off, hidden or refused because there is none: the same work runs on the
   processor. Before work that puts many documents through a model, the app runs it on a small
@@ -491,14 +501,14 @@ Procedure: skill `rag-eval` (making documents and questions, what is measured, r
 | Stage | Built |
 |---|---|
 | S0 | The ports of S0 (§3), configuration, traces; the simplest path from file to cited answer; runner, documents and questions unless `Evaluation: none` |
-| S1 | Parsers, tables, positions, archives, embedded pictures taken out |
+| S1 | Parsers, tables, positions, archives, embedded pictures; scanned and photographed pages by layout analysis and OCR |
 | S2 | Chunking, duplicates, versions, metadata |
 | S3 | Word analysis, three-character index, dictionary |
 | S4 | Embedding model, dimension, vector index |
 | S5 | Fusion |
 | S6 | Reranking |
 | S7 | Chunk contexts, parent and child, summary tree |
-| S8 | Follow-ups, routes, splitting, expansion, filters |
+| S8 | Follow-ups, routes, splitting, expansion, filters; table query, whole document |
 | S9 | Claim check, correction loop, compression, conflicts, output guard |
 | S10 | The S10 rows of §4.14 |
 | S11 | Both change detectors, profiles, caches, feedback, retention, encryption if chosen |
@@ -526,21 +536,28 @@ then on the project's copy counts. No code path uses a value that is not recorde
 Procedure, and what to expect of each on a small PC: skill `rag-techniques`. No row may disappear in
 silence: at its stage each technique is built and judged (§4.11), or `DECISIONS.md` says in one line why not.
 
+**Built in or chosen.** A technique is built in, without a question, when ordinary documents or questions need it, its licence
+is free, it works on an office PC alone, and an app that never meets the case pays no more than disk space. It is a choice when at least one holds: a model
+works through every passage or several times per question, so people wait; something leaves the PC; the documents' contents are kept
+in one more place; it needs a graphics card, a server or a large download; it serves one special use. A choice is never used to
+leave a decision to the human that this test already makes.
+
 The `Advanced:` line of `DECISIONS.md` names the techniques of skill `rag-setup` §11 the human chose (`all`, `all except`, or a list). The
 plan has a task for each, and the project is not reported finished while one is neither built nor
 dropped by the human.
 
 | Stage | Techniques | Section |
 |---|---|---|
+| S1 | Layout analysis and OCR of scanned and photographed pages and embedded pictures | §4.2 |
 | S2 | Chunking by structure, fixed length, change of meaning; tables as chunks | §4.5 |
 | S3, S4 | Analysed keywords, three-character index, dictionary; vectors, 8-bit and 1-bit vectors | §4.6 |
 | S5, S6 | Rank fusion, weighted fusion, metadata profiles; reranking by a cross-encoder, a chat model, a multi-vector model | §4.8 |
 | S7 | Parent and child, chunk quality, contextual retrieval, late chunking, summary tree (RAPTOR) | §4.5 |
-| S8 | Follow-up rewriting, routing, splitting, several wordings, HyDE, filters | §4.7 |
+| S8 | Follow-up rewriting, routing, splitting, several wordings, HyDE, filters; table query, whole document (CAG) | §4.7 |
 | S9, S10 | Compression, conflicts, balance; claim check, correction loop (CRAG), its web supplement | §4.8, §4.9 |
 | S10 | Learned sparse (SPLADE), multi-vector (ColBERT), page-image search (ColPali); knowledge graph, community summaries (GraphRAG) | §4.6 |
-| S10 | Table query, graph query, whole document (CAG), its state saved to disk; agentic search | §4.7, §4.9 |
-| S10 | Layout and OCR, picture and chart descriptions, document-reading model; source code | §4.2, §4.16 |
+| S10 | Graph query; the state of a whole document saved to disk; agentic search | §4.7, §4.9 |
+| S10 | Picture and chart descriptions, document-reading model; source code | §4.2, §4.16 |
 | S11, S12 | Answer cache; two indexes together; replicas, partitions, sharding | §4.10, §4.8, §1 |
 | S13 | Tuning embedding and reranking models; answer model on passages (RAFT, Self-RAG); search policy by reinforcement learning (Search-R1) | §4.15 |
 
@@ -599,12 +616,13 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.1 folders | `..`, an absolute path, a symlink pointing out, a file that grows past the limit while read: each refused |
 | §4.1 changes | Each row of the table; the same with the app closed during the change; a rename makes no embedding call; a lost notification is repaired by the comparison |
 | §4.1 removal | After a removal, none of the indexes, summaries, graph, cache or answers holds the document's marker word, nor do the bytes of the database file |
-| §4.1 transaction | A failure injected at each step leaves the old entries answering and the document marked failed |
+| §4.1 transaction | A failure injected in each stage leaves that stage's old entries and the other stages answering, and the document marked failed |
+| §4.1 stages | With vectors held back, a new document is found by name and by a word in it; closed in the middle, the app continues and repeats no finished stage; a changed document is never found by its old vectors |
 | §4.1 archives | Too many files, too large once unpacked, too deep, a name with `..`: each refused, nothing written outside |
 | §4.2 formats | `test_readers.py` of skill `rag-documents` passes. Every format: text, headings, table cells with merges, positions; an unlisted one is refused by name |
 | §4.2 nothing dropped | A footnote and a text box in an HWP and a DOCX file are found, or the status names them as not read |
 | §4.2 old formats | An HWP 3 file and a distribution file: found by a word in them, status says pictures may be missing; with the converter failing to load, both are listed with "save again as HWPX" and the rest is indexed |
-| §4.2 pictures | A description written by a vision model is marked as such and never shown as the document's own words. A word that exists only in a picture inside an HWP file is found; a two-column scan keeps its reading order |
+| §4.2 pictures | A description written by a vision model is marked as such and never shown as the document's own words. A word that exists only in a picture inside an HWP file is found; a two-column scan keeps its reading order; a page photographed aslant, curved and on its side keeps its table |
 | §4.2 isolation | A child that hangs, crashes, returns too much, or uses too much memory: ended, marked failed, the next document parsed; with the network blocked, OCR still starts; importing python-hwpx starts no connection |
 | §4.3 duplicates | Same file under two names is one entry with two locations; a new version represents its group; a shared paragraph makes no group; undoing a group holds |
 | §4.4 permissions | With the default settings every document is visible. After one document's permission changes, a user without it does not see it — in keyword, vector, graph, summary, table and cache paths alike — and still receives the full number of permitted passages |
@@ -620,6 +638,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.7 model steps | A document number reaches its route without a model call; a rewriting, routing, splitting or grading step that returns nonsense, or nothing, still ends in an answer or "not found" |
 | §4.7 saved state | Without the folder nothing is saved. Removing or changing the document, its permission or its scope deletes its file; a person without permission causes no restore; a damaged file ends in a normal answer |
 | §4.7 tables and graph | A column that does not exist, SQL text in a value, a write: refused. The sum is calculated by code |
+| §4.8 unfinished | With vectors for a third of the passages, the best keyword passage keeps its place |
 | §4.8 fallbacks | Without reranker or embedding server the answer arrives and says what was reduced; without the answer model the passages appear as search results |
 | §4.9 comparing | "2025. 3. 14.", "2025년 3월 14일" and "3월 14일" agree; so do "1억 2,500만 원" and "125,000,000원", and 350 under "(만 원)" and "350만 원"; "제5조" is no amount |
 | §4.8 metadata | A question naming 2023 gets the 2023 version though a newer one exists; no weight brings back a passage the person may not see |
@@ -629,6 +648,7 @@ PostgreSQL in CI; embeddings, reranking and answers from a stand-in with fixed r
 | §4.9 web | With the supplement off, or before the person confirms, no request leaves; the request holds only the confirmed text |
 | §4.10 records | Delete-my-records leaves nothing of that person; expiry deletes; the cache does not serve another permission group, nor the same question with another year |
 | §4.13 settings | Every field of `config.py` has a row in `DECISIONS.md` with the same value |
+| §4.10 readiness | "Not found" with a stage unfinished says how many documents are left; the recorded screen form and switch behave as recorded; a search that is not ready cannot be started |
 | §4.10 heavy work | With no graphics card reported, every feature can still be started; the estimate appears first; pause, end and "tonight" work |
 | §5 models | One byte changed in a shipped model: the build fails and the app disables OCR with a message |
 
