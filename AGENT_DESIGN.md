@@ -225,7 +225,7 @@ branch's HEAD now, and as its claim every requirement in `PRD.md` with its Accep
 examples, limits and errors. When it approves, the human tries the product in a `try-it`
 session. The app runs from a copy of the reviewed commit, made with `git archive` in the
 worktrees folder, with its home folders moved into the copy so that its own data can be
-deleted with it. The human starts it, with one line in their own terminal: an app started
+deleted with it. The human starts it, from the desktop icon "AIGenEnv" (`hosts/menu.py`), which runs `try_app.py`: an app started
 inside the fence cannot be used by a person (on Linux no browser outside reaches it, and it
 ends with the command that started it, on every system), and after a release it will run
 outside the fence anyway. What stays inside is `Setup`, which downloads and runs other
@@ -301,7 +301,8 @@ this session is still on its way there — `spawned`, `built`, `reviewing`, `app
 `merged` — the orchestrator stops and tells the human to end this session. A session thus
 takes one task, or one approved parallel pair, to `done`, or runs one acceptance review. The human
 starts a new session with `orchestrate`, or with `try-it` when `state.md` says so, which
-resumes from `state.md` as described under Resuming. It waits for running tasks because
+resumes from `state.md` as described under Resuming. After a `try-it` round that found something,
+the same session goes on with `orchestrate` or `discover`, so that the human need not start one. It waits for running tasks because
 ending the session would end a subagent still working in it.
 
 **The plan** has its own status in `state.md`, separate from the tasks:
@@ -721,7 +722,7 @@ section, never by editing someone else's text.
 - Runs the app from a copy of that commit, never from the main checkout or a task copy, with
   the test configuration the project documents and its home folders inside the copy. The
   agent makes the copy and installs its libraries inside the fence; the human starts and
-  stops the app in their own terminal with one line of `try_app.py`; the agent reads the log.
+  stops the app from the desktop icon "AIGenEnv", which runs `try_app.py`; the agent reads the log.
   Every way the session ends — finished, failed start, stopped early — asks the human to stop
   the app and removes the copy, with the human's yes; what cannot be removed is recorded.
 - Says what was tried: the source on the human's PC, not the installer a release builds,

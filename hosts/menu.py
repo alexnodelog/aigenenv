@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -109,6 +110,27 @@ def change_agent() -> None:
         print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
 
 
+def try_app() -> None:
+    """Starts an app that the coding agent has made ready to try (skill try-it), in this window."""
+    copies = [(repo, copy.parent) for repo in projects() for copy in sorted(repo.with_name(f"{repo.name}.worktrees").glob("try-*/.try-it"))]
+    if not copies:
+        print('\n지금 써 볼 앱이 없습니다. 프로젝트를 열고 "이어서 하자"라고 하세요. 앱이 다 되면 코딩 에이전트가 준비하고 알려 줍니다.')
+        return
+    chosen = 0 if len(copies) == 1 else choose("어느 앱을 켤까요?", [f"{repo.name} ({copy.name})" for repo, copy in copies])
+    if chosen is None:
+        return
+    repo, copy = copies[chosen]
+    print(f"\n{repo.name} 앱을 켭니다. 가짜 자료만 넣으세요. 다 써 보면 이 창에서 Ctrl+C를 누르고, 코딩 에이전트에게 어땠는지 말하세요.\n", flush=True)
+    environment = {**os.environ, "PATH": os.pathsep.join([str(pc.PROGRAMS / "bin"), os.environ.get("PATH", "")])}
+    script = repo / ".aigenenv" / "scripts" / "try_app.py"
+    app = subprocess.Popen([sys.executable, str(script), "run", copy.name.removeprefix("try-")], cwd=repo, env=environment)
+    while app.poll() is None:
+        try:
+            app.wait()
+        except KeyboardInterrupt:  # the script got it too, and stops the app
+            continue
+
+
 def install(agents: list[str]) -> None:
     """Runs the install script of the AIGenEnv folder. With no agent named, it asks which."""
     if pc.WINDOWS:
@@ -151,6 +173,7 @@ WORK = {
     "프로젝트의 코딩 에이전트 바꾸기": change_agent,
     "코딩 에이전트나 도구 더 설치하기": install_more,
     "새 AIGenEnv 판 받기": update,
+    "만든 앱 써 보기": try_app,
 }
 
 
