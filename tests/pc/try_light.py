@@ -30,7 +30,7 @@ def main() -> int:
     if made.returncode != 0:
         print(made.stdout + made.stderr)
         return 1
-    found = [("set_up_project.py", "")]
+    found = [("set_up_project.py", ""), ("the menu icon", "" if "AIGenEnv" in made.stdout.partition("메뉴: ")[2] else made.stdout)]
 
     settings = pc_test.json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
     environment = {**os.environ, **settings["env"]}

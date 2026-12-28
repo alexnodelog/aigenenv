@@ -43,7 +43,7 @@ USED = ["rules/web-ts.md", "rules/module-rag.md", "scripts/"]
 
 
 def test_nothing_new(aigenenv, capsys):
-    assert new_version.offer(USED) is True
+    assert new_version.offer(USED) is False
     assert capsys.readouterr().out == ""
 
 
@@ -60,7 +60,12 @@ def test_later(aigenenv, capsys, monkeypatch):
 def test_now(aigenenv, monkeypatch):
     release(aigenenv[0])
     monkeypatch.setattr("builtins.input", lambda _: "1")
-    assert new_version.offer(USED) is False
+    started = []
+    run = subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda command, **more: started.append(command) if "--after-update" in command else run(command, **more))
+    with pytest.raises(SystemExit):
+        new_version.offer(USED)
+    assert len(started) == 1
     assert (aigenenv[1] / "rules/web-ts.md").read_text(encoding="utf-8") == "v0.10.0"
 
 
@@ -77,3 +82,25 @@ def test_offline(aigenenv, capsys):
     g(aigenenv[1], "remote", "set-url", "origin", "/nowhere")
     new_version.offer(USED)
     assert "확인하지 못했습니다" in capsys.readouterr().out
+
+
+def test_a_project_tells_of_a_version_once(aigenenv, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(new_version, "REMINDED", tmp_path / "home/new-version.json")
+    asked = []
+    monkeypatch.setattr("builtins.input", asked.append)
+    new_version.remind()
+    assert asked == [] and capsys.readouterr().out == ""
+    release(aigenenv[0])
+    new_version.remind()  # it looked today already
+    assert asked == []
+    for _ in range(2):
+        new_version.REMINDED.write_text(new_version.REMINDED.read_text(encoding="utf-8").replace(new_version.date.today().isoformat(), "2000-01-01"), encoding="utf-8")
+        new_version.remind()
+    assert len(asked) == 1 and "v0.10.0" in capsys.readouterr().out
+
+
+def test_a_project_starts_without_a_network(aigenenv, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(new_version, "REMINDED", tmp_path / "new-version.json")
+    g(aigenenv[1], "remote", "set-url", "origin", "/nowhere")
+    new_version.remind()
+    assert capsys.readouterr().out == ""

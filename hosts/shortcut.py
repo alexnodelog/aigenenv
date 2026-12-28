@@ -9,6 +9,7 @@ from pathlib import Path
 import pc
 
 START = Path(__file__).with_name("start.py")
+MENU = Path(__file__).with_name("menu.py")
 
 
 def desktop() -> Path:
@@ -21,6 +22,10 @@ def desktop() -> Path:
 
 def make(project: pc.Project) -> Path:
     return make_link(project.repo.name, START, [str(project.repo)])
+
+
+def make_menu() -> Path:
+    return make_link("AIGenEnv", MENU, [])
 
 
 def make_link(name: str, script: Path, arguments: list[str]) -> Path:

@@ -496,8 +496,8 @@ def run(arguments: argparse.Namespace) -> bool:
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
-    if not arguments.yes and not new_version.offer(used_from_aigenenv(project)):
-        return False
+    if not arguments.yes:
+        new_version.offer(used_from_aigenenv(project))
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -521,6 +521,8 @@ def run(arguments: argparse.Namespace) -> bool:
     log(plan)
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
+        if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
+            print(f"메뉴: {shortcut.make_menu()}")
     print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
     return True
 

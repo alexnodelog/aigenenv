@@ -1,6 +1,6 @@
 """The AIGenEnv desktop icon: makes a project, changes its coding agent, or installs more, without typing a command.
 
-    uv run --no-project <AIGenEnv>/hosts/menu.py [--make-shortcut]
+    uv run --no-project <AIGenEnv>/hosts/menu.py [--make-shortcut | --after-update]
 """
 
 import json
@@ -11,12 +11,11 @@ import sys
 from pathlib import Path
 
 import fence
+import new_version
 import pc
 import shortcut
 import start
-from set_up_project import HOSTS, load_project, parse, run
-
-NAME = "AIGenEnv"
+from set_up_project import HOSTS, load_project, parse, run, used_from_aigenenv
 
 
 def choose(question: str, answers: list[str]) -> int | None:
@@ -110,28 +109,55 @@ def change_agent() -> None:
         print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
 
 
-def install_more() -> None:
-    print("\n설치된 것은 그대로 두고, 고른 것 가운데 없는 것만 설치합니다.")
-    script = pc.AIGENENV / "install" / ("windows.ps1" if pc.WINDOWS else "macos.sh" if pc.MACOS else "linux.sh")
+def install(agents: list[str]) -> None:
+    """Runs the install script of the AIGenEnv folder. With no agent named, it asks which."""
     if pc.WINDOWS:
         source = str(pc.AIGENENV).replace("'", "''")
         # The text of the script, not its file: the execution policy blocks a .ps1 file.
         code = f"$s = '{source}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\"))) -Source $s"
+        code += f" -Agents {', '.join(agents)}" if agents else ""
         command = [shutil.which("powershell.exe") or "powershell.exe", "-NoProfile", "-Command", code]
     else:
-        command = ["bash", str(script), "--source", str(pc.AIGENENV)]
+        script = pc.AIGENENV / "install" / ("macos.sh" if pc.MACOS else "linux.sh")
+        command = ["bash", str(script), "--source", str(pc.AIGENENV), *(["--agents", ",".join(agents)] if agents else [])]
     subprocess.run(command, check=False)
+
+
+def install_more() -> None:
+    print("\n설치된 것은 그대로 두고, 고른 것 가운데 없는 것만 설치합니다.")
+    install([])
+
+
+def update() -> None:
+    files = {"hosts/", "install/"}.union(*(used_from_aigenenv(load_project(repo)) for repo in projects()))
+    if not new_version.offer(sorted(files)):
+        print("\n새 판이 없거나 확인하지 못했습니다. 지금 판을 그대로 쓰시면 됩니다.")
+
+
+def after_update() -> None:
+    """The new version's own part of an update: what is installed on the PC, then every project. Each asks before it changes anything."""
+    if pc.PROGRAMS.exists():
+        install(installed_agents())
+    for repo in projects():
+        print(f"\n프로젝트 {repo.name}")
+        try:
+            run(parse([str(repo), *([] if load_project(repo).isolated else ["--not-isolated"])]))
+        except (pc.SetupError, OSError) as error:
+            print(f"오류: {error}")
 
 
 WORK = {
     "새 프로젝트 만들기": new_project,
     "프로젝트의 코딩 에이전트 바꾸기": change_agent,
     "코딩 에이전트나 도구 더 설치하기": install_more,
+    "새 AIGenEnv 판 받기": update,
 }
 
 
 def main() -> None:
     print("하던 프로젝트를 이어서 하려면 이 창을 닫고, 바탕 화면에서 그 프로젝트의 바로가기를 여세요.")
+    if news := new_version.news():
+        print(f"\n{news}")
     while True:
         chosen = choose("무엇을 할까요?", [*WORK, "닫기"])
         if chosen is None or chosen == len(WORK):
@@ -145,9 +171,11 @@ def main() -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--make-shortcut"]:
         try:
-            print(shortcut.make_link(NAME, Path(__file__).resolve(), []))
+            print(shortcut.make_menu())
         except (pc.SetupError, OSError) as error:
             sys.exit(f"오류: {error}")
+    elif sys.argv[1:] == ["--after-update"]:
+        after_update()
     else:
         try:
             main()

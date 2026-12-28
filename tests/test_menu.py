@@ -23,13 +23,14 @@ def runs(monkeypatch):
     monkeypatch.setattr(menu, "run", started.append)
     monkeypatch.setattr(menu, "installed_agents", lambda: ["claude", "codex"])
     monkeypatch.setattr(menu.fence, "problem", lambda _agent: "")
+    monkeypatch.setattr(menu.new_version, "newer_version", lambda quiet=False: None)
     return started
 
 
 def test_a_new_project_goes_beside_aigenenv(answers, runs, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(pc, "AIGENENV", tmp_path / "AIGenEnv")
     (tmp_path / "taken").mkdir()
-    answers("1", "내 앱", "../x", "taken", "my-app", "9", "2", "4")
+    answers("1", "내 앱", "../x", "taken", "my-app", "9", "2", "5")
     menu.main()
     assert [(each.project, each.agent) for each in runs] == [(str(tmp_path / "my-app"), "codex")]
     assert "이미 있습니다" in capsys.readouterr().out
@@ -45,7 +46,7 @@ def test_a_project_changes_its_agent(answers, runs, repo, home):  # noqa: F811
 def test_without_the_fence_the_human_decides(answers, runs, tmp_path, monkeypatch):
     monkeypatch.setattr(pc, "AIGENENV", tmp_path / "AIGenEnv")
     monkeypatch.setattr(menu.fence, "problem", lambda _agent: "격리 장치가 없습니다.")
-    answers("1", "first", "1", "1", "1", "second", "1", "2", "4")
+    answers("1", "first", "1", "1", "1", "second", "1", "2", "5")
     menu.main()
     assert [(each.project, each.not_isolated) for each in runs] == [(str(tmp_path / "second"), True)]
 
@@ -57,12 +58,19 @@ def test_enter_goes_back_and_nothing_runs(answers, runs, repo, home):  # noqa: F
     assert runs == []
 
 
-def test_an_error_does_not_close_the_window(answers, monkeypatch, capsys):
+def test_after_an_update_every_project_is_set_up_again(runs, repo, home, monkeypatch, tmp_path):  # noqa: F811
+    set_up(repo, "--agent", "claude")
+    monkeypatch.setattr(pc, "PROGRAMS", tmp_path / "none")
+    menu.after_update()
+    assert [(each.project, each.agent, each.not_isolated) for each in runs] == [(str(repo), None, not menu.load_project(repo).isolated)]
+
+
+def test_an_error_does_not_close_the_window(answers, runs, monkeypatch, capsys):
     def fails() -> None:
         raise pc.SetupError("커밋하지 않은 변경이 있습니다.")
 
     monkeypatch.setitem(menu.WORK, "새 프로젝트 만들기", fails)
-    answers("1", "4")
+    answers("1", "5")
     menu.main()
     assert "오류: 커밋하지 않은 변경이 있습니다." in capsys.readouterr().out
 

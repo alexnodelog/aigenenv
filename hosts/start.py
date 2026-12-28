@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import fence
+import new_version
 import pc
 from set_up_project import HOSTS, as_text, load_project
 
@@ -99,6 +100,8 @@ def main(arguments: list[str]) -> int:
         if sys.stdin.isatty():
             input("Enter를 누르면 닫힙니다.")
         return 1
+    if sys.stdin.isatty():
+        new_version.remind()
     if not project.isolated:
         print(NOT_ISOLATED)
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
