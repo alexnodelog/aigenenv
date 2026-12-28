@@ -36,7 +36,7 @@ def try_light(agent: str, folder: Path) -> list[tuple[str, str]]:
         return [("set_up_project.py", made.stdout + made.stderr)]
     found = [("set_up_project.py", ""), ("the menu icon", "" if "AIGenEnv" in made.stdout.partition("메뉴: ")[2] else made.stdout)]
 
-    environment = {**os.environ, **pc.start_environment(pc.Project(repo, agent, "pc-app-python"))}
+    environment = {**os.environ, **pc.start_environment(pc.Project(repo, agent, "pc-app-python", isolated=False))}
     for script in (["build_entry.py", "--check"], ["check_repo.py"]):
         ended = pc_test.run(["uv", "run", f".aigenenv/scripts/{script[0]}", *script[1:]], cwd=repo, env=environment)
         found.append((script[0], "" if ended.returncode == 0 else ended.stdout + ended.stderr))
