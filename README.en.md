@@ -4,23 +4,34 @@
 
 *Translated from the Korean README, which is the original. The installer's messages and the manuals are in Korean only for now.*
 
-A set of rules, skills and install scripts that lets people who never learned to code build a whole app by asking a coding agent in plain words.
+### AI writes the code now. The hard part is finishing with an app that really works.
+
+Working out what to build, choosing the technology, checking that it is built properly and safe, and getting it to the people who will use it: this is where people who have never built software get stuck.
+
+**AIGenEnv stays with you from planning through development to release.** During development, too, it does not just leave things to the AI. The work is split into small tasks, tests are written first, and a different AI from the one that built it does the review. Having AI build while people stay responsible for direction and quality is called **agentic engineering**.
+
+> Made by a former developer for public officials with no development experience. The aim is to let the people who know the work best build the apps they need themselves, all the way to the end.
+
+A set of rules, skills and install scripts that lets people who never learned to code go from planning to release by asking a coding agent in plain words. AIGenEnv is free; what the coding agent costs is separate.
 A coding agent is an AI, such as Claude Code or Codex, that creates files and runs commands on your own PC.
 
 > **This is a test release.** We are looking for people to try it early and tell us what they think. Do not use it yet for important work or real personal data. If you get stuck, please write it in [Issues](https://github.com/alexnodelog/aigenenv/issues).
 >
 > **Installation is not open yet.** The install commands in this document will work once the v0.1.0 test release is published. The AIGenEnv menu and the light install will arrive with it.
 
-## Three strengths of AIGenEnv
+## Why AIGenEnv
 
-**1. From planning to release in plain words, without knowing development.**
-It is made for people who know their work well but have never built software, such as public officials. The agent asks one question at a time, plans, builds, reviews and gets the app ready to go out. You answer, try it, and approve at the important moments.
+**1. You don't need to know the technology. You just answer questions.**<br>
+It does not ask "Which language should I use?" It asks who will use the app, where and for what, then proposes a suitable technology and a way to release it, with reasons. You answer, try it, and approve.
 
-**2. Security goes in from the planning step, not as a check at the end.**
+**2. It protects your PC while you build.**<br>
+A coding agent runs commands directly on your PC. One wrong command can delete documents that have nothing to do with the app. AIGenEnv lets the agent's commands write and delete files only inside the project folder. This is not a request to the AI; it is enforced by the operating system, such as Windows (this is called isolation).
+
+**3. Security starts with the first question, not with a check at the end.**<br>
 The secure development criteria of Korea's Ministry of the Interior and Safety and KISA are spread across planning, design, building and review. Weaknesses in the code, parts with known vulnerabilities and passwords left in by mistake are checked automatically, and web apps are checked for accessibility too.
 Performance checks and vulnerability scans of a running web app are being prepared.
 
-**3. The work leaves records that help you prepare for adoption by an institution.**
+**4. You end up with more than an app: there is also evidence an institution can review.**<br>
 What was built and why (requirements), how the work was split (plan), why each technology was chosen (decision records) and what was tested (test and check results for each release) are all kept as files.
 A feature that turns these records into documents like those a contractor delivers (requirements, design, test results, security check results, an adoption report and more) is being prepared.
 
@@ -34,7 +45,7 @@ does not run, and a few days later forgets what was decided. One wrong command c
 | It decides for you | It asks one question at a time before building, writes your answers down, and gets your approval |
 | It says "done" but it isn't | Tests are written before the code. A different agent from the one that built it reviews the work, and at the end you try it yourself |
 | It forgets earlier decisions | Decisions and progress are kept in files inside the project, so work continues after you close the window or change agents |
-| It touches your files | The commands the agent runs are isolated, so they cannot write or delete files outside the project |
+| It touches your files | The commands the agent runs are blocked from writing or deleting files outside the project |
 
 ## Start in 5 lines
 
@@ -53,7 +64,6 @@ To continue a project, you only open its own shortcut. On Linux, log out and in 
 **A good fit**
 - You are a public official or an office worker who wants to build an app you need for work
 - You know what you want to build, but you are new to development or have been away from it for a long time
-- You will build it alone and maintain it alone for years
 - You need a small tool for work and have to think about security too
 
 **Not a good fit**
@@ -107,7 +117,7 @@ Work for an employer or a public institution counts as commercial, even when no 
 | Linux | Ubuntu (tested on 24.04) |
 | macOS | It can be installed, but no person has used it yet. [Please try it and tell us](https://github.com/alexnodelog/aigenenv/issues) |
 
-**Administrator rights are needed once, the first time.** Without them, use the [light install](#light-install-no-isolation). Tools are installed for the whole PC, and on Windows an account for isolation (`srt-sandbox`) and firewall rules are created too.
+**Administrator rights are needed once, the first time.** Without them, use the [light install](#light-install-no-protection-for-your-pc). Tools are installed for the whole PC, and on Windows an account for isolation (`srt-sandbox`) and firewall rules are created too.
 Windows Home and Windows accounts without administrator rights have not been tested yet.
 
 **On a PC that belongs to your employer or institution**, ask your IT staff first. Installing programs, creating accounts or the agent's connections may be blocked.
@@ -117,6 +127,33 @@ What you write to an agent and the code it reads are sent to the company behind 
 **An account for the coding agent.** Claude Code cannot be used with a free account. The other four can be used for free, with usage limits.
 
 ## Install
+
+| | Full install<br>① AIGenEnv only (default) | Full install<br>② AIGenEnv and other folders | Light install |
+|---|---|---|---|
+| **In short** | The safest | Keep working as before, build new apps safely | Without changing your PC's settings |
+| **For you if** | You are new to agents | You already work with agents in other folders | You have no administrator rights, or want to try only the rules and skills first |
+| **Apps you build with AIGenEnv** | Your PC is protected | Your PC is protected | No protection. You approve every command |
+| **Other folders** | The agents do not work there | You can use the agents. AIGenEnv does not protect those folders | Use them as usual. AIGenEnv does not protect those folders |
+| **Rules, skills and security checks on your app** | Yes | Yes | Yes |
+| **Tools you need** | Installed for you | Installed for you | You install them |
+| **Administrator rights** | Once, the first time | Once, the first time | Not needed |
+
+<details>
+<summary>⚠️ <b>What changes from your usual way of working if you choose ②</b> (click to open)</summary>
+
+- **Claude Code, OpenCode**: they work as usual in other folders.
+- **Codex**: its own protection starts turned on in other folders too. You can approve blocked commands one by one, but you cannot let it run everything without asking.
+- **Copilot**: `--yolo`, which runs everything without asking, cannot be used.
+- **Codex, Copilot**: automatic updates are turned off, so that you use the versions AIGenEnv tested.
+- **Copilot, Antigravity**: open AIGenEnv projects with the desktop shortcut or with the start command in a terminal. If you type only `copilot` or `agy`, no commands will run.<br>Start command (Windows, in the project folder): `uv run --no-project "C:\projects\AIGenEnv\hosts\start.py" .`
+
+</details>
+
+For the light install, follow [the steps below](#light-install-no-protection-for-your-pc).
+
+### Full install
+
+There is one command, and you choose ① or ② during the install. Run the same command again to change it.
 
 The install script looks at your PC and installs only what is missing. Before installing, it shows a table of what it will install, why, and with which command, and asks once.
 
@@ -128,14 +165,6 @@ The install script looks at your PC and installs only what is missing. Before in
 
 AIGenEnv is placed in `C:\projects\AIGenEnv` on Windows and `~/projects/AIGenEnv` on Linux and macOS.
 A record of what was installed is kept as `install-<date>.log` in `.aigenenv` in your user folder.
-
-During the install you choose where the agents may work. Run the same command again to change it.
-
-| | ① AIGenEnv only (default) | ② AIGenEnv and other folders |
-|---|---|---|
-| AIGenEnv projects | Isolated | Isolated |
-| Other folders | The agents do not work there | You can use the agents, but AIGenEnv does not protect those folders |
-| Choose this if | You are new to agents, or want the safest setting | You already work with agents in other folders |
 
 ### Uninstall
 
@@ -153,15 +182,15 @@ An agent is supported only after tests show that it really cannot touch files ou
 
 | Agent | Version tested | Windows | Ubuntu | macOS | VS Code side panel, Windows |
 |---|---|---|---|---|---|
-| Claude Code | 2.1.354 | Passed | Isolation passed | Automatic tests only | Works |
-| OpenCode | 2.6.6 | Passed | Isolation passed | Automatic tests only | No. Use the shortcut or a terminal |
-| Codex CLI | 0.179.0 | Passed | Isolation passed | Automatic tests only | Works |
-| Copilot CLI | 1.0.129 | Passed | Isolation passed | Automatic tests only | Only with ① |
-| Antigravity CLI | 1.6.3 | Passed | Being checked | Not checked yet | Only with ① |
+| Claude Code | 2.1.354 | Tested by a person | Automatic tests | Automatic tests | Works |
+| OpenCode | 2.6.6 | Tested by a person* | Automatic tests | Automatic tests | No. Use the shortcut or a terminal |
+| Codex CLI | 0.179.0 | Tested by a person* | Automatic tests | Automatic tests | Works |
+| Copilot CLI | 1.0.129 | Tested by a person* | Automatic tests | Automatic tests | Being checked |
+| Antigravity CLI | 1.6.3 | Tested by a person* | Being checked | Not checked yet | Only with ① |
 
-- **Passed**: isolation was tested on Windows 11 Pro with a real AI model.
-- **Isolation passed**: isolation was tested with a stand-in model that sends fixed commands. It has not been tested with a real model yet.
-- **Automatic tests only**: tested with the stand-in model on GitHub's Macs. No person has used it yet.
+- **Tested by a person**: a person tested it with a real AI on a Windows 11 PC and confirmed that the PC is protected.
+- **Automatic tests**: a program, instead of a person, sent fixed commands to check it. It has not been used with a real AI yet.
+- **\***: it passed a person's test with a real AI, and the settings were changed after that. The changed version was checked with automatic tests.
 
 <details>
 <summary>Agents that are not supported yet, and why (as of December 2026)</summary>
@@ -194,14 +223,14 @@ Some differences cannot be removed.
 - Isolation on Windows works differently. Claude Code and OpenCode use a separate Windows account. Codex and Copilot use Windows' own isolation, which comes with a recent update.
 - What can be read differs. With every agent, commands cannot read your user folder. On Windows, though, Claude Code and OpenCode can read files outside it, such as those on `D:\`.
 
-## Isolation
+## How your PC is protected (isolation)
 
 Commands the agent runs can write only to the project folder and a temporary folder, and can connect only to allowed sites. This is not a request to the AI to behave;
 the operating system enforces it. If isolation cannot be turned on, the command is not run.
 
 **Some things it cannot protect.** Isolation does not cover commands you run yourself in a terminal, the app you start to try it out, or the files inside the project folder. Back up important material separately.
 
-**On a PC where isolation cannot be turned on**, you can use the [light install](#light-install-no-isolation), where you approve every command.
+**On a PC where isolation cannot be turned on**, you can use the [light install](#light-install-no-protection-for-your-pc), where you approve every command.
 
 ## Security of the apps you build
 
@@ -221,7 +250,7 @@ AIGenEnv exists because it also takes care of what comes before and after.
 | For | Mostly developers | Also people who do not know development |
 | Installing the tools you need | Usually up to you | The install script checks and installs them |
 | Which technology to use | Usually decided by you or the agent | Each kind of app has defaults and a list of what not to use |
-| Protecting your files | Usually not mentioned (left to the agent's settings) | Installs isolation too, and supports only agents that were tested |
+| Protecting your files | Usually not mentioned (left to the agent's settings) | Installs protection for your PC (isolation) too, and supports only agents that were tested |
 | Security criteria | Usually not mentioned | Korea's official secure development criteria, from planning on |
 | Release | Steps for each kind of app are rare | Release and rollback steps for each kind of app |
 | Agents supported | Dozens, in some cases | Five |
@@ -259,12 +288,12 @@ To move a project to the new rules, close the agent and run the first command in
 Available now, in Korean: 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm and Node.js, 06 build tools, 08 Docker and Podman, 09 PostgreSQL, 10 age (locking backups).
 Not written yet: 00 Getting started, 07 Android tools, 11 local model app, 12 deployment services, 13 cleanup and removal, and the user guide.
 
-## Light install (no isolation)
+## Light install (no protection for your PC)
 
-Use this when you have no administrator rights, or do not want tools installed for the whole PC. The rules, the skills and the steps from planning to release are the same as with the full install.
+Use this when you have no administrator rights, or do not want tools installed for the whole PC. The rules, the skills and the steps from planning to release are the same as with the full install. So are the security checks on the app you build; only the protection for your PC is missing.
 
-**But there is no isolation to protect your files.** You must read and approve every command the agent wants to run, which is slower. If you do not know what a command does, do not approve it; ask the agent.
-Do not turn on automatic approval or skip approvals. Use the full [install](#install) when you can.
+**But nothing stops the agent from deleting or changing your other files.** You must read and approve every command the agent wants to run, which is slower. If you do not know what a command does, do not approve it; ask the agent.
+Do not turn on automatic approval or skip approvals. Use the [full install](#full-install) when you can.
 
 1. Install [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/) and your coding agent yourself.
 2. Get AIGenEnv in a terminal: `git clone https://github.com/alexnodelog/aigenenv C:\projects\AIGenEnv`
