@@ -309,10 +309,10 @@ The version of `srt` that passed is 0.0.84.
 | Coding agent | Version passed | Windows (work PC, real model) | Linux (Ubuntu 24.04) | VS Code panel on Windows |
 |---|---|---|---|---|
 | Claude Code | 2.1.354 | Passed | Fence passed | Passed |
-| OpenCode | 2.6.6 | Passed | Fence passed | Not supported; terminal only |
+| OpenCode | 2.6.6 | Passed | Fence passed | Its extension opens OpenCode's own screen beside the file: fence passed on Linux, not yet tested on Windows |
 | Codex | 0.179.0 | Passed | Fence passed | Passed, only with the managed requirements file |
-| Copilot | 1.0.129 | Passed | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
-| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
+| Copilot | 1.0.129 | Passed | Fence passed | In the VS Code window that the project icon opens: passed with a made-up model on Linux; sign-in there not yet tested |
+| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | In the VS Code window that the project icon opens: passed with a made-up model on Linux; sign-in there not yet tested |
 
 - Tested 2026-12-22 to 24, on Windows 11 Pro 26H2.
 - **Linux: "fence tested, real model not yet tested".** The Linux run used a stand-in model

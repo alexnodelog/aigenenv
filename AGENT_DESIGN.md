@@ -1081,7 +1081,8 @@ logon for `srt`, Windows too old for MXC, Home edition where it fails — `proje
 stop. It says why and what `--not-isolated` means; with that option it writes the settings for
 non-isolated mode:
 
-- every shell command asks the human; AI-judged auto approval (Claude Code auto mode, Codex
+- every shell command asks the human (Codex asks before a command that writes or connects: its setting to ask
+  before every command, `untrusted`, was removed); AI-judged auto approval (Claude Code auto mode, Codex
   `auto_review`) and approval skipping are off;
 - rules, skills and every agent role work as in isolated mode; subagents stop at each command
   too, so the work is slower;

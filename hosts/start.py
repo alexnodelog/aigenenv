@@ -104,6 +104,8 @@ def main(arguments: list[str]) -> int:
         new_version.remind()
     if not project.isolated:
         print(NOT_ISOLATED)
+        if project.agent == "codex":
+            print("- Codex는 파일을 읽기만 하는 명령은 묻지 않고 실행할 수 있습니다.")
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     environment = {**os.environ, **pc.start_environment(project), **own}
     folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]
