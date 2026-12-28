@@ -109,14 +109,15 @@ def fenced(project: pc.Project) -> bool:
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     command = ["copilot", "--add-dir", str(project.worktrees)]
-    if project.isolated:
-        # The managed settings turn --allow-all-tools off; these replace it inside the fence.
-        command += ["--allow-tool=shell", "--allow-tool=write"]
+    if not project.isolated:
+        return command, {}
+    # The managed settings turn --allow-all-tools off; these replace it inside the fence.
+    command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
-    if project.isolated and pc.only_projects() and not fenced(project):
+    if pc.only_projects() and not fenced(project):
         raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
-    if project.isolated and not pc.only_projects():
+    if not pc.only_projects():
         own = project_folder()
         if not (own / "settings.json").is_file():
             raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {own / 'settings.json'}")

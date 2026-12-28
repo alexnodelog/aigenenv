@@ -33,18 +33,20 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
 
 def files(project: pc.Project) -> dict[str, object]:
     guarded = [*(f"{path}/**" if path != "opencode.json" else path for path in GUARDED), ".git/**"]
+    tasks = {"action": "external_directory", "resource": f"{project.worktrees.as_posix()}/**", "effect": "allow"}
     ours: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
         "instructions": [".aigenenv/entry.md", *project.rules],
-        "permissions": [
-            {"action": "external_directory", "resource": "*", "effect": "deny"},
-            {"action": "external_directory", "resource": f"{project.worktrees.as_posix()}/**", "effect": "allow"},
-            {"action": "shell", "resource": "*", "effect": "ask"},
-            *({"action": "edit", "resource": path, "effect": "deny"} for path in guarded),
-        ],
+        "permissions": [tasks],
     }
     if not project.isolated:
         return {"opencode.json": ours}
+    ours["permissions"] = [
+        {"action": "external_directory", "resource": "*", "effect": "deny"},
+        tasks,
+        {"action": "shell", "resource": "*", "effect": "ask"},
+        *({"action": "edit", "resource": path, "effect": "deny"} for path in guarded),
+    ]
     if pc.WINDOWS:
         # Without this OpenCode tells the model the shell is PowerShell, and refuses the commands it then writes.
         ours["shell"] = str(pc.WRAPPER)

@@ -269,9 +269,9 @@ In isolated mode the mechanism MUST provide all of:
 - Fail closed: if the fence cannot start, the command does not run
 
 **Non-isolated mode** is the one exception, for a PC where the fence cannot be installed or
-started. `project-setup` warns and sets it up; it is never what an agent falls back to by
-itself. The human approves every shell command, and automatic approval of every kind is off.
-Rules, skills and agent roles all work as in isolated mode.
+started. The human chooses it; it is never what an agent falls back to by itself.
+AIGenEnv then adds only rules, skills and agent roles, which work as in isolated mode. Approvals and
+limits are the coding agent's own, as the human has set them.
 
 | Coding agent | Linux, macOS | Windows |
 |---|---|---|
@@ -288,7 +288,7 @@ Rules, skills and agent roles all work as in isolated mode.
 
 | Prohibited | Why |
 |---|---|
-| Running with the fence off or unavailable, other than in non-isolated mode; skipping approvals | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
+| Running with the fence off or unavailable, or skipping approvals, other than in non-isolated mode | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
 | A mode in which a model decides what is allowed (Claude Code and Antigravity auto mode, Codex `auto_review`), relied on for any requirement above | The answer can differ each time |
 | Codex's own modes (`:workspace`, `:read-only`, full access) | They let shell commands read the user's folder, and the VS Code panel starts in one of them |
 | Copilot's and Antigravity's VS Code panels in a project | They take no sandbox settings from a project. They work in the window that `hosts/window.py` opens with the fence in VS Code's own settings. Copilot's `Local` mode runs no administrator's hook, so `set_up_project.py` turns VS Code's own chat off (`chat.disableAIFeatures`) everywhere else |
@@ -309,10 +309,10 @@ The version of `srt` that passed is 0.0.84.
 | Coding agent | Version passed | Windows (work PC, real model) | Linux (Ubuntu 24.04) | VS Code panel on Windows |
 |---|---|---|---|---|
 | Claude Code | 2.1.354 | Passed | Fence passed | Passed |
-| OpenCode | 2.6.6 | Passed | Fence passed | Not supported; terminal only |
+| OpenCode | 2.6.6 | Passed | Fence passed | Its extension opens OpenCode's own screen beside the file: fence passed on Linux, not yet tested on Windows |
 | Codex | 0.179.0 | Passed | Fence passed | Passed, only with the managed requirements file |
-| Copilot | 1.0.129 | Passed | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
-| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | Passed with a made-up model where the agents work only in projects; otherwise start with the shortcut |
+| Copilot | 1.0.129 | Passed | Fence passed | In the VS Code window that the project icon opens: the fence settings arrive (seen on Linux before sign-in); a command after sign-in not yet tested |
+| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | In the VS Code window that the project icon opens: the fence settings arrive (seen on Linux before sign-in); a command after sign-in not yet tested |
 
 - Tested 2026-12-22 to 24, on Windows 11 Pro 26H2.
 - **Linux: "fence tested, real model not yet tested".** The Linux run used a stand-in model

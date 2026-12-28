@@ -1,4 +1,4 @@
-"""Starts a project's coding agent inside its fence. The desktop shortcut runs this.
+"""Starts a project's coding agent, inside its fence if the project has one. The desktop shortcut runs this.
 
     uv run --no-project <AIGenEnv>/hosts/start.py <project folder> [options for the coding agent]
 """
@@ -14,12 +14,6 @@ import fence
 import new_version
 import pc
 from set_up_project import HOSTS, as_text, load_project
-
-NOT_ISOLATED = """격리 없이 여는 프로젝트입니다(비격리 모드).
-- 에이전트가 실행하는 명령마다 승인 창이 뜹니다. 무엇을 하는 명령인지 읽고 승인하세요.
-- 저장소 밖 파일을 지우거나 고치는 명령은 거절하세요. git으로 되돌릴 수 없습니다.
-- 서브에이전트도 명령마다 멈추므로 느립니다.
-- 파일 백업(예: OneDrive·파일 히스토리)을 켜 두세요."""
 
 HOME_OPEN = 3  # the test command's exit code when it can look into the user's folder
 
@@ -40,10 +34,11 @@ def check(project: pc.Project) -> None:
     missing += [str(path) for path in host.private_files(project) if not path.is_file()]
     if missing:
         raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {', '.join(missing)}")
-    if project.isolated:
-        reason = fence.problem(project.agent)
-        if reason:
-            raise pc.SetupError(f"격리를 켤 수 없어 시작하지 않았습니다. {reason}")
+    if not project.isolated:
+        return  # the settings are the human's to change
+    reason = fence.problem(project.agent)
+    if reason:
+        raise pc.SetupError(f"격리를 켤 수 없어 시작하지 않았습니다. {reason}")
     changed = changed_settings(project)
     if changed:
         raise pc.SetupError(
@@ -51,7 +46,7 @@ def check(project: pc.Project) -> None:
             "누가 고쳤거나, AIGenEnv를 업데이트한 뒤 프로젝트 준비를 아직 하지 않은 것입니다. 이 명령으로 다시 준비하면 원래대로 돌아갑니다.\n"
             f'uv run --no-project "{Path(__file__).with_name("set_up_project.py").as_posix()}" "{project.repo.as_posix()}"'
         )
-    if project.isolated and pc.WINDOWS and project.agent in ("claude", "opencode"):
+    if pc.WINDOWS and project.agent in ("claude", "opencode"):
         try_wrapper(project)
 
 
@@ -102,8 +97,6 @@ def main(arguments: list[str]) -> int:
         return 1
     if sys.stdin.isatty():
         new_version.remind()
-    if not project.isolated:
-        print(NOT_ISOLATED)
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     environment = {**os.environ, **pc.start_environment(project), **own}
     folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]

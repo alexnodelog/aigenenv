@@ -75,7 +75,7 @@ def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
     if reason:
         print(f"\n이 PC에서는 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}")
         chosen = choose("어떻게 할까요?", ["지금은 만들지 않고 돌아가기 (처음 메뉴의 4번으로 격리까지 설치할 수 있습니다)",
-                                    "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 에이전트가 명령마다 승인을 묻습니다)"])
+                                    "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 승인과 차단은 이 에이전트의 내 설정을 따릅니다)"])
         if chosen != 1:
             return False
     return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))

@@ -40,8 +40,8 @@ A project is ready for work when `project.json` names an archetype or an own rul
      the AIGenEnv repository. It installs what is missing, and asks once for administrator
      rights. The agent's commands then run closed off from the rest of the PC.
    - **Without it**, when they may not or do not want to install that: Git, uv and the coding
-     agent are enough. All rules and skills work, but nothing except the human's yes to each
-     command protects the PC. In a terminal window, in the folder that will hold both AIGenEnv
+     agent are enough. All rules and skills work. Approvals and limits stay the coding agent's
+     own, as the human has set them, and AIGenEnv protects nothing on the PC. In a terminal window, in the folder that will hold both AIGenEnv
      and the projects: `git clone https://github.com/alexnodelog/aigenenv AIGenEnv`. The line
      in step 3 then ends with `--not-isolated`. Moving to the fence later is the install script,
      and the same line without `--not-isolated`.
@@ -213,7 +213,7 @@ closing the coding agent:
 | Another coding agent | `--agent <name>` |
 | The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
 | The settings of this PC written again, on a new PC too | nothing |
-| To work on a PC where the fence cannot run | `--not-isolated`, only after they read that every shell command will then need their yes |
+| To work on a PC where the fence cannot run | `--not-isolated`, only after they read that nothing of AIGenEnv then protects the PC, and approvals are the agent's own |
 
 It refuses while files it manages have uncommitted changes, shows what it changes, and keeps
 the human's own files. The rules of an update are read by the next session, not this one.

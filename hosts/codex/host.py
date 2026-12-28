@@ -71,11 +71,7 @@ def isolated_settings(project: pc.Project) -> str:
 def files(project: pc.Project) -> dict[str, object]:
     if project.isolated:
         return {".codex/config.toml": isolated_settings(project)}
-    lines = [
-        f"project_doc_max_bytes = {RULES_LIMIT}", 'approvals_reviewer = "user"',
-        'approval_policy = "untrusted"', 'sandbox_mode = "danger-full-access"',
-    ]
-    return {".codex/config.toml": "\n".join(lines) + "\n"}
+    return {".codex/config.toml": f"project_doc_max_bytes = {RULES_LIMIT}\n"}
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
@@ -102,16 +98,15 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
     The project is entered as trusted: in a folder that is not, Codex ignores the project's settings, its fence too.
     """
     parts = [own.rstrip()]
-    if project.isolated:
-        default, profiles = USER_PROFILE.split("\n\n", 1)
-        if "default_permissions" not in own:
-            parts.insert(0, default)  # in TOML what belongs to no table comes first
-        if "[permissions.elsewhere]" not in own:
-            parts.append(profiles.rstrip())
-        if pc.WINDOWS and "[windows]" not in own:
-            parts.append(USER_WINDOWS.rstrip())
-        if not knows(own, project.repo):
-            parts.append(f'[projects.{toml(project.repo)}]\ntrust_level = "trusted"')
+    default, profiles = USER_PROFILE.split("\n\n", 1)
+    if "default_permissions" not in own:
+        parts.insert(0, default)  # in TOML what belongs to no table comes first
+    if "[permissions.elsewhere]" not in own:
+        parts.append(profiles.rstrip())
+    if pc.WINDOWS and "[windows]" not in own:
+        parts.append(USER_WINDOWS.rstrip())
+    if not knows(own, project.repo):
+        parts.append(f'[projects.{toml(project.repo)}]\ntrust_level = "trusted"')
     return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
 
 
