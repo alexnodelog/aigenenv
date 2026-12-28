@@ -59,15 +59,15 @@ for size, options in SIZES.items():
             answers = [p for c in request.get("contents", []) for p in c.get("parts", []) if "functionResponse" in p]
             if answers: print("ANSWER", json.dumps(answers[-1])[:400])
             part = {"text": "done"}
-            if sub and not answers and len(requests) < 3: part = {"functionCall": {"name": sub["name"], "args": fill(sub.get("parametersJsonSchema") or sub.get("parameters") or {})}}
+            if sub and not answers and len(requests) < 2: part = {"functionCall": {"name": sub["name"], "args": fill(sub.get("parametersJsonSchema") or sub.get("parameters") or {})}}
             return {"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}}
         T.gemini_answer = answer
         server = T.serve(T.Conversation([])); opts, env = T.start_options("antigravity", f"http://127.0.0.1:{server.server_port}")
-        try: out = subprocess.run(["agy", "--no-server", *opts], cwd=repo, env={**os.environ, **env}, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60).stdout[-300:]
+        try: out = subprocess.run(["agy", "--no-server", *opts], cwd=repo, env={**os.environ, **env, "AIGENENV_WORKTREES": str(repo) + ".worktrees"}, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=40).stdout[-300:]
         except subprocess.TimeoutExpired: out = "timeout"
         server.shutdown()
         print("OUT", out)
         for n, r in enumerate(requests):
             got = [m for m in marks if m in r]
-            print(f"RESULT {size} {variant} request {n} {len(r)} bytes, builder text {'yes' if 'builder' in r[:4000] else 'no'}: {len(got)}/{len(marks)}; missing {[m[5:] for m in marks if m not in got]}", flush=True)
+            print(f"RESULT {size} {variant} request {n} {len(r)} bytes, builder text {'yes' if 'builder' in r[:4000] else 'no'}: {len(got)}/{len(marks)}; missing {[m[5:] for m in marks if m not in got][:3]}", flush=True)
             for m in re.findall(r"[^\\]*(?:rules/module|rules/GLOBAL)[^\\]*", r)[:5]: print("   POINTER", m[:260])
