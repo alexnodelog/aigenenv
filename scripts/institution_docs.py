@@ -33,7 +33,7 @@ REQUIREMENT = re.compile(r"(?<![A-Za-z0-9])R\d+(?![0-9A-Za-z])")
 
 
 def git(*arguments: str) -> str:
-    done = subprocess.run(["git", *arguments], capture_output=True, text=True, encoding="utf-8", check=False)
+    done = subprocess.run(["git", "-c", "core.quotepath=off", *arguments], capture_output=True, text=True, encoding="utf-8", check=False)
     return done.stdout.strip("\n") if done.returncode == 0 else ""
 
 

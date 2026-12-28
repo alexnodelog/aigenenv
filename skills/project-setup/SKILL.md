@@ -80,7 +80,7 @@ Data shared between two people always means a web archetype, however few they ar
 | An `AI:` line, and the product writes document files (reports, official letters, filled-in forms), in `pc-app-python`, `web-python` or `web-api` | `docgen` (brings `ai-api` with it). Add `rag` when its material comes from files or a search |
 | The app's own job is to download models and serve them to other programs on the PC | `ai-local` (brings `model-fetch` with it) |
 | No `AI:` line | none |
-| `institution adoption is possible` | nothing yet: `institution` is added when the human prepares the finished app (§7) |
+| `institution adoption is possible` | `institution`: its files wait in the project, and its rule applies only once skill `institution-prep` starts |
 
 **Hosting**, for a web archetype. The use decides, not the archetype:
 

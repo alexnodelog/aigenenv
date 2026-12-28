@@ -337,7 +337,7 @@ def test_an_app_gets_the_institution_module_when_it_is_finished(repo):
     set_up(repo, "--modules", "module-ai-api,module-deployment,institution")
     assert status(repo) == ""
     assert "rules/module-institution.md" in (repo / "CLAUDE.md").read_text(encoding="utf-8")
-    assert json.loads((repo / setup.RECORD).read_text())["modules"] == ["module-ai-api", "module-deployment", "module-institution"]
+    assert json.loads((repo / setup.RECORD).read_text(encoding="utf-8"))["modules"] == ["module-ai-api", "module-deployment", "module-institution"]
 
 
 def test_the_institution_files_come_only_with_their_module(tmp_path):
