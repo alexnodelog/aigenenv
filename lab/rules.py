@@ -33,7 +33,14 @@ for archetype, modules in (("pc-app-python", ""), ("web-python", ""), ("web-ts",
         requests.append(request)
         sub = next((t for g in request.get("tools", []) for t in g.get("functionDeclarations", []) if t["name"] == "invoke_subagent"), None)
         part = {"text": "done"}
-        if sub and not second["done"]: second["done"] = True; part = {"functionCall": {"name": sub["name"], "args": fill(sub.get("parametersJsonSchema") or sub.get("parameters") or {})}}
+        got = [p["functionResponse"] for c in request.get("contents", []) for p in c.get("parts", []) if "functionResponse" in p and p["functionResponse"]["name"] == "read_file"]
+        if got and not second.get("read"): second["read"] = True; print("READ", len(json.dumps(got[-1])), [m[5:] for m in marks if m in json.dumps(got[-1])], json.dumps(got[-1])[:300], json.dumps(got[-1])[-300:])
+        if sub and not second.get("asked"):
+            second["asked"] = True; tool = next(t for g in request["tools"] for t in g["functionDeclarations"] if t["name"] == "read_file")
+            schema = tool.get("parametersJsonSchema") or tool.get("parameters"); print("READ TOOL", json.dumps(tool)[:1200])
+            args = {k: str(repo / rules[-1 if archetype != "web-api" else 2]) for k in schema["properties"] if "path" in k.lower() or "file" in k.lower()}
+            part = {"functionCall": {"name": "read_file", "args": fill({**schema, "properties": {k: v for k, v in schema["properties"].items() if k in schema.get("required", [])}}) | args}}
+        elif sub and not second["done"]: second["done"] = True; part = {"functionCall": {"name": sub["name"], "args": fill(sub.get("parametersJsonSchema") or sub.get("parameters") or {})}}
         return {"candidates": [{"index": 0, "content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}}
     T.gemini_answer = answer
     server = T.serve(T.Conversation([])); opts, env = T.start_options("antigravity", f"http://127.0.0.1:{server.server_port}")

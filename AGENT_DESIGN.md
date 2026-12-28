@@ -690,7 +690,7 @@ section, never by editing someone else's text.
 - Asks for the facts that decide the archetype: whether the product is installed on a PC,
   opened in a browser, used on a phone, or installed into an AI coding tool; who uses it and
   whether they share data; whether it must work without a network; which files it reads or
-  writes; whether it may ever be used commercially. It writes them into `PRD.md` and names no
+  writes; which of four uses it has (personal, free public, work, revenue). It writes them into `PRD.md` and names no
   archetype, framework, or library there.
 - Asks the security level apart from the use and records it as `Security level:
   verification` (the human and a few people around them, no real work data or personal data,
@@ -703,8 +703,8 @@ section, never by editing someone else's text.
   answers directly / acts on the user's behalf), which actions need a person's approval,
   the harm when it is wrong, where the model runs (this PC / an outside service / an
   institution's server) and the cost limit, and records them in `PRD.md`.
-- When the use is work, asks whether the product may later be adopted onto a public
-  institution's official servers, and whether real work documents or personal data will be
+- When the use is work or free public, asks whether the product may later be adopted onto a
+  public institution's official servers; when it is work, also whether real work documents or personal data will be
   used while building or trying it; each choice says in one line what it changes. Yes or
   don't know is recorded as `institution adoption is possible`. Possible
   adoption with real personal data opens the impact-assessment questions (number of data
@@ -859,7 +859,9 @@ coding agent itself reads differs, and it lives in `hosts/<agent>/` in this repo
 ```
 hosts/
   set_up_project.py   makes a project, switches its coding agent, updates its rules
-  start.py            what the shortcut runs: checks the fence, then starts the coding agent
+  open_project.py     what the shortcut runs: opens the project where the human chose
+  start.py            the coding agent's own window: checks the fence, then starts the coding agent
+  window.py           VS Code: gives its panel the fence, then opens the project
   pc.py fence.py definitions.py shortcut.py entry.md     shared by the two
   <agent>/host.py     this coding agent's files, settings, protection and start command, for
                       every OS and for non-isolated mode (§10.3–§10.6, §10.8)
@@ -889,7 +891,7 @@ load the rules twice.
 | Copilot | `AGENTS.md`; no `CLAUDE.md` is written | The same `@` lines in `AGENTS.md`; every agent definition has `include-custom-instructions: true`, without which a Copilot subagent gets no repository instructions | Rule marker reaches a subagent; rules not loaded twice |
 | OpenCode | `AGENTS.md` | `opencode.json` `"instructions": ["GLOBAL_RULES.md", "rules/<archetype>.md", …]`; OpenCode has no `@` | Rule marker reaches a subagent |
 | Codex | `AGENTS.md`, generated | `build_entry.py` writes `AGENTS.md` as the project part followed by the full text of `GLOBAL_RULES.md`, the archetype rule and module rules, and sets `project_doc_max_bytes` in the project's `.codex/config.toml` above the file's size. Codex has no `@`, and its default limit (32 KiB) would cut the rules: `GLOBAL_RULES.md` alone is about 31 KB. The file is regenerated whenever a rule file is updated, and never edited by hand | The raised limit is read from the project config; rule marker at the end of the archetype rule reaches a subagent |
-| Antigravity | `AGENTS.md` | The rule files placed in `.agents/rules/`, without frontmatter. Every agent definition also lists them in `rules:` (`"//.agents/rules/<file>.md"`), without which a subagent gets no rules | Rule marker reaches a subagent (passed); rule marker reaches the main session |
+| Antigravity | `AGENTS.md`, with a list of the rule files to read | `build_entry.py` writes `GLOBAL_RULES.md` (3 parts) and the archetype rule (2 parts) to `.agents/rules/`, each with `trigger: always_on` in its frontmatter: without a trigger Antigravity leaves the file out and says nothing, and it cuts a file at 24 KB. It loads about 20,000 tokens of rules, the largest files left out first, so `GLOBAL_RULES.md` always arrives, a long archetype rule partly, and modules are not placed there. `AGENTS.md` and every agent definition therefore tell the agent to read each rule file to its end before other work. Every agent definition also lists the parts in `rules:` (`"//.agents/rules/<file>.md"`), without which a subagent gets none | Rule marker reaches a subagent and the main session: all of `GLOBAL_RULES.md`, and the list (passed) |
 
 Subagents are spawned from the main session, whose working folder is the main checkout, so
 they receive the rules from the main checkout's entry file — not from the one in a task
@@ -931,11 +933,17 @@ and every project on the PC in line.
 | | Only in AIGenEnv projects (`projects`) | Projects and other folders (`everywhere`) |
 |---|---|---|
 | Another folder | A hook refuses every command and file tool of all five agents | As before AIGenEnv, with the exceptions above; not protected |
-| Copilot, Antigravity in a project | The fence is on for the whole PC: start command and VS Code panel | The fence comes with the start command; opened any other way, the panel included, a hook lets nothing run |
-| VS Code's own chat in a project | Off, except where the project's agent is Copilot: there it is Copilot's panel, and the managed settings switch its `Local` mode off | Off |
+| Copilot, Antigravity in a project | The fence is on for the whole PC. Copilot's panel works in the project's own window (below) | The fence comes with the start command or the project's own window; opened any other way, a hook lets nothing run |
+| VS Code's own chat in a project | Off, except in the own window of a Copilot project | The same |
 
 - Copilot and Antigravity read their sandbox settings from the user's own settings, not from the
-  project, and their VS Code panels take none from a project either. That is why the panels need the first choice.
+  project, and their VS Code panels take none from a project either. Copilot's panel does not even read Copilot's
+  own settings: VS Code gives it VS Code's `chat.agent.sandbox.*` instead.
+- A project has one desktop icon. It opens the coding agent in its own window or in VS Code, as the human chose
+  with the project (`--place`, remembered on this PC). For VS Code it runs `hosts/window.py`. For these two agents
+  that gives VS Code a settings folder of its own (`--user-data-dir`), the start command's environment, and the
+  fence in VS Code's words. In that window VS Code's `Local`, Claude and Codex modes are off.
+  For the other agents it opens VS Code as usual.
 - The hook of the first choice is one program, `hosts/only_projects/only-projects.mjs`: it looks for
   `.aigenenv/project.json` in the folder or above it. Claude Code, Codex and Copilot run it from
   settings only an administrator can change, OpenCode from a PC-wide plugin folder. Antigravity has no such place,
@@ -987,7 +995,7 @@ command checks the sandbox first (§10.8).
   in a folder under a `.aigenenv/project.json` when the start command was not used.
 
 Where the agents work only in projects, the managed settings force the sandbox on, `~/.copilot` holds
-its folders and hosts, so the VS Code panel has them too, and the start command refuses to start when they are missing.
+its folders and hosts, and the start command refuses to start when they are missing.
 
 **Antigravity.** Its sandbox is off by default and it starts in auto mode, in which a model
 decides which commands run outside the sandbox. No setting removes auto mode from the
@@ -1128,7 +1136,8 @@ A pair of coding agents is called switchable only after the switch tests pass fo
 
 ### 10.8 Start
 
-The shortcut on the desktop runs `hosts/start.py`: it checks the fence (or shows
+The shortcut on the desktop runs `hosts/open_project.py`, which hands over to `hosts/window.py` where the human chose
+VS Code (§10.4), and otherwise to `hosts/start.py`: it checks the fence (or shows
 the non-isolated warning), refuses to start when a protection file of the project is not what
 AIGenEnv makes (a program outside a fence can change it, and after an update of AIGenEnv the
 project is set up again), sets the environment the fence needs, and starts the coding agent

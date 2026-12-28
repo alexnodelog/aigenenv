@@ -234,7 +234,7 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
   </table>
   <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
-  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다.</p>
   <figure class="draw">
     <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
       <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
@@ -312,8 +312,8 @@ details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
     <li><b>에이전트가 무엇을 바꿨는지 색으로 보이게.</b> 바뀌기 전과 후를 나란히 보여 줍니다.</li>
     <li><b>어떤 코딩 에이전트를 골라도 같은 화면에서.</b> 에이전트를 바꿔도 사람이 쓰는 편집기는 그대로입니다.</li>
   </ol>
-  <p>AIGenEnv에서 코딩 에이전트를 실행하는 공식 방법은 <b>VS Code 아래쪽 터미널</b>과 <b>바탕화면 바로가기 아이콘</b> 두 가지입니다. 바로가기는 격리 장치를 먼저 점검하고 에이전트를 켭니다. 터미널에서 직접 켜면 그 점검은 건너뜁니다(격리 설정 자체는 적용됩니다). 자세한 것은 매뉴얼 00.</p>
-  <p>VS Code의 <b>옆 칸(패널)</b>에서 에이전트와 대화하는 방법도 있습니다. Claude Code와 Codex는 Windows에서 패널의 격리 시험을 통과했습니다(Linux·macOS는 시험 전). OpenCode는 프로젝트를 바탕 화면의 바로가기로 열어 터미널에서만 씁니다. Copilot과 Antigravity는 AIGenEnv를 설치할 때 <b>① AIGenEnv 전용</b>을 골랐으면 패널에서도 되고, <b>② AIGenEnv + 일반 폴더 함께 사용</b>를 골랐으면 바로가기로 씁니다. ②에서는 패널로 열거나 이름(<code>copilot</code>, <code>agy</code>)을 직접 치면 명령이 실행되지 않습니다. VS Code 터미널에서 열려면 프로젝트 폴더에서 <code>uv run --no-project C:\projects\AIGenEnv\hosts\start.py .</code>를 실행합니다(AIGenEnv를 다른 곳에 두었으면 그 경로로). 패널은 <b>AIGenEnv 설치 스크립트가 격리 설정을 넣은 PC에서만</b> 씁니다. 확장만 따로 설치하면 격리가 걸리지 않을 수 있습니다.</p>
+  <p>AIGenEnv에서 코딩 에이전트를 실행하는 방법은 <b>바탕 화면의 프로젝트 아이콘</b>입니다. 프로젝트를 만들 때 고른 곳(에이전트 화면 또는 VS Code)에서 열립니다. 여는 곳은 나중에 바꿀 수 있습니다. 자세한 것은 매뉴얼 00.</p>
+  <p>VS Code의 <b>옆 칸(패널)</b>에서 에이전트와 대화하는 방법도 있습니다. Claude Code와 Codex는 Windows에서 패널의 격리 시험을 통과했습니다(Linux·macOS는 시험 전). OpenCode는 공식 확장(<code>sst-dev.opencode</code>)을 설치하고 <code>Ctrl</code>+<code>Shift</code>+<code>P</code>에서 <code>Open opencode</code>를 고르면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다. Copilot과 Antigravity는 프로젝트를 만들 때 여는 곳으로 <b>VS Code</b>를 고르고, <b>바탕 화면의 프로젝트 아이콘으로 연 창</b>에서 씁니다. 평소 창과 설정이 따로라서 Copilot은 그 창에서 프로젝트마다 한 번 로그인합니다. 확장은 평소 창에 설치한 것을 함께 씁니다. ② AIGenEnv + 일반 폴더 함께 사용을 골랐을 때 이 두 에이전트를 다르게 열거나 이름(<code>copilot</code>, <code>agy</code>)을 직접 치면 명령이 실행되지 않습니다. VS Code 터미널에서 열려면 프로젝트 폴더에서 <code>uv run --no-project C:\projects\AIGenEnv\hosts\start.py .</code>를 실행합니다(AIGenEnv를 다른 곳에 두었으면 그 경로로). 패널은 <b>AIGenEnv 설치 스크립트가 격리 설정을 넣은 PC에서만</b> 씁니다. 확장만 따로 설치하면 격리가 걸리지 않을 수 있습니다.</p>
 </section>
 
 <!-- ===== 3. OS별 설치 ===== -->
@@ -516,9 +516,9 @@ x64</pre>숫자는 달라도 됩니다. <code>Command 'code' not found</code>가
 
   <div class="step" id="ai-off">
     <div class="step-head"><h4>④ (선택) VS Code에 들어 있는 AI를 모든 폴더에서 끄기</h4><span class="where w-gui">VS Code 화면</span></div>
-    <p>VS Code에는 GitHub Copilot 채팅이 처음부터 들어 있습니다. AIGenEnv로 만든 프로젝트에서는 저절로 꺼집니다(①을 고르고 Copilot을 쓰는 프로젝트는 빼고). 다른 폴더에서도 쓰지 않을 사람은 아래대로 끕니다. 채팅 칸이 두 개 보이면 헷갈려서 엉뚱한 곳에 일을 시키기 쉽습니다.</p>
+    <p>VS Code에는 GitHub Copilot 채팅이 처음부터 들어 있습니다. AIGenEnv로 만든 프로젝트에서는 저절로 꺼집니다. 다른 폴더에서도 쓰지 않을 사람은 아래대로 끕니다. 채팅 칸이 두 개 보이면 헷갈려서 엉뚱한 곳에 일을 시키기 쉽습니다.</p>
     <div class="note"><b>이 채팅을 쓰고 있다면 끄지 않습니다</b>
-      다른 폴더에서는 전처럼 쓸 수 있습니다. 설치할 때 ①을 고르고 Copilot을 쓰는 프로젝트에서는 이 칸이 바로 Copilot 패널입니다. 아래쪽 실행 방식이 <code>Copilot</code>인지 확인하고 씁니다. 격리가 없는 <code>Local</code>은 고를 수 없게 되어 있습니다. ②를 골랐다면 바탕 화면의 바로가기로 엽니다.</div>
+      다른 폴더에서는 전처럼 쓸 수 있습니다. Copilot을 쓰는 프로젝트에서는 바탕 화면의 프로젝트 아이콘으로 연 VS Code 창에서만 이 칸이 켜지고, 그 칸이 바로 Copilot 패널입니다. 입력 칸에 <code>sandbox enabled</code>라고 보이면 격리가 켜진 것입니다.</div>
     <ol>
       <li><span class="menu"><span>파일</span><i>→</i><span>기본 설정</span><i>→</i><span>설정</span></span> (File → Preferences → Settings). 단축키 <code>Ctrl</code>+<code>,</code></li>
       <li>위쪽 검색 칸에 <code>chat.disableAIFeatures</code>를 붙여 넣습니다.</li>
@@ -612,8 +612,7 @@ x64</pre>숫자는 달라도 됩니다. <code>Command 'code' not found</code>가
 
   <h3>작업 흐름: 하루 작업</h3>
   <ol class="timeline">
-    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>프로젝트 폴더를 엽니다(<span class="menu"><span>파일</span><i>→</i><span>최근 항목 열기</span></span>).</li>
-    <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>바탕화면 바로가기로 에이전트를 켭니다. 또는 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>에서 매뉴얼 00의 시작 명령으로 켭니다. 패널을 쓰는 사람은 옆 칸을 엽니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">바탕 화면</span><br>프로젝트 아이콘을 두 번 누릅니다. VS Code가 열리면 옆 칸에서 에이전트를 엽니다.</li>
     <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>"이어서 하자"처럼 우리말로 부탁합니다.</li>
     <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>파일을 만들고 고칩니다. 그동안 탐색기의 파일 이름 색이 바뀌는 것은 정상입니다. 작업 중인 파일은 사람이 고치지 않습니다.</li>
     <li><span class="who you">사람</span> <span class="where w-gui">VS Code 화면</span><br>에이전트가 읽어 보라고 한 문서(<code>PRD.md</code>, <code>PLAN.md</code>)를 열고 <code>Ctrl</code>+<code>Shift</code>+<code>V</code>로 읽습니다.</li>

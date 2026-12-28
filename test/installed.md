@@ -18,7 +18,7 @@ GitHub 저장소의 `Actions` → 왼쪽의 `pc` → 맨 위의 실행 → `Summ
 ## 시작하기 전에
 
 1. `Windows 키 + R` → `winver`. Windows 11이고 `OS 빌드`가 26100.9278, 26200.9278, 26300.9550 이상이어야 한다(같은 앞자리끼리 비교).
-   낮으면 `설정` → `Windows 업데이트`를 먼저 한다. 에디션(Home, Pro)도 적어 둔다. Home에서는 아직 시험하지 않았다.
+   낮으면 `설정` → `Windows 업데이트`를 먼저 한다. 에디션(Home, Pro)도 적어 둔다. Home에서는 Claude Code의 설치와 격리를 확인했다(2026-12-27). Codex, Copilot, Antigravity의 격리는 아직 확인하지 않았다.
 2. 바뀌는 것: 프로그램이 PC 전체에 설치되고, 격리용 Windows 계정 `srt-sandbox`와 방화벽 규칙이 생긴다. 격리는
    AIGenEnv로 만든 프로젝트 폴더에 걸린다. 다른 폴더에서는, 설치할 때 ①(AIGenEnv 전용)을 고르면 에이전트가 일하지 않고 ②(AIGenEnv + 일반 폴더 함께 사용)를 고르면 평소처럼 쓴다. ②를 골랐을 때 다른 폴더에서도 남는 것은 둘이다:
    Codex는 격리를 켠 채로 시작하고, 격리에 막힌 명령은 승인해야 실행된다. Copilot은 승인을 모두 건너뛰는 `--yolo`를 못 쓴다. 이미 쓰던 설정 파일은
@@ -41,8 +41,8 @@ GitHub 저장소의 `Actions` → 왼쪽의 `pc` → 맨 위의 실행 → `Summ
 한글 문서는 다시 확인하지 않아도 된다. `test/hangul`의 보고서, 기안문, 신청서가 한글 2020에서 제대로 열렸다(2026-12-26). "상위 버전에서
 작성되었다"는 안내 창은 정상이다.
 
-OpenCode와 Copilot은 쓸 때만 1번(`2` 또는 `4`)과 3번을 한 번 한다. 설치할 때 ①을 골랐으면 Copilot과 Antigravity는
-VS Code 패널에서도 되고(Copilot은 실행 방식 `Copilot`, `Local`은 고를 수 없어야 한다), ②를 골랐으면 바로가기로만 연다. Antigravity는
+OpenCode와 Copilot은 쓸 때만 1번(`2` 또는 `4`)과 3번을 한 번 한다. Copilot과 Antigravity의 VS Code 패널은
+여는 곳을 VS Code로 고른 프로젝트의 아이콘으로 연 창에서 본다(Copilot은 입력 칸에 `sandbox enabled`가 보여야 한다). Antigravity는
 릴리스 전에 진짜 로그인으로 한 번은 해야 한다. 1번을 `5`로 하고 2번을 `--agent antigravity`로 한 뒤 바로가기로 열어 3번을 한다.
 
 에이전트를 더 자세히 바꿔 보는 시험은 [에이전트 바꾸기](switching.md)에 있다. 6번이 매끄럽지 않을 때만 한다.

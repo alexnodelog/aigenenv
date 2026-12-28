@@ -1,7 +1,7 @@
 # rules/web-ts.md
 
 Web app, TypeScript end to end. One Next.js server renders the pages and runs the logic;
-it ships as a container, or as Vercel's build for personal use, and keeps any durable data
+it ships as a container, or as Vercel's build for personal or free public use, and keeps any durable data
 in PostgreSQL.
 
 `GLOBAL_RULES.md` → this file → `CLAUDE.md` → current task. This file holds only what
@@ -15,9 +15,10 @@ Python libraries (`web-api`), or if one person uses it on one machine with local
 (`pc-app-python`).
 
 The host follows `PRD.md` Constraints. **Personal use** — only the human and people close
-to them, for no job, organization or income: Vercel Hobby. Every other case: Render, or an
-Oracle Cloud VM by ADR — the container hosts. Work for an employer or a public body is not
-personal use, even when nothing is charged. Where this file says "Vercel" or "container
+to them, for no job, organization or income — and **free public use** — made by an individual,
+free to anyone, no income, only material anyone may see: Vercel Hobby. Every other case: Render, or an
+Oracle Cloud VM by ADR — the container hosts. Work for an employer or a public body is
+neither, even when nothing is charged. Where this file says "Vercel" or "container
 hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
 
 ---
@@ -44,7 +45,7 @@ hosts", the line applies to those hosts only. `DECISIONS.md` names the host.
 | Tests | Vitest — `node` for logic, browser mode (`@vitest/browser-playwright`, `vitest-browser-react`) for client components; Playwright for pages | — | jsdom, happy-dom; Jest; Cypress |
 | Third-party runtime resources | None: scripts, styles and fonts ship in the build; fonts through `next/font` | — | `<script>` or `<link>` to a CDN; tracking or analytics tags |
 | Deploy artifact | Container hosts: `Dockerfile` → container image. Vercel: Vercel's build of the tagged commit, uploaded by the locked Vercel CLI | — | Docker required for local development or tests; a release image built on a developer machine; Vercel's Git deployments |
-| Hosting | Personal use: Vercel Hobby. Otherwise: Render free web service. Either with Neon Free Postgres, created at Neon directly, when the app keeps durable data | Oracle Cloud Always Free VM | Vercel Hobby for work or revenue use, or from a private repository of a GitHub organization; the Vercel-managed Neon integration; Cloudflare Workers; Render's disk or Render free Postgres as the store of record; artificial traffic or CPU load to defeat a host's idle policy |
+| Hosting | Personal or free public use: Vercel Hobby. Otherwise: Render free web service. Either with Neon Free Postgres, created at Neon directly, when the app keeps durable data | Oracle Cloud Always Free VM | Vercel Hobby for work or revenue use, or from a private repository of a GitHub organization; the Vercel-managed Neon integration; Cloudflare Workers; Render's disk or Render free Postgres as the store of record; artificial traffic or CPU load to defeat a host's idle policy |
 
 A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
 <reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
@@ -317,7 +318,8 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
   `global-error.tsx`. They show what failed and what to try, and the digest Next.js
   attaches, never the message of a server error.
 - `next.config.ts` `headers()` sets, for every path, `X-Content-Type-Options: nosniff` and
-  `Referrer-Policy: strict-origin-when-cross-origin`.
+  `Referrer-Policy: strict-origin-when-cross-origin`. `poweredByHeader: false` stops
+  Next.js from naming itself in every response.
 - `proxy.ts` generates a fresh nonce per request and sets, on the request and on the
   response, this Content-Security-Policy: `default-src 'self'; script-src 'self'
   'nonce-<nonce>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self'
@@ -330,6 +332,10 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 - Logs go to stdout, one line per event. The app writes no log files.
 - Vercel: the project token can read the project's environment variables, including
   `DATABASE_URL`, so it is handled as the database credential (§5.5).
+- Every administrator page is under `/admin` and every administrator route handler under
+  `/api/admin`. An institution that adopts the app can then admit only its
+  own addresses there with one web server setting. That is a second lock: the permission
+  check of every administrator function stays.
 - When `PRD.md` Constraints says institution adoption is possible, an administrator page
   shows daily unique visitors, page views, sessions, and views per page. A visitor is
   counted by a hash of the client address and user agent with a salt that changes every
@@ -473,7 +479,7 @@ right use case and the result is shown — not the rule itself.
   element, a URL, or a response.
 - Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
   (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
-  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  When `PRD.md` Constraints records free public, work or revenue use, a violation fails the release; for
   personal use the check SHOULD run. A clean result is not a conformance claim: the manual
   checks are done when an institution adopts the app.
   A Playwright test visits each route and runs

@@ -412,7 +412,8 @@ missing.
   never downloads or updates it.
   - Its ADR records the developer, the official page, the exact commit, the SHA-256, the
     licence of the weights and any terms on the data it was trained on. All of them permit
-    the project's use; a non-commercial term on either rules the model out for work.
+    the project's use; a non-commercial term on either rules the model out for
+    every use but personal.
   - It comes from its own developer, not a re-uploader, in ONNX, GGUF or safetensors. A
     pickle-based file (`.bin`, `.pt`, `.pth`, `.pkl`) or one that needs
     `trust_remote_code` is PROHIBITED.

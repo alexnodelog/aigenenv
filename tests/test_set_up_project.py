@@ -10,6 +10,7 @@ import pc
 import pytest
 import set_up_project as setup
 import start
+from build_entry import antigravity_parts, in_parts
 
 AGENTS = list(setup.HOSTS)
 
@@ -57,6 +58,27 @@ def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent,
         "GLOBAL_RULES.md", "rules/web-python.md", "rules/module-ai-api.md", "rules/module-deployment.md",
     ]
     assert 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n' in (repo / "pyproject.toml").read_text()
+
+
+def test_antigravity_gets_the_rules_in_files_it_loads_and_a_list_to_read(repo):
+    set_up(repo, "--agent", "antigravity", "--archetype", "web-api", "--modules", "ai-api")
+    parts = {rule: [repo / part for part in antigravity_parts(rule)] for rule in ("GLOBAL_RULES.md", "rules/web-api.md")}
+    front = "---\ntrigger: always_on\n---\n\n"
+    for rule, files in parts.items():
+        texts = [file.read_text(encoding="utf-8") for file in files]
+        assert all(text.startswith(front) and len(text.encode()) < 24_000 for text in texts)
+        assert "".join(text.removeprefix(front) for text in texts) == (repo / rule).read_text(encoding="utf-8")
+    assert {file for files in parts.values() for file in files} == set((repo / ".agents/rules").iterdir())
+    for file in ("AGENTS.md", ".agents/agents/builder/agent.md"):
+        assert "- `rules/module-ai-api.md`\n" in (repo / file).read_text(encoding="utf-8")
+
+
+def test_every_rule_fits_the_files_antigravity_loads():
+    rules = [pc.AIGENENV / "GLOBAL_RULES.md", *(pc.AIGENENV / "rules").glob("*.md")]
+    for file in rules:
+        name = file.relative_to(pc.AIGENENV).as_posix()
+        if parts := antigravity_parts(name):
+            assert all(len(text.encode()) < 23_900 for text in in_parts(file.read_text(encoding="utf-8"), len(parts))), name
 
 
 def test_the_place_of_the_icon_stays_when_the_agent_changes(repo):

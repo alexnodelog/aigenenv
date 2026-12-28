@@ -1,6 +1,6 @@
 ---
 name: next-web-release
-description: Set up, build, deploy, back up and roll back a web-ts project (Next.js on Vercel for personal use, or a standalone container on Render; Neon PostgreSQL, Better Auth, Drizzle). Use when creating a web-ts project, when editing next.config.ts, vercel.json, src/proxy.ts, drizzle.config.ts, src/adapters/db/client.ts, the Better Auth configuration or its hooks, src/adapters/db/migrate.ts, the Dockerfile or CI and backup workflows, when pnpm install fails with ERR_PNPM_IGNORED_BUILDS, when a release carries a file under drizzle/, when a deploy or a post-deploy check fails, when a Vercel deployment is paused or staged, or when rolling back.
+description: Set up, build, deploy, back up and roll back a web-ts project (Next.js on Vercel for personal or free public use, or a standalone container on Render; Neon PostgreSQL, Better Auth, Drizzle). Use when creating a web-ts project, when editing next.config.ts, vercel.json, src/proxy.ts, drizzle.config.ts, src/adapters/db/client.ts, the Better Auth configuration or its hooks, src/adapters/db/migrate.ts, the Dockerfile or CI and backup workflows, when pnpm install fails with ERR_PNPM_IGNORED_BUILDS, when a release carries a file under drizzle/, when a deploy or a post-deploy check fails, when a Vercel deployment is paused or staged, or when rolling back.
 ---
 
 # next-web-release
@@ -11,8 +11,8 @@ run with `shell: bash`; without pipefail a failed `pg_dump` exits 0 and leaves a
 that looks like a backup. On a person's machine,
 `.aigenenv/scripts/back_up.py` does the piping, the same way in every shell.
 
-The host is the one `DECISIONS.md` names: Vercel for personal use, Render (or an Oracle VM)
-otherwise. Steps marked **Vercel** or **Container** apply to that host only; Container
+The host is the one `DECISIONS.md` names: Vercel for personal or free public use, Render (or
+an Oracle VM) otherwise. Steps marked **Vercel** or **Container** apply to that host only; Container
 steps are written for Render.
 
 ## 1. First setup on a developer machine

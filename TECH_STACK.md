@@ -40,12 +40,18 @@ Performance and trends MUST NEVER outweigh maintainability.
 
 Every tool selected here MUST be free, be installable on a company-owned PC, and be
 actively maintained. It MUST allow commercial use, with one exception: hosting for
-personal use (§6). Always-free offerings are preferred over time-limited trials.
+personal and free public use (§6). Always-free offerings are preferred over time-limited trials.
 
 **Personal use** means a project whose `PRD.md` Constraints record that only the human
-and people close to them use it, for no job, organization or income. Work for an employer
-or a public body is commercial use even when nothing is charged. A free tier that forbids
-commercial use MAY be a Default only for personal use. When the recorded use changes, the
+and people close to them use it, for no job, organization or income. **Free public use**
+means one made by an individual that anyone may use, with no income of any kind,
+advertising and donations included, and only material anyone may see. A tool whose main
+use is an organization's work, that takes in its unpublished material, or that an
+organization ordered or runs is work: commercial use, even when nothing is charged and
+nobody asked for it. A free tier that forbids commercial use MAY be a Default only for
+personal and free public use. A library, model or other part whose licence forbids commercial
+use MAY be used only for personal use: a free public app hands it to people whose use may be
+commercial. When the recorded use changes, the
 PRD is revised through discover and the hosting ADR is reopened before the next release.
 
 ---
@@ -136,6 +142,9 @@ Applies to every archetype.
 | Dependency vulnerability scan | osv-scanner, tagged release binary, version and SHA-256 in `DECISIONS.md`; runs in CI only | `uv audit` once uv no longer marks it experimental, with `pnpm audit` for `pnpm-lock.yaml` | A scan in the builder's or reviewer's check commands; any setting that turns a failed lookup into a pass |
 | SBOM | Syft, tagged release binary, version and SHA-256 in `DECISIONS.md`; CycloneDX JSON | — | An SBOM generated on a developer machine |
 | Accessibility check | axe-core: `@axe-core/playwright` (`web-ts`, `web-api`), `axe-core` in Vitest browser mode (`web-static`), axe-playwright-python (`web-python`) | — | Accessibility overlay widgets; a passing automated check reported as conformance |
+| Web vulnerability scan (institution adoption only) | ZAP, plus AIGenEnv's own script for what ZAP misses; against a copy of the app started for the scan, with made-up data | — | Scanning a live server; reporting an item the scanner cannot see as passed |
+| Load test (institution adoption only) | Locust, run with `uvx` | k6 | Load on a live or free-tier host |
+| HTML and CSS standard check (institution adoption only) | Nu Html Checker (`vnu-jar`) | html-validate | — |
 
 **Why uv instead of Poetry.** uv resolves and installs an order of magnitude faster, ships
 as a single binary, and replaces pip, virtualenv, pipx, and pyenv at once — so Python
@@ -179,6 +188,15 @@ that review to the rule or check that covers it.
 on every release at no cost. axe-core is the engine most tools wrap; it is MPL-2.0, which
 permits commercial use. Overlay widgets that claim to fix a site at runtime are prohibited:
 they do not make the markup accessible.
+
+**Why ZAP, Locust and vnu.** Tried on a sample app with planted defects (2026-12-27). ZAP
+2.17.1 (Apache-2.0) found the SQL injection, the cross-site scripting and the path traversal
+in under a minute and reported nothing on the sound app. It missed the directory listing, the
+error page, the cookie flags and the open administrator page, which a short script of our own
+found. Neither saw one user reading another's record: only the app's own access tests do.
+Locust (MIT) runs from `uvx` in one line on every OS; k6 (AGPL-3.0) is a separate binary. ZAP
+needs Java or Docker, so it runs in GitHub Actions for a private repository, and in Docker on
+the owner's PC for a public one, whose run logs anyone can read.
 
 ---
 
@@ -273,7 +291,7 @@ Rules, skills and agent roles all work as in isolated mode.
 | Running with the fence off or unavailable, other than in non-isolated mode; skipping approvals | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
 | A mode in which a model decides what is allowed (Claude Code and Antigravity auto mode, Codex `auto_review`), relied on for any requirement above | The answer can differ each time |
 | Codex's own modes (`:workspace`, `:read-only`, full access) | They let shell commands read the user's folder, and the VS Code panel starts in one of them |
-| Copilot's and Antigravity's VS Code panels in a project | They take no sandbox settings from a project. They work only where the human chose that the agents work only in projects; otherwise a hook refuses their commands. Copilot's `Local` mode runs no administrator's hook, so `set_up_project.py` turns VS Code's own chat off (`chat.disableAIFeatures`), or the managed settings turn `Local` off |
+| Copilot's and Antigravity's VS Code panels in a project | They take no sandbox settings from a project. They work in the window that `hosts/window.py` opens with the fence in VS Code's own settings. Copilot's `Local` mode runs no administrator's hook, so `set_up_project.py` turns VS Code's own chat off (`chat.disableAIFeatures`) everywhere else |
 | WSL2 on Windows | A second OS, disk and toolchain to look after, and Windows apps could be run only as Linux builds |
 | `srt` around the whole agent process | On Windows it gives the program no console, so there is no chat; everywhere the agent's login ends up inside the fence with the commands |
 | MXC process container around Git Bash | Git Bash cannot start in it (`0xC0000142`); no setting changes that |
@@ -840,6 +858,7 @@ together; if the tag's CI fails, the pin is not moved and users keep the previou
 ## 6. Hosting
 
 Every Default below permits commercial use, except where its column is personal use (§1).
+Free public use follows the work column, except `web-ts`, which takes the personal one.
 
 | Archetype | Default — personal use | Default — work or revenue | Alternative | Notes |
 |---|---|---|---|---|
@@ -856,8 +875,11 @@ assets and adds new features only there; Pages keeps working but is no longer th
 An assets-only Worker has no script, so it serves files the way Pages does, with
 `_headers` and `_redirects` supported.
 
-**Vercel — personal use only.** Its Hobby plan is restricted to non-commercial personal
-use. It is the personal Default for `web-ts` because it does not spin down — Render's free
+**Vercel — personal and free public use only.** Its Hobby plan is for personal or
+non-commercial use (terms of service §4, read 27 December 2026). Vercel can stop a Hobby
+project at any time, and a team paused at a limit does not resume by itself, so a free public
+service that people come to rely on moves to Render or a paid plan. It is the Default for
+`web-ts` in both uses because it does not spin down — Render's free
 service takes about a minute to wake, which a non-developer reads as a broken app — and
 because it builds Next.js natively. Exceeding a Hobby limit pauses the account's
 deployments until the owner acts. Runtime logs are kept for one hour. Hobby deploys
@@ -881,7 +903,8 @@ deploys with `actions/deploy-pages` (`pages: write`, `id-token: write`), so no d
 token is stored. It cannot set response headers or redirects: the Content-Security-Policy
 goes in a `<meta>` tag, which cannot carry `frame-ancestors`, and a renamed page keeps a
 stub at its old path. Moving to Cloudflare later adds `_headers`, `_redirects` and
-wrangler; the site's address changes.
+wrangler; the site's address changes. Free public use starts on Cloudflare for that reason:
+strangers keep the address, and Cloudflare sets the headers GitHub Pages cannot.
 
 Render's documentation says its free instances are not for production applications.
 
@@ -967,7 +990,7 @@ and an ADR.
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
 | Documents to blocks | Our own readers on the libraries above (skill `rag-documents`) | Docling (MIT), by ADR, only when the human names it | A hosted conversion or OCR API |
-| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
+| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project whose use is not personal; EasyOCR and others that need PyTorch |
 | Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse beside it | A search server |
@@ -1435,7 +1458,7 @@ search.
 |---|---|---|---|
 | Archetypes | `pc-app-python`, `web-python`, `web-api` | — | A second engine in TypeScript |
 | Who writes the file | Code, from a typed manuscript the model wrote | — | A model that writes XML or layout |
-| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except for personal use (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
 | `.hwp` output | None | python-hwpx's writer, experimental | — |
 | `.hwp` input | The person saves it as HWPX | python-hwpx's conversion, losses shown | A silent conversion |
 | DOCX | python-docx (MIT) | docxtpl (LGPL-2.1) with Jinja's sandbox | docxtpl without it |
@@ -1476,8 +1499,9 @@ a document is held against its own facts and the organization's form, never agai
 anything else needs a licence of its own, with no price shown. So it fails the rule on free parts for work and
 public institutions, and it runs only on Windows with Hangul installed. The person does these two steps in Hangul.
 
-**pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Work at a
-public institution is not covered either way.
+**pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Its text
+permits use by a government institution, but a company that receives the app is not covered,
+so it stays out of everything but personal use.
 
 **Preview.** rhwp-python 0.8.1 drew a produced file and counted the same number of pages as python-hwpx's
 estimate in two documents (8 and 2 pages). Neither was compared with Hangul. Its Linux wheel loads only with
@@ -1673,8 +1697,8 @@ and should move to `web-ts` or `web-api`.
 | PGlite | Project dependency | The development and test database. No PostgreSQL install |
 | Chromium for tests | Project (`pnpm exec playwright install chromium`) | Downloaded once; tests then run offline |
 | Docker or Podman | System — optional | Local parity with the deployed container |
-| Render account | Account — work or revenue use | Free tier sleeps after idle |
-| Vercel account | Account — personal use | Hobby, personal non-commercial only (§6) |
+| Render account | Account — work or revenue use; Python web apps of any use | Free tier sleeps after idle |
+| Vercel account | Account — personal or free public use | Hobby, non-commercial only (§6) |
 | Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
 | PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version the same as the server's |
 
@@ -1777,7 +1801,7 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 
 Nothing else in this stack requires payment at any stage, including the final deployed
 state. Free tiers that forbid commercial use — Vercel Hobby, GitHub Pages, EAS — are
-Defaults only for personal use (§1), so the guarantee holds for every use the PRD records.
+Defaults only for personal use, and Vercel Hobby also for free public use (§1), so the guarantee holds for every use the PRD records.
 A change of use moves the project to the work Default before its next release.
 
 ### 9.13 Network dependence

@@ -46,7 +46,7 @@ stage and are marked **[safety]**.
 | Category | Default | Alternative | Prohibited |
 |---|---|---|---|
 | Who writes the file | Code, from a typed manuscript | — | A model that writes XML, HTML, layout or file-making code |
-| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib, except in a hobby project (non-commercial licence); Hancom's automation of Hangul (free for personal non-commercial use only); a finished document-making tool as a dependency |
+| HWPX: write, fill, edit | python-hwpx, stable names only, its update check off (§5) | Project code: `zipfile`, lxml | pyhwpxlib, except for personal use (non-commercial licence); Hancom's automation of Hangul (free for personal non-commercial use only); a finished document-making tool as a dependency |
 | HWP (`.hwp`) output | None. HWPX is the open format | python-hwpx's writer, shown as experimental; the person opens each kind in Hangul before its first use | — |
 | `.hwp` template or form | The person saves it as HWPX in Hangul | python-hwpx's conversion, with everything it could not carry over shown | A silent conversion |
 | DOCX | python-docx | docxtpl with Jinja's sandboxed environment, when the organization already has templates written for it | docxtpl without the sandbox: a template can run code |
