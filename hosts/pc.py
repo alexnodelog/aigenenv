@@ -80,6 +80,7 @@ class Project:
     modules: tuple[str, ...] = ()
     own_rule: str = ""
     isolated: bool = True
+    place: str = "terminal"  # where the desktop icon opens it: terminal or vscode
 
     @property
     def worktrees(self) -> Path:

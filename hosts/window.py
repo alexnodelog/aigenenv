@@ -1,4 +1,4 @@
-"""Opens a project in VS Code. A second desktop icon runs this.
+"""Opens a project in VS Code. The desktop icon runs this, through open_project.py, when the human chose VS Code.
 
     uv run --no-project <AIGenEnv>/hosts/window.py <project folder>
 
