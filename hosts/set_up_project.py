@@ -42,6 +42,7 @@ SKILLS_FOR = {
     "agent-plugin": ("agent-plugin-release",),
     "rag": ("rag-setup", "rag-documents", "rag-eval", "rag-techniques"),
     "docgen": ("docgen-setup", "docgen-writing", "docgen-eval"),
+    "institution": ("institution-prep",),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
 PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
@@ -174,7 +175,8 @@ def skills_for(project: pc.Project) -> list[str]:
 
 def used_from_aigenenv(project: pc.Project) -> list[str]:
     """What of AIGenEnv concerns this project. A folder ends in a slash."""
-    return [*project.rules, *(f"skills/{name}/" for name in [*skills_for(project), "project-setup"]), "agents/", "scripts/", "hosts/", "install/"]
+    return [*project.rules, *(f"skills/{name}/" for name in [*skills_for(project), "project-setup"]), "agents/", "scripts/", "hosts/", "install/",
+            *(("institution/", "SECURE_CODING.md") if "module-institution" in project.modules else ())]
 
 
 def copied_files(project: pc.Project) -> dict[str, str]:
@@ -184,7 +186,12 @@ def copied_files(project: pc.Project) -> dict[str, str]:
     sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
                for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*"))
                if file.is_file() and file.parent.name != "__pycache__"}
-    sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))}
+    sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))
+                if "module-institution" in project.modules or not file.name.startswith("institution_")}
+    if "module-institution" in project.modules:
+        sources |= {f".aigenenv/{file.relative_to(pc.AIGENENV).as_posix()}": file
+                    for file in sorted((pc.AIGENENV / "institution").rglob("*")) if file.is_file() and file.parent.name != "__pycache__"}
+        sources["SECURE_CODING.md"] = pc.AIGENENV / "SECURE_CODING.md"
     sources |= {rule: pc.AIGENENV / rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"}
     return {name: file.read_text(encoding="utf-8") for name, file in sources.items()}
 
@@ -452,6 +459,8 @@ def group(name: str) -> str:
         return "룰"
     if name.startswith(".aigenenv/scripts/"):
         return "점검 스크립트"
+    if name.startswith(".aigenenv/institution/") or name == "SECURE_CODING.md":
+        return "기관 도입 문서 양식과 점검 기준"
     if name.startswith(REFERENCE):
         return "프로젝트 룰을 쓸 때 보는 자료"
     return name

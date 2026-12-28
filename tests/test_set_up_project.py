@@ -330,3 +330,22 @@ def test_a_skill_comes_with_its_folders_and_without_python_leftovers(tmp_path, m
     monkeypatch.setattr(pc.Project, "rules", [])
     copied = setup.copied_files(pc.Project(tmp_path, "claude", modules=("rag",)))
     assert sorted(copied) == [".claude/skills/rag-documents/SKILL.md", ".claude/skills/rag-documents/readers/a.py"]
+
+
+def test_an_app_gets_the_institution_module_when_it_is_finished(repo):
+    set_up(repo, "--agent", "claude", "--archetype", "web-python", "--modules", "ai-api")
+    set_up(repo, "--modules", "module-ai-api,module-deployment,institution")
+    assert status(repo) == ""
+    assert "rules/module-institution.md" in (repo / "CLAUDE.md").read_text(encoding="utf-8")
+    assert json.loads((repo / setup.RECORD).read_text())["modules"] == ["module-ai-api", "module-deployment", "module-institution"]
+
+
+def test_the_institution_files_come_only_with_their_module(tmp_path):
+    def names(*modules):
+        return set(setup.copied_files(pc.Project(tmp_path, "claude", modules=modules)))
+
+    added = names("module-institution") - names()
+    assert {".aigenenv/scripts/institution_docs.py", ".aigenenv/institution/data/점검.toml", "SECURE_CODING.md",
+            ".claude/skills/institution-prep/SKILL.md"} <= added
+    assert sum(name.startswith(".aigenenv/institution/templates/") for name in added) == 65
+    assert not any("institution" in name for name in names())

@@ -106,7 +106,7 @@ def prepare(commit: str) -> None:
     changed = [name for name in git(REPO, "diff", "--name-only", commit, head).splitlines() if name not in RECORDS]
     if changed:
         raise CheckError(f"changed since {commit[:12]}: {', '.join(changed[:5])}")
-    names = git(REPO, "ls-tree", "-r", "--name-only", commit).splitlines()
+    names = git(REPO, "ls-tree", "-r", "-z", "--name-only", commit).split("\0")
     secret = [name for name in names if re.fullmatch(r"\.env(\..+)?", name.rsplit("/", 1)[-1]) and not name.endswith(".env.example")]
     if secret:
         raise CheckError(f"committed, and may hold a secret: {', '.join(secret)}")

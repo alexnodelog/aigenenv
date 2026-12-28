@@ -60,7 +60,7 @@ def changes_for(project_files: list[str], here: str, newest: str) -> list[list[s
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if version > number(here) and len(cells) == 4 and used(cells[0].strip("`")):
             rows.append([cells[0].strip("`"), *cells[1:]])
-    changed = [name for name in (git("diff", "--name-only", here, newest) or "").splitlines() if used(name)]
+    changed = [name for name in (git("diff", "--name-only", "-z", here, newest) or "").split("\0") if used(name)]
     explained = [row[0] for row in rows]
     return rows + [[name, "설명 없음", "모름", "모름"] for name in changed if not any(name == file or (file.endswith("/") and name.startswith(file)) for file in explained)]
 

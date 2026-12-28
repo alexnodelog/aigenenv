@@ -104,3 +104,11 @@ def test_a_project_starts_without_a_network(aigenenv, tmp_path, monkeypatch, cap
     g(aigenenv[1], "remote", "set-url", "origin", "/nowhere")
     new_version.remind()
     assert capsys.readouterr().out == ""
+def test_a_file_with_a_korean_name(aigenenv):
+    far = aigenenv[0]
+    (far / "institution").mkdir()
+    (far / "institution/점검.toml").write_text("1", encoding="utf-8")
+    g(far, "add", "-A")
+    g(far, "commit", "-m", "2")
+    g(far, "tag", "v0.2.0")
+    assert [row[0] for row in new_version.changes_for(["institution/"], "v0.1.0", "v0.2.0")] == ["institution/점검.toml"]

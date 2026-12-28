@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: Set up or change an AIGenEnv project. Use when the human wants to start a new project and the folder has no `.aigenenv/project.json`; when `PRD.md` is approved and the entry file brings in no archetype rule; when `state.md` `## Next` says to run project-setup; when `BLOCKED` names a stack entry the rule does not allow; when `## Checks` or `## Run` of the entry file is missing or wrong; when the human wants another coding agent, says "이어서 하자" after changing it, or asks to update the rules and skills; or when the shortcut says the fence cannot start. Never inside an orchestrator session.
+description: Set up or change an AIGenEnv project. Use when the human wants to start a new project and the folder has no `.aigenenv/project.json`; when `PRD.md` is approved and the entry file brings in no archetype rule; when `state.md` `## Next` says to run project-setup; when `BLOCKED` names a stack entry the rule does not allow; when `## Checks` or `## Run` of the entry file is missing or wrong; when the human wants another coding agent, says "이어서 하자" after changing it, or asks to update the rules and skills; when the human says "기관 도입 준비" and `rules/module-institution.md` is not in the project; or when the shortcut says the fence cannot start. Never inside an orchestrator session.
 ---
 
 # project-setup
@@ -24,7 +24,7 @@ Read `.aigenenv/project.json`, then `state.md` if there is one.
 | `PRD.md` approved again after its use, users, place, network, code visibility, AI or institution line changed | §3, comparing with the entry recorded in `DECISIONS.md` |
 | `state.md` or the human names a stack entry that does not fit | §6 |
 | `## Checks` or `## Run` missing or wrong | §4 |
-| Another coding agent, "이어서 하자", an update, the fence does not start | §7 |
+| Another coding agent, "이어서 하자", an update, "기관 도입 준비", the fence does not start | §7 |
 
 A project is ready for work when `project.json` names an archetype or an own rule, and
 `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`.
@@ -80,6 +80,7 @@ Data shared between two people always means a web archetype, however few they ar
 | An `AI:` line, and the product writes document files (reports, official letters, filled-in forms), in `pc-app-python`, `web-python` or `web-api` | `docgen` (brings `ai-api` with it). Add `rag` when its material comes from files or a search |
 | The app's own job is to download models and serve them to other programs on the PC | `ai-local` (brings `model-fetch` with it) |
 | No `AI:` line | none |
+| `institution adoption is possible` | nothing yet: `institution` is added when the human prepares the finished app (§7) |
 
 **Hosting**, for a web archetype. The use decides, not the archetype:
 
@@ -212,6 +213,7 @@ closing the coding agent:
 |---|---|
 | Another coding agent | `--agent <name>` |
 | The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
+| To prepare the finished app for an institution, with no `rules/module-institution.md` yet | `--modules <every module in .aigenenv/project.json>,institution`: the option replaces the list. After it they open the project and say "기관 도입 준비" again |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that nothing of AIGenEnv then protects the PC, and approvals are the agent's own |
 

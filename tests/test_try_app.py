@@ -108,10 +108,10 @@ def test_what_must_not_be_tried(app):
     run(app, "try_app.py", "remove", reviewed)
     code, text = run(app, "try_app.py", "prepare", reviewed)
     assert (code, "changed since" in text, "src/app/a.py" in text) == (2, True, True)
-    write(app, "web/.env.local", "A=1\n")
-    write(app, "web/.env.example", "A=\n")
+    write(app, "웹/.env.local", "A=1\n")
+    write(app, "웹/.env.example", "A=\n")
     commit(app)
-    assert run(app, "try_app.py", "prepare", "HEAD") == (2, "ERROR: committed, and may hold a secret: web/.env.local\n")
+    assert run(app, "try_app.py", "prepare", "HEAD") == (2, "ERROR: committed, and may hold a secret: 웹/.env.local\n")
 
 
 def test_unfilled_run_section_and_failed_setup_leave_no_copy(app):
