@@ -44,7 +44,7 @@ def files(project: pc.Project) -> dict[str, object]:
 
 
 def settings(project: pc.Project) -> dict:
-    guarded = [str(project.repo / path) for path in [*GUARDED, ".git/hooks", ".git/config"]]
+    guarded = [str(project.repo / path) for path in [*GUARDED, *pc.own_paths(project), ".git/hooks", ".git/config"]]
     unreadable = [pc.PRIVATE, user_folder(), *([pc.HOME] if pc.WINDOWS else [])]
     # A commit in a task folder may write to the repository's .git, which the sandbox keeps read-only.
     # Its sandbox lets commands write to no folder that is not named here, the project's own included.

@@ -33,7 +33,8 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
 
 
 def files(project: pc.Project) -> dict[str, object]:
-    guarded = [*(f"{path}/**" if path != "opencode.json" else path for path in GUARDED), ".git/**"]
+    guarded = [*(f"{path}/**" if path != "opencode.json" else path for path in GUARDED), ".git/**",
+               *pc.as_patterns(pc.own_paths(project))]
     tasks = {"action": "external_directory", "resource": f"{project.worktrees.as_posix()}/**", "effect": "allow"}
     ours: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",

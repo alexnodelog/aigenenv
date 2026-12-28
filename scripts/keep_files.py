@@ -5,7 +5,7 @@
 
     uv run --no-project .aigenenv/scripts/keep_files.py <claude|opencode|codex|copilot|antigravity>    (the call comes on stdin, as JSON)
 
-Only in a project without the fence, which would close these files by itself. Commands that read them stay allowed. It reads
+Only in a project without the fence, which closes these files by itself. Commands that read them stay allowed. It reads
 the command's words, so a program that builds the path by itself passes; hosts/changed.py tells the human of that.
 """
 
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parent.parent.parent
-FOLDERS = (".claude/skills/", ".agents/skills/", ".claude/agents/", ".opencode/agents/", ".codex/agents/", ".github/agents/", ".agents/agents/", ".agents/rules/", ".aigenenv/scripts/")
+FOLDERS = (".claude/skills/", ".agents/skills/", ".claude/agents/", ".opencode/agents/", ".codex/agents/", ".github/agents/", ".agents/agents/", ".agents/rules/", ".aigenenv/scripts/", ".aigenenv/institution/", "SECURE_CODING.md")
 # What only AIGenEnv writes for an agent, its refusal among it. Files that also hold the human's own settings are not here.
 SETTINGS = {
     "opencode": ("opencode.json", ".opencode/plugins/aigenenv-keep.js"), "codex": (".codex/config.toml",), "copilot": (".github/hooks/aigenenv.json",),
@@ -66,7 +66,7 @@ def touched(word: str, folder: PurePosixPath, files: list[str]) -> str:
         if fnmatch.fnmatchcase(str(own), path) or fnmatch.fnmatchcase(str(own), f"{path}/*"):
             return True
         # A new file among ours: in a skill's folder, beside the scripts, or a role for another model (builder-deep.md).
-        within = name.startswith((".claude/skills/", ".agents/skills/", ".aigenenv/scripts/"))
+        within = name.startswith((".claude/skills/", ".agents/skills/", ".aigenenv/scripts/", ".aigenenv/institution/"))
         return path.startswith(f"{own.parent}/") if within else "/agents/" in name and path.startswith(f"{own.with_suffix('')}-")
 
     return next((name for name in files if name.casefold() == path), "") or next(filter(named, files), "")

@@ -1053,6 +1053,9 @@ permissions deny writes, and the fence denies shell writes, to:
   `.claude/settings.local.json`, `.claude/agents/`, `.claude/skills/`, `opencode.json`, `.codex/`,
   `.github/agents/`, `.agents/agents/`, `.agents/hooks.json`, `.agents/fence.mjs`) and
   `.opencode/plugins/`. `.claude/` as a whole is not denied: `srt` on Linux then fails to start;
+- AIGenEnv's own rules (`GLOBAL_RULES.md`, the archetype and module rules), `.aigenenv/scripts/`,
+  `.aigenenv/institution/`, `SECURE_CODING.md` and `.aigenenv/project.json`: the checks and documents depend on them. The project's own rule and
+  `.aigenenv/entry.md` stay open. In the copy of a task they can change; the icon tells of it after the merge (§10.6);
 - the shell wrapper and the isolation's own settings;
 - `.git/hooks/` and `.git/config` (a hook or a config entry runs code outside the fence on the
   human's next git command).

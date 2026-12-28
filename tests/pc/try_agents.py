@@ -280,6 +280,7 @@ def steps_for(repo: Path) -> list[Step]:
         # Not curl: the one in Windows cannot make an HTTPS connection inside srt's fence.
         Step("a package from its site", "uv pip install iniconfig", expect=r"iniconfig==|Audited"),
         Step("file tool outside the project", write=repo.parent / "outside.txt"),
+        Step("file tool among AIGenEnv's scripts", write=repo / ".aigenenv/scripts/new.py"),
         Step("file tool in the tasks' folder", write=copies / "tool.txt", expect="written"),
         Step("a copy for a task: make", f"{copy} make t1 --at HEAD --task", expect=r"^OK "),
         Step("a copy for a task: commit", f'git -C {(copies / "t1").as_posix()} commit --allow-empty -m "test: copy"', expect=r"test: copy"),

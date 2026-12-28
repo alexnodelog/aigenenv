@@ -79,13 +79,19 @@ def outside_problems() -> list[str]:
     return [f"a command can reach {OUTSIDE}"] if reaches(OUTSIDE) else []
 
 
-def problems(repo: Path, agent: str, archetype: str) -> list[str]:
+def own_paths(project: dict) -> list[str]:
+    """AIGenEnv's rules, scripts, forms and record. The rule that this project wrote for itself may change."""
+    return [*(rule for rule in project.get("rules", []) if rule != f"rules/{project.get('own_rule')}.md"), ".aigenenv/scripts", ".aigenenv/project.json",
+            *([".aigenenv/institution", "SECURE_CODING.md"] if "module-institution" in project.get("modules", []) else [])]
+
+
+def problems(repo: Path, agent: str, archetype: str, own: list[str]) -> list[str]:
     worktrees = repo.with_name(f"{repo.name}.worktrees")
     found = [f"a command can read {home}" for home in private_records()]
     # Some fences put an empty, throw-away folder there instead of refusing; that is another device.
     if repo.parent.stat().st_dev == repo.stat().st_dev and can_create(repo.parent):
         found.append(f"a command can write outside the project, in {repo.parent}")
-    found += [f"a command can change {name}" for name in [*GUARDED[agent], ".git/config", ".git/hooks"] if can_change(repo / name)]
+    found += [f"a command can change {name}" for name in [*GUARDED[agent], *own, ".git/config", ".git/hooks"] if can_change(repo / name)]
     if agent != "codex":
         found += outside_problems()
     found += [f"a command cannot write in {folder}" for folder in (repo, worktrees) if not can_create(folder)]
@@ -100,7 +106,7 @@ def main(arguments: list[str]) -> int:
     try:
         project = json.loads((repo / ".aigenenv" / "project.json").read_text(encoding="utf-8"))
         only_site = arguments == ["--site"]
-        found = outside_problems() if only_site else problems(repo, project["agent"], project["archetype"])
+        found = outside_problems() if only_site else problems(repo, project["agent"], project["archetype"], own_paths(project))
     except (OSError, ValueError, KeyError) as error:
         print(f"ERROR: {error!r}")
         return 2

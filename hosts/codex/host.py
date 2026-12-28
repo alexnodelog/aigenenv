@@ -44,7 +44,7 @@ def isolated_settings(project: pc.Project) -> str:
     folders = {
         **{path: "read" for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]},
         project.worktrees: "write", git: "write", git / "hooks": "read", git / "config": "read",
-        **{project.repo / path: "read" for path in GUARDED},
+        **{project.repo / path: "read" for path in [*GUARDED, *pc.own_paths(project)]},
         user_folder(): "deny", pc.PRIVATE: "deny",
     }
     lines = [

@@ -28,8 +28,8 @@ def environment(project: pc.Project) -> dict[str, str]:
 
 
 def settings(project: pc.Project) -> dict[str, object]:
-    guarded = [*GUARDED, ".git/hooks", ".git/config"]
-    folders = (".claude/agents", ".claude/skills", ".git/hooks")
+    guarded = [*GUARDED, *pc.own_paths(project), ".git/hooks", ".git/config"]
+    folders = (".claude/agents", ".claude/skills", *pc.OWN_FOLDERS, ".git/hooks")
     protect = [f"Edit(./{path}/**)" if path in folders else f"Edit(./{path})" for path in guarded]
     permissions: dict[str, object] = {
         "defaultMode": "acceptEdits",

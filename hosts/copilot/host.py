@@ -11,6 +11,8 @@ NAME = "GitHub Copilot CLI"
 SKILLS = ".agents/skills"
 MODEL_PER_FILE = True
 GUARDED = [".github/agents", ".agents/skills"]
+# These settings serve every project, so all the rules there are. A project's own rule has another name and stays open.
+OWN = [*pc.OWN_FOLDERS, ".aigenenv/project.json", "GLOBAL_RULES.md", "SECURE_CODING.md", *sorted(f"rules/{file.name}" for file in (pc.AIGENENV / "rules").glob("*.md"))]
 TOOLS = {"Read": "read", "Grep": "search", "Glob": "search", "Edit": "edit", "Write": "edit", "Bash": "execute", "Skill": "skill"}
 
 
@@ -71,7 +73,7 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "userPolicy": {
             "filesystem": {
                 "readwritePaths": [".git", "${AIGENENV_WORKTREES:-.}", *worktrees],
-                "readonlyPaths": [str(path) for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]] + GUARDED,
+                "readonlyPaths": [str(path) for path in [pc.PROGRAMS, *pc.SYSTEM_PROGRAMS]] + GUARDED + OWN,
                 "deniedPaths": [str(user_folder()), str(pc.PRIVATE)],
             },
             "network": {"allowOutbound": True, "allowedHosts": project.sites},
@@ -119,6 +121,7 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     # The managed settings turn --allow-all-tools off; these replace it inside the fence.
     command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
+    command += [f"--deny-tool=write({path})" for path in pc.as_patterns(pc.own_paths(project))]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
     if pc.only_projects() and not fenced(project):
         raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")

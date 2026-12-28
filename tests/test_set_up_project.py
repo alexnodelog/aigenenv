@@ -366,3 +366,15 @@ def test_the_institution_files_come_only_with_their_module(tmp_path):
             ".claude/skills/institution-prep/SKILL.md"} <= added
     assert sum(name.startswith(".aigenenv/institution/templates/") for name in added) == 65
     assert not any("institution" in name for name in names())
+    kept = [".aigenenv/institution/**", "SECURE_CODING.md"]
+    assert set(kept) <= set(pc.own_files(pc.Project(tmp_path, "claude", modules=("module-institution",)), ".claude/skills", "{}"))
+    assert not set(kept) & set(pc.own_files(pc.Project(tmp_path, "claude"), ".claude/skills", "{}"))
+
+
+@pytest.mark.parametrize("agent", ["claude", "opencode", "codex", "copilot", "antigravity"])
+def test_the_fence_keeps_the_rules_scripts_and_forms(tmp_path, agent):
+    project = pc.Project(tmp_path, agent, "web-ts", ("module-institution",), "")
+    host = setup.HOSTS[agent]
+    fence = json.dumps([setup.as_text(host.files(project)), *map(setup.as_text, host.private_files(project).values()), *map(setup.as_text, host.user_files(project).values())])
+    for path in ["GLOBAL_RULES.md", "rules/web-ts.md", ".aigenenv/scripts", ".aigenenv/institution", "SECURE_CODING.md", ".aigenenv/project.json"]:
+        assert path in fence

@@ -109,13 +109,25 @@ class Project:
         return list(SITES.get(self.archetype, DEFAULT_SITES))
 
 
+OWN_FOLDERS = (".aigenenv/scripts", ".aigenenv/institution")
+
+
+def own_paths(project: Project) -> list[str]:
+    """The rules, the scripts, the forms and the record: what every fence keeps read-only. The project's own rule stays open."""
+    institution = [".aigenenv/institution", "SECURE_CODING.md"] if "module-institution" in project.modules else []
+    return [*(rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"), ".aigenenv/scripts", ".aigenenv/project.json", *institution]
+
+
+def as_patterns(paths: list[str]) -> list[str]:
+    return [f"{path}/**" if path in OWN_FOLDERS else path for path in paths]
+
+
 def own_files(project: Project, skills: str, role: str) -> list[str]:
     """What AIGenEnv put in the project and no agent should change, as patterns. The human's own skills and roles are not here."""
     return [
         *(f"{skills}/{folder.name}/**" for folder in sorted((AIGENENV / "skills").iterdir()) if folder.is_dir()),
         *(role.format(file.stem) for file in sorted((AIGENENV / "agents").glob("*.md"))),
-        *(rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"),
-        ".aigenenv/scripts/**", ".aigenenv/project.json",
+        *as_patterns(own_paths(project)),
     ]
 
 
@@ -191,7 +203,7 @@ def srt_settings(project: Project, guarded: list[str], readable: list[Path]) -> 
             "denyRead": [str(path) for path in hidden],
             "allowRead": [str(path) for path in readable],
             "allowWrite": [str(path) for path in [project.repo, project.worktrees, *(readable if WINDOWS else [])]],
-            "denyWrite": [f"{project.repo}{os.sep}{path}" for path in [*guarded, ".git/hooks", ".git/config"]],
+            "denyWrite": [f"{project.repo}{os.sep}{path}" for path in [*guarded, *own_paths(project), ".git/hooks", ".git/config"]],
         },
         "network": network,
     }

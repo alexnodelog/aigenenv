@@ -11,7 +11,8 @@ import pc
 
 ROOT = Path(__file__).resolve().parent.parent
 SKILL = ".claude/skills/discover/SKILL.md"
-FILES = {SKILL: "", ".claude/agents/builder.md": "", ".aigenenv/scripts/check_repo.py": "", "GLOBAL_RULES.md": "", "rules/web-ts.md": "", "AGENTS.md": ""}
+FILES = {SKILL: "", ".claude/agents/builder.md": "", ".aigenenv/scripts/check_repo.py": "", "GLOBAL_RULES.md": "", "rules/web-ts.md": "", "AGENTS.md": "",
+         ".aigenenv/institution/data/점검.toml": "", "SECURE_CODING.md": ""}
 SETTINGS = {"opencode": ["opencode.json", ".opencode/plugins/aigenenv-keep.js"], "codex": [".codex/config.toml"], "copilot": [".github/hooks/aigenenv.json"]}
 
 
@@ -40,6 +41,9 @@ CHANGES = [
     "rm -rf .claude/skills",
     "rm -rf .claude",
     "rm rules/*.md",
+    "echo x > .aigenenv/institution/data/점검.toml",
+    "touch .aigenenv/institution/data/new.toml",
+    "rm SECURE_CODING.md",
     "cd rules && rm web-ts.md",
     "cp notes.md GLOBAL_RULES.md",
     "mv GLOBAL_RULES.md old.md",
@@ -61,6 +65,7 @@ EVERYDAY = [
     f"cat {SKILL} | head -20 > notes.md", "grep -rn MUST rules/ GLOBAL_RULES.md", "ls .claude/skills", "sed -n 1,20p GLOBAL_RULES.md",
     "uv run .aigenenv/scripts/check_repo.py", "uv run --no-project .aigenenv/scripts/check_scope.py --base HEAD --scope src/ rules/web-ts.md",
     "uv run pytest -q 2>&1", "pnpm install", "rm -rf dist src/old.py", "cp GLOBAL_RULES.md notes.md", "echo x > .claude/skills/mine/SKILL.md",
+    "cp .aigenenv/institution/data/점검.toml adoption/점검.toml", "echo x > adoption/점검.toml",
     "echo x > rules/mine.md", "echo x > .claude/agents/mine.md",
     "git commit -F - <<'EOF'\nchange GLOBAL_RULES.md > rules/web-ts.md\nEOF", "cat > notes.md <<'EOF'\nrm GLOBAL_RULES.md\nEOF",
     "echo 'unfinished", "cat > rules/../notes.md", "rm ../other/GLOBAL_RULES.md",
