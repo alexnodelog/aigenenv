@@ -16,6 +16,7 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -43,6 +44,7 @@ SKILLS_FOR = {
     "docgen": ("docgen-setup", "docgen-writing", "docgen-eval"),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
+PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
@@ -79,7 +81,8 @@ def load_project(repo: Path) -> pc.Project:
         raise pc.SetupError(f"AIGenEnv 프로젝트가 아닙니다: {repo}")
     project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
     here = read_json(project.private / "here.json")
-    return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule, here.get("isolated", True))
+    return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule,
+                      here.get("isolated", True), here.get("place", "terminal"))
 
 
 def check_folder(repo: Path) -> None:
@@ -128,7 +131,27 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
             f"이 PC에서 격리 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
+    known = record and (project.private / "here.json").is_file()
+    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
+    project = replace(project, place=place)
     return project, record.get("agent", "")
+
+
+def ask_place() -> str:
+    print("\n바탕 화면의 프로젝트 아이콘을 누르면 어디에서 열까요? 나중에 바꿀 수 있습니다.")
+    print("  1. 에이전트 화면 (기본): 코딩 에이전트만 있는 창")
+    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
+    while True:
+        answer = input("번호 (그냥 Enter: 1): ").strip()
+        if answer in ("", "1", "2"):
+            return "vscode" if answer == "2" else "terminal"
+
+
+def change_place(repo: Path, place: str) -> Path:
+    """Makes the project's icon open it in the other place. Nothing in the repository changes."""
+    project = replace(load_project(repo), place=place)
+    write_file(project.private / "here.json", here(project))
+    return shortcut.make(project)
 
 
 def as_text(value: object) -> str:
@@ -254,15 +277,11 @@ def package_settings(project: pc.Project) -> dict[str, str]:
 def editor_settings(project: pc.Project) -> dict[str, str]:
     """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
 
-    That chat is also Copilot's panel, which works in a project only where the fence is on for the whole PC. The
-    managed settings that turn it on there leave VS Code without Local.
+    That chat is also Copilot's panel. window.py opens a window where it is on, with the project's fence and without Local.
     """
     repo = project.repo
     file = repo / ".vscode" / "settings.json"
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
-    if project.agent == "copilot" and pc.only_projects():
-        without = re.sub(r'(?<=\{)\n  "chat\.disableAIFeatures": true,?', "", text, count=1)
-        return {".vscode/settings.json": without} if without != text else {}
     if '"chat.disableAIFeatures"' in text:
         return {}  # already there, or the human decided otherwise
     line = '  "chat.disableAIFeatures": true'
@@ -328,11 +347,16 @@ def merge(own: object, ours: object) -> object:
     return ours
 
 
+def here(project: pc.Project) -> str:
+    """What only this PC knows of the project."""
+    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
+
+
 def outside_files(project: pc.Project) -> dict[Path, str]:
     """This person's settings and this project's private files, neither in the repository."""
     host = HOSTS[project.agent]
     files = {path: as_text(value) for path, value in host.private_files(project).items()}
-    files[project.private / "here.json"] = as_text({"repo": str(project.repo), "isolated": project.isolated})
+    files[project.private / "here.json"] = here(project)
     for path, ours in host.user_files(project).items():
         files[path] = as_text(merge(read_json(path), ours))
     if project.agent == "codex":
@@ -375,6 +399,7 @@ class Plan:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
         print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '비격리 모드: 명령마다 직접 승인'})")
+        print(f"아이콘이 여는 곳: {PLACES[project.place]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
         rows: dict[tuple[str, str], int] = {}
@@ -523,7 +548,9 @@ def run(arguments: argparse.Namespace) -> bool:
         print(f"바로가기: {shortcut.make(project)}")
         if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
             print(f"메뉴: {shortcut.make_menu()}")
-    print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
+    print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
+    if project.place == "vscode":
+        print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
     return True
 
 
@@ -536,6 +563,7 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     chosen.add_argument("--own-rule", help="a project with no archetype: the name of its rules/<name>.md")
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
     parser.add_argument("--not-isolated", action="store_true", help="a PC that cannot run the fence: the human approves every command")
+    parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
     return parser.parse_args(arguments)

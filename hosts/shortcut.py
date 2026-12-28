@@ -1,4 +1,4 @@
-"""The desktop icons: one for each project, which starts its coding agent, and one for the menu."""
+"""The desktop icons: one for each project, which opens it with its coding agent, and one for the menu."""
 
 import os
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pc
 
-START = Path(__file__).with_name("start.py")
+OPEN = Path(__file__).with_name("open_project.py")
 MENU = Path(__file__).with_name("menu.py")
 
 
@@ -21,7 +21,7 @@ def desktop() -> Path:
 
 
 def make(project: pc.Project) -> Path:
-    return make_link(project.repo.name, START, [str(project.repo)])
+    return make_link(project.repo.name, OPEN, [str(project.repo)])
 
 
 def make_menu() -> Path:

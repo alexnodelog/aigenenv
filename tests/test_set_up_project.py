@@ -59,6 +59,13 @@ def test_new_project_is_committed_and_running_again_changes_nothing(repo, agent,
     assert 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n' in (repo / "pyproject.toml").read_text()
 
 
+def test_the_place_of_the_icon_stays_when_the_agent_changes(repo):
+    set_up(repo, "--agent", "claude", "--place", "vscode")
+    set_up(repo, "--agent", "codex")
+    project = setup.load_project(repo)
+    assert (project.agent, project.place) == ("codex", "vscode")
+
+
 @pytest.mark.parametrize(("own", "expected"), [
     (None, '{\n  "chat.disableAIFeatures": true\n}\n'),
     ("{}", '{\n  "chat.disableAIFeatures": true}'),

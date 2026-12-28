@@ -339,7 +339,7 @@ def try_panel(agent: str, folder: Path) -> list[tuple[str, str]]:
 def try_menu() -> list[tuple[str, str]]:
     """The desktop menu makes a project beside AIGenEnv, and an icon for it. A name and an e-mail, in case git has none."""
     name = "menu-app"
-    answers = "\n".join(["1", name, "1", "y", "Test", "test@example.invalid", "", ""])
+    answers = "\n".join(["1", name, "1", "", "y", "Test", "test@example.invalid", "", ""])
     ended = subprocess.run([*UV, str(ROOT / "hosts/menu.py")], input=answers, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     made = (ROOT.parent / name / ".aigenenv/project.json").is_file() and "준비가 끝났습니다" in ended.stdout
     return [("the desktop menu makes a project", "" if made else ended.stdout + ended.stderr)]

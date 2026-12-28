@@ -67,7 +67,7 @@ def test_a_changed_choice_reaches_the_projects_and_the_settings(tmp_path, monkey
     pc.SCOPE.write_text("projects\n", encoding="utf-8")
     assert scope.main() == 0
     assert json.loads(settings.read_text(encoding="utf-8"))["sandbox"]["enabled"] is True
-    assert "chat.disableAIFeatures" not in editor.read_text(encoding="utf-8")
+    assert "chat.disableAIFeatures" in editor.read_text(encoding="utf-8")
     assert "COPILOT_HOME" not in copilot.start(set_up_project.load_project(repo))[1]
     whole = settings.read_text(encoding="utf-8")
     settings.write_text('{"theme": "dark"}', encoding="utf-8")

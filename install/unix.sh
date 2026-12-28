@@ -68,10 +68,10 @@ AIGenEnv 설치
 먼저 볼 것 2: 코딩 에이전트를 쓰는 곳
   1. AIGenEnv 전용 (기본)
      AIGenEnv 프로젝트에서만 코딩 에이전트를 씁니다. 다른 폴더에서는 일하지 않습니다. 가장 안전합니다.
-     프로젝트는 바탕 화면의 바로가기로 엽니다. 터미널에서 프로젝트 폴더로 이동해 직접 쳐도 되고, OpenCode를 뺀 넷은 VS Code 패널로도 됩니다.
+     프로젝트는 바탕 화면의 아이콘으로 엽니다. 에이전트 화면에서 열지, VS Code에서 열지는 프로젝트를 만들 때 고릅니다.
   2. AIGenEnv + 일반 폴더 함께 사용
      다른 폴더에서도 코딩 에이전트를 쓸 수 있습니다. 단, 그곳은 AIGenEnv가 보호하지 않습니다.
-     Copilot과 Antigravity는 AIGenEnv 프로젝트를 바로가기로만 열 수 있습니다. 직접 치거나 패널로 열면 명령이 실행되지 않습니다.
+     AIGenEnv 프로젝트를 여는 방법은 1번과 같습니다.
 EOF
 }
 
@@ -99,9 +99,9 @@ used_before() {
 
 show_limits() {
   if chosen claude; then echo "- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다."; fi
-  if chosen opencode; then echo "- OpenCode: VS Code 옆 패널은 지원하지 않습니다. 바로가기를 누르면 열리는 터미널 창에서 씁니다."; fi
+  if chosen opencode; then echo "- OpenCode: VS Code에서는 공식 확장을 설치하면 편집기 옆 칸에 열립니다(매뉴얼 03)."; fi
   if chosen codex; then echo "- Codex: 전체 접근 방식을 쓸 수 없습니다."; fi
-  if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다."; fi
+  if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 곳으로 VS Code를 고릅니다."; fi
   if chosen antigravity; then echo "- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다."; fi
   if [ "$scope" = projects ]; then
     echo "- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다."
@@ -111,10 +111,10 @@ show_limits() {
   echo "- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
   if chosen opencode; then echo "- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다."; fi
   if chosen codex; then echo "- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
-  if chosen copilot; then echo "- Copilot으로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
-  if chosen antigravity; then echo "- Antigravity로 AIGenEnv 프로젝트를 열 때는 바로가기를 씁니다. 직접 치거나 VS Code 패널로 열면 명령이 실행되지 않습니다."; fi
+  if chosen copilot; then echo "- Copilot으로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. copilot만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다."; fi
+  if chosen antigravity; then echo "- Antigravity로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. agy만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다."; fi
   if chosen copilot || chosen antigravity; then
-    echo "  VS Code 터미널에서도 열 수 있습니다. 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project \"$here/hosts/start.py\" ."
+    echo "  터미널에서 열고 싶으면 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project \"$here/hosts/start.py\" ."
   fi
 }
 
