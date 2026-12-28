@@ -30,8 +30,8 @@ directory; no reads of personal credential files; network only to allowlisted ho
 command that cannot be isolated is not run. Task copies sit outside the main checkout, so
 their root is one of the allowed write paths. Worktrees and the git checks here do not
 provide this isolation. On a PC where the isolation cannot be installed, the project runs in
-**non-isolated mode** (§10.6) instead of not at all: every shell command waits for the
-human's approval, and the human is told so before work starts.
+**non-isolated mode** (§10.6) instead of not at all: approvals and limits are then the coding
+agent's own, and the human is told so when the project is made.
 
 ---
 
@@ -1032,7 +1032,7 @@ OpenCode loads at start.
 - Fail-safe when the plugin is not loaded: the project's `opencode.json` sets the shell
   permission to `ask`. The plugin's `ctx.permission.hook("evaluate")` turns that into `allow`
   only after it has confirmed at start that the fence runs. Without the plugin, every
-  command waits for the human — non-isolated behaviour, never a silent unwrapped run.
+  command waits for the human, never a silent unwrapped run.
 - `external_directory` is denied except for the worktrees folder, and the credential database (`opencode.db`) is outside the
   fence's readable paths.
 - Tests: the hook reaches the built-in shell tool; with the plugin removed, a command asks;
@@ -1081,21 +1081,14 @@ logon for `srt`, Windows too old for MXC, Home edition where it fails — `proje
 stop. It says why and what `--not-isolated` means; with that option it writes the settings for
 non-isolated mode:
 
-- every shell command asks the human (Codex asks before a command that writes or connects: its setting to ask
-  before every command, `untrusted`, was removed); AI-judged auto approval (Claude Code auto mode, Codex
-  `auto_review`) and approval skipping are off;
-- rules, skills and every agent role work as in isolated mode; subagents stop at each command
-  too, so the work is slower;
-- the warning, shown once at setup and at each start by the shortcut:
-
-  ```
-  이 PC에서는 격리를 켤 수 없어 비격리 모드로 씁니다.
-  - 에이전트가 실행하는 명령마다 승인 창이 뜹니다. 무엇을 하는 명령인지 읽고 승인하세요.
-  - 저장소 밖 파일을 지우거나 고치는 명령은 거절하세요. git으로 되돌릴 수 없습니다.
-  - 서브에이전트도 명령마다 멈추므로 느립니다.
-  - 파일 백업(예: OneDrive·파일 히스토리)을 켜 두세요.
-  이 PC에서 격리 모드로 쓸 수 있는 에이전트: <list, or 없음>
-  ```
+- AIGenEnv adds its rules, skills and agent roles, and nothing that decides what a command may do. Approvals,
+  limits and automatic updates are the coding agent's own, as the human has set them: this is developing with that
+  agent as before, with the rules and skills added. AIGenEnv neither asks more often nor refuses anything;
+- the few settings it writes only make the rules, the task copies and the project's caches work: OpenCode's list
+  of rule files, Codex's limit on their length, the folder of the task copies, environment variables;
+- the project opens with the icon, by typing the agent's name in the project folder, or in VS Code;
+- the set-up says it in one line: `격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름`, and which
+  agents could be isolated on this PC.
 
   The list comes from what `project-setup` found: without administrator rights, Codex and
   Copilot can still be isolated by MXC when Windows is new enough.
@@ -1138,8 +1131,7 @@ A pair of coding agents is called switchable only after the switch tests pass fo
 ### 10.8 Start
 
 The shortcut on the desktop runs `hosts/open_project.py`, which hands over to `hosts/window.py` where the human chose
-VS Code (§10.4), and otherwise to `hosts/start.py`: it checks the fence (or shows
-the non-isolated warning), refuses to start when a protection file of the project is not what
+VS Code (§10.4), and otherwise to `hosts/start.py`: with a fence it checks that it runs, refuses to start when a protection file of the project is not what
 AIGenEnv makes (a program outside a fence can change it, and after an update of AIGenEnv the
 project is set up again), sets the environment the fence needs, and starts the coding agent
 by its `.cmd` or executable on Windows — scripts npm creates (`.ps1`) are blocked by the
