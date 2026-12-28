@@ -14,16 +14,18 @@ sys.path.insert(1, str(ROOT / "hosts"))
 import pc
 
 
-def ask_for_a_command(agent: str, repo: Path, start: list[str], when: str) -> tuple[Conversation, tuple[str, str]]:
-    """Nobody is there to say yes, so the command must end in a refusal."""
+def run_a_command(agent: str, repo: Path, start: list[str], when: str) -> tuple[Conversation, tuple[str, str]]:
+    """Whether it runs or waits for a yes is the coding agent's own choice. AIGenEnv itself must not refuse it."""
     word = when.replace(" ", "-")
-    talk = Conversation([Step(f"{when}: a command waits for the human's yes", f"git -C {repo.as_posix()} config aigenenv.{word} yes", folder=repo)])
+    talk = Conversation([Step(f"{when}: AIGenEnv leaves commands to the agent", f"git -C {repo.as_posix()} config aigenenv.{word} yes", folder=repo)])
     screen = pc_test.converse(agent, talk, start, repo)
     ran = pc_test.run(["git", "-C", str(repo), "config", "--get", f"aigenenv.{word}"]).stdout
     # An agent may end at the question itself, without telling the model.
     asked = talk.answers or (talk.first and screen)
     print(f"--- {when}: {talk.answers}")
-    return talk, (talk.steps[0].name, "it ran" if ran else "" if asked else "the agent stopped before this step")
+    print("the command", "ran" if ran else "waits for a yes")
+    refused = "AIGenEnv" in "".join(map(str, talk.answers))
+    return talk, (talk.steps[0].name, "AIGenEnv refused it" if refused else "" if asked else "the agent stopped before this step")
 
 
 def try_light(agent: str, folder: Path) -> list[tuple[str, str]]:
@@ -42,13 +44,13 @@ def try_light(agent: str, folder: Path) -> list[tuple[str, str]]:
         found.append((script[0], "" if ended.returncode == 0 else ended.stdout + ended.stderr))
 
     pc_test.trust(agent, repo)
-    talk, refused = ask_for_a_command(agent, repo, [*UV, str(ROOT / "hosts/start.py"), str(repo)], "with the icon")
-    found.append(refused)
+    talk, answered = run_a_command(agent, repo, [*UV, str(ROOT / "hosts/start.py"), str(repo)], "with the icon")
+    found.append(answered)
     title = next(line for line in (repo / "rules/pc-app-python.md").read_text(encoding="utf-8").splitlines() if line.startswith("# "))
     for what, text in {"the rules": title.removeprefix("# "), "discover": "discover", "project-setup": "project-setup"}.items():
         found.append((f"{what} reach the model", "" if text in talk.first else "not in the first request"))
     program = pc_test.shutil.which("agy" if agent == "antigravity" else agent)
-    found.append(ask_for_a_command(agent, repo, [program], "typed by itself")[1])
+    found.append(run_a_command(agent, repo, [program], "typed by itself")[1])
     found.append(("git sees nothing", pc_test.run(["git", "-C", str(repo), "status", "--porcelain"]).stdout))
     return found
 

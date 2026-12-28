@@ -257,7 +257,8 @@ def trust(agent: str, repo: Path) -> None:
     if agent == "codex":
         file = Path.home() / ".codex" / "config.toml"
         line = f"[projects.{json.dumps(str(repo))}]"
-        text = file.read_text(encoding="utf-8")
+        file.parent.mkdir(exist_ok=True)
+        text = file.read_text(encoding="utf-8") if file.is_file() else ""
         if line not in text:
             file.write_text(f'{text}\n{line}\ntrust_level = "trusted"\n', encoding="utf-8")
 

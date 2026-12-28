@@ -12,7 +12,7 @@ import new_version
 import pc
 import start
 import window
-from set_up_project import load_project, only_terminal
+from set_up_project import load_project
 
 
 def in_vscode(folder: str) -> bool:
@@ -20,12 +20,7 @@ def in_vscode(folder: str) -> bool:
         project = load_project(Path(folder).resolve())
     except pc.SetupError:
         return False  # start.py says what is wrong
-    if project.place != "vscode":
-        return False
-    if only_terminal(project):
-        print("격리 없이 쓰는 이 에이전트는 VS Code에서 쓸 수 없어 에이전트 화면으로 엽니다.")
-        return False
-    return True
+    return project.place == "vscode"
 
 
 def main(arguments: list[str]) -> int:

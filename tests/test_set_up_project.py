@@ -197,8 +197,7 @@ def test_no_fence_stops_unless_the_human_chose_that(repo, monkeypatch):
     with pytest.raises(pc.SetupError, match="no fence here"):
         set_up(repo, "--agent", "claude")
     set_up(repo, "--agent", "claude", "--not-isolated")
-    settings = json.loads((repo / ".claude/settings.json").read_text())
-    assert "sandbox" not in settings and settings["permissions"]["ask"] == ["Bash"]
+    assert not (repo / ".claude/settings.json").exists()
     assert setup.load_project(repo).isolated is False
 
 
@@ -213,6 +212,33 @@ def test_without_the_install_script_the_project_brings_what_it_needs(repo, home,
     monkeypatch.setattr(fence, "problem", lambda agent: "")
     set_up(repo, "--agent", agent)
     assert not (repo / skill).exists()
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_without_the_fence_approvals_and_limits_stay_the_humans(repo, home, agent):
+    set_up(repo, "--agent", agent, "--not-isolated")
+    project = setup.load_project(repo)
+    host = setup.HOSTS[agent]
+    allowed = {"claude": [], "opencode": ["opencode.json"], "codex": [".codex/config.toml"], "copilot": [], "antigravity": []}
+    assert list(host.files(project)) == allowed[agent] and host.private_files(project) == {}
+    assert not (repo / ".vscode/settings.json").exists()
+    assert not any((home / folder).exists() for folder in (".claude", ".codex", ".copilot", ".gemini"))
+    if agent == "opencode":
+        assert [rule["effect"] for rule in host.files(project)["opencode.json"]["permissions"]] == ["allow"]
+    if agent == "codex":
+        assert "approval" not in host.files(project)[".codex/config.toml"]
+    command, own = host.start(project)
+    assert own == {} and not [word for word in command if "sandbox" in word or "tool" in word or "settings" in word]
+    start.check(project)
+
+
+def test_without_the_fence_the_humans_own_permissions_in_the_project_stay(repo):
+    set_up(repo, "--agent", "claude", "--not-isolated")
+    file = repo / ".claude/settings.local.json"
+    own = json.loads(file.read_text()) | {"permissions": {"allow": ["Bash(git status)"]}}
+    file.write_text(json.dumps(own))
+    set_up(repo, "--not-isolated")
+    assert json.loads(file.read_text())["permissions"]["allow"] == ["Bash(git status)"]
 
 
 @pytest.mark.parametrize("agent", AGENTS)

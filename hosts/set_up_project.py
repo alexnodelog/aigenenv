@@ -45,7 +45,6 @@ SKILLS_FOR = {
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
 PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
-FENCED_PANELS = ("copilot", "antigravity")
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
@@ -128,19 +127,14 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         others = [HOSTS[name].NAME for name in HOSTS if not fence.problem(name)]
         raise pc.SetupError(
             f"이 PC에서 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}\n"
-            f"설치 스크립트를 실행해 고치거나, 명령마다 직접 승인하는 비격리 모드로 쓰려면 --not-isolated 를 붙이세요.\n"
+            f"설치 스크립트를 실행해 고치거나, 격리 없이 룰과 스킬만 쓰려면 --not-isolated 를 붙이세요.\n"
             f"이 PC에서 격리 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
     known = record and (project.private / "here.json").is_file()
-    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes or only_terminal(project) else ask_place())
+    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
     project = replace(project, place=place)
     return project, record.get("agent", "")
-
-
-def only_terminal(project: pc.Project) -> bool:
-    """Without the fence that window.py gives, the VS Code panel of these two runs nothing."""
-    return project.agent in FENCED_PANELS and not project.isolated
 
 
 def ask_place() -> str:
@@ -156,8 +150,6 @@ def ask_place() -> str:
 def change_place(repo: Path, place: str) -> Path:
     """Makes the project's icon open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
-    if place == "vscode" and only_terminal(project):
-        raise pc.SetupError(f"격리 없이 쓰는 {HOSTS[project.agent].NAME}은(는) 에이전트 화면으로만 열 수 있습니다. 바꾸지 않았습니다.")
     write_file(project.private / "here.json", here(project))
     return shortcut.make(project)
 
@@ -285,10 +277,12 @@ def package_settings(project: pc.Project) -> dict[str, str]:
 def editor_settings(project: pc.Project) -> dict[str, str]:
     """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
 
+    Without the fence there is nothing to obey, and the chat stays as the human has it.
     That chat is also Copilot's panel. window.py opens a window where it is on, with the project's fence and without Local.
     """
-    repo = project.repo
-    file = repo / ".vscode" / "settings.json"
+    if not project.isolated:
+        return {}
+    file = project.repo / ".vscode" / "settings.json"
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
     if '"chat.disableAIFeatures"' in text:
         return {}  # already there, or the human decided otherwise
@@ -367,7 +361,7 @@ def outside_files(project: pc.Project) -> dict[Path, str]:
     files[project.private / "here.json"] = here(project)
     for path, ours in host.user_files(project).items():
         files[path] = as_text(merge(read_json(path), ours))
-    if project.agent == "codex":
+    if project.agent == "codex" and project.isolated:
         path, text = host.user_text(project, on_disk(pc.HOME / ".codex" / "config.toml") or "")
         files[path] = text
     return files
@@ -406,7 +400,7 @@ class Plan:
     def show(self) -> None:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
-        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '비격리 모드: 명령마다 직접 승인'})")
+        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
         print(f"아이콘이 여는 곳: {PLACES[project.place]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
@@ -570,7 +564,7 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     chosen.add_argument("--archetype")
     chosen.add_argument("--own-rule", help="a project with no archetype: the name of its rules/<name>.md")
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
-    parser.add_argument("--not-isolated", action="store_true", help="a PC that cannot run the fence: the human approves every command")
+    parser.add_argument("--not-isolated", action="store_true", help="only the rules and skills: approvals and limits are the coding agent's own")
     parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
