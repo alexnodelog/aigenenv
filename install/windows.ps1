@@ -214,7 +214,7 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
         if (-not (Test-Path $Record) -and (Test-Path $place)) { Write-Host "- $($AgentNames[$agent]): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다." }
     }
     if ('claude' -in $Chosen) { Write-Host '- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다.' }
-    if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code에서는 공식 확장을 설치하면 편집기 옆 칸에 열립니다(매뉴얼 03).' }
+    if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code에서는 확장을 설치하면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다(매뉴얼 03).' }
     if ('codex' -in $Chosen) { Write-Host '- Codex: 전체 접근 방식을 쓸 수 없습니다.' }
     if ('copilot' -in $Chosen) { Write-Host '- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 곳으로 VS Code를 고릅니다.' }
     if ('antigravity' -in $Chosen) { Write-Host '- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다.' }
