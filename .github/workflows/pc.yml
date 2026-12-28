@@ -21,6 +21,7 @@ jobs:
           - { os: windows-11-arm, options: "-NoWinget" }
           - { os: ubuntu-24.04 }
           - { os: macos-15 }
+          - { os: macos-15-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     permissions:
@@ -68,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04, macos-15]
+        os: [windows-2025, ubuntu-24.04, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:

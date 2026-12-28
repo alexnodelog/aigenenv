@@ -1,6 +1,7 @@
 """Runs set_up_project against temporary folders. The fence itself is tested on a real PC (test/)."""
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -377,4 +378,4 @@ def test_the_fence_keeps_the_rules_scripts_and_forms(tmp_path, agent):
     host = setup.HOSTS[agent]
     fence = json.dumps([setup.as_text(host.files(project)), *map(setup.as_text, host.private_files(project).values()), *map(setup.as_text, host.user_files(project).values())])
     for path in ["GLOBAL_RULES.md", "rules/web-ts.md", ".aigenenv/scripts", ".aigenenv/institution", "SECURE_CODING.md", ".aigenenv/project.json"]:
-        assert path in fence
+        assert path in re.sub(r"\\+", "/", fence)  # Windows writes its paths with backslashes
