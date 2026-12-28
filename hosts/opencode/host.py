@@ -11,6 +11,7 @@ SKILLS = ".agents/skills"
 MODEL_PER_FILE = True
 GUARDED = ["opencode.json", ".opencode", ".agents/skills"]
 ON_WINDOWS = ["opencode.json", ".opencode/", ".agents/skills/", ".claude/", ".codex/", ".github/agents/"]
+KEEP = ".opencode/plugins/aigenenv-keep.js"
 PLUGIN = ".opencode/plugins/aigenenv-fence.js"
 
 
@@ -37,10 +38,12 @@ def files(project: pc.Project) -> dict[str, object]:
     ours: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
         "instructions": [".aigenenv/entry.md", *project.rules],
-        "permissions": [tasks],
     }
     if not project.isolated:
-        return {"opencode.json": ours}
+        own = [*pc.own_files(project, SKILLS, ".opencode/agents/{}*.md"), "opencode.json", KEEP]
+        ours["permissions"] = [tasks, *({"action": "edit", "resource": path, "effect": "deny"} for path in own)]
+        plugin = Path(__file__).with_name("keep.js").read_text(encoding="utf-8")
+        return {"opencode.json": ours, KEEP: plugin.replace("__CHECK__", json.dumps(pc.keep_files(project)))}
     ours["permissions"] = [
         {"action": "external_directory", "resource": "*", "effect": "deny"},
         tasks,

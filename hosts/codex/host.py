@@ -68,10 +68,31 @@ def isolated_settings(project: pc.Project) -> str:
     return "\n".join(lines) + "\n"
 
 
+OWN_LIMITS = {"sandbox_mode", "sandbox_workspace_write", "default_permissions", "permissions"}
+
+
+def light_settings(project: pc.Project) -> str:
+    """Without the fence: Codex's usual limits, which already keep skills and roles read-only, and our rules and scripts too.
+
+    Limits that the human chose stay as they are. A sandbox_mode chosen later wins by itself: with it Codex reads no profile.
+    """
+    lines = [f"project_doc_max_bytes = {RULES_LIMIT}"]
+    file = user_folder() / "config.toml"
+    if not OWN_LIMITS & parsed(file.read_text(encoding="utf-8") if file.is_file() else "").keys():
+        ours = [path.removesuffix("/**") for path in pc.own_files(project, SKILLS, ".codex/agents/{}*.toml") if not path.startswith(tuple(GUARDED))]
+        # Full paths: under ":workspace_roots" they would also be looked for in the folder of the copies.
+        lines += ['default_permissions = "aigenenv-light"', "", "[permissions.aigenenv-light]", 'extends = ":workspace"',
+                  "", "[permissions.aigenenv-light.filesystem]", *(f'{toml(project.repo / path)} = "read"' for path in ours)]
+    # Refused before Codex would ask, with full access too. Codex asks the human once per project whether this hook may run;
+    # until the yes the profile above asks. The path is relative: Codex on Windows starts no hook with quotes in it, and a
+    # folder may have a space. Started elsewhere in the project the script is not found, which must not stop the command.
+    lines += ["", "[[hooks.PreToolUse]]", 'matcher = "Bash|apply_patch"', "", "[[hooks.PreToolUse.hooks]]", 'type = "command"',
+              f'command = "uv run --no-project {pc.KEEP_FILES} codex || exit 0"', "timeout = 20"]
+    return "\n".join(lines) + "\n"
+
+
 def files(project: pc.Project) -> dict[str, object]:
-    if project.isolated:
-        return {".codex/config.toml": isolated_settings(project)}
-    return {".codex/config.toml": f"project_doc_max_bytes = {RULES_LIMIT}\n"}
+    return {".codex/config.toml": isolated_settings(project) if project.isolated else light_settings(project)}
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
@@ -82,14 +103,18 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
     return {}  # TOML, added by user_text
 
 
-def knows(own: str, repo: Path) -> bool:
-    """Whether the human already answered Codex's question if this folder is trusted. Windows paths differ in case."""
+def parsed(own: str) -> dict:
     try:
-        projects = tomllib.loads(own).get("projects", {})
+        return tomllib.loads(own)
     except tomllib.TOMLDecodeError as error:
         raise pc.SetupError(f"Codex 설정 파일을 읽을 수 없습니다. 먼저 고치세요: {user_folder() / 'config.toml'} ({error})") from None
-    names = {name.casefold() if pc.WINDOWS else name for name in projects}
-    return (str(repo).casefold() if pc.WINDOWS else str(repo)) in names
+
+
+def trust_of(own: str, repo: Path) -> str | None:
+    """The human's answer to Codex's question if this folder is trusted, None before it. Windows paths differ in case."""
+    projects = {name.casefold() if pc.WINDOWS else name: project for name, project in parsed(own).get("projects", {}).items()}
+    answer = projects.get(str(repo).casefold() if pc.WINDOWS else str(repo))
+    return None if answer is None else answer.get("trust_level", "")
 
 
 def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
@@ -105,9 +130,19 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
         parts.append(profiles.rstrip())
     if pc.WINDOWS and "[windows]" not in own:
         parts.append(USER_WINDOWS.rstrip())
-    if not knows(own, project.repo):
+    if trust_of(own, project.repo) is None:
         parts.append(f'[projects.{toml(project.repo)}]\ntrust_level = "trusted"')
     return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
+
+
+def notice(project: pc.Project) -> str:
+    """What the human should know before the first start: Codex asks in English whether the project's hook may run."""
+    file = user_folder() / "config.toml"
+    known = parsed(file.read_text(encoding="utf-8") if file.is_file() else "").get("hooks", {}).get("state", {})
+    if project.isolated or any(name.casefold().startswith(str(project.repo / ".codex").casefold()) for name in known):
+        return ""
+    return ("Codex가 처음에 \"Hooks need review\"라고 물으면 \"Trust all and continue\"를 고르세요. "
+            "에이전트가 AIGenEnv의 스킬, 역할, 룰을 고치려 할 때 거절하는 프로그램입니다. 한 번만 묻습니다.")
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:

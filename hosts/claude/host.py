@@ -83,7 +83,13 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
     if not project.isolated:
         # Into the human's own file for the project, which may hold permissions: ours are added, none is taken away.
         file = project.repo / ".claude" / "settings.local.json"
-        return {file: {"permissions": {"additionalDirectories": [str(project.worktrees)]}, "env": environment(project)}}
+        ours = [f"Edit(./{path})" for path in pc.own_files(project, SKILLS, ".claude/agents/{}.md")]
+        program, arguments = pc.keep_files(project)
+        before = {"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": program, "args": arguments, "timeout": 20}]}
+        return {file: {
+            "permissions": {"additionalDirectories": [str(project.worktrees)], "deny": ours},
+            "hooks": {"PreToolUse": [before]}, "env": environment(project),
+        }}
     ours: dict[str, object] = {}
     if pc.WINDOWS:
         ours["env"] = windows_shell()

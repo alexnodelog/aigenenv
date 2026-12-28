@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import changed
 import fence
 import new_version
 import pc
@@ -35,7 +36,7 @@ def check(project: pc.Project) -> None:
     if missing:
         raise pc.SetupError(f"이 PC에서 프로젝트 준비를 다시 해야 합니다. 없는 파일: {', '.join(missing)}")
     if not project.isolated:
-        return  # the settings are the human's to change
+        return
     reason = fence.problem(project.agent)
     if reason:
         raise pc.SetupError(f"격리를 켤 수 없어 시작하지 않았습니다. {reason}")
@@ -97,11 +98,17 @@ def main(arguments: list[str]) -> int:
         return 1
     if sys.stdin.isatty():
         new_version.remind()
+        changed.ask(project)
+    if project.agent == "codex" and (notice := HOSTS["codex"].notice(project)):
+        say(notice)
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     environment = {**os.environ, **pc.start_environment(project), **own}
     folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]
     environment["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
-    return subprocess.run([program, *command[1:], *arguments[1:]], cwd=project.repo, env=environment, check=False).returncode
+    ended = subprocess.run([program, *command[1:], *arguments[1:]], cwd=project.repo, env=environment, check=False).returncode
+    if sys.stdin.isatty():
+        changed.ask(project)
+    return ended
 
 
 if __name__ == "__main__":

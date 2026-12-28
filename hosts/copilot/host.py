@@ -44,7 +44,11 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
 
 
 def files(project: pc.Project) -> dict[str, object]:
-    return {}
+    if project.isolated:
+        return {}
+    program, arguments = pc.keep_files(project)
+    before = {"type": "command", "matcher": "bash|powershell|create|edit|apply_patch", "exec": program, "args": arguments, "timeoutSec": 20}
+    return {".github/hooks/aigenenv.json": {"version": 1, "hooks": {"preToolUse": [before]}}}
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
@@ -110,7 +114,8 @@ def fenced(project: pc.Project) -> bool:
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     command = ["copilot", "--add-dir", str(project.worktrees)]
     if not project.isolated:
-        return command, {}
+        own = pc.own_files(project, SKILLS, ".github/agents/{}.agent.md")
+        return [*command, *(f"--deny-tool=write({path})" for path in own)], {}
     # The managed settings turn --allow-all-tools off; these replace it inside the fence.
     command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]

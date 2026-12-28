@@ -109,6 +109,28 @@ class Project:
         return list(SITES.get(self.archetype, DEFAULT_SITES))
 
 
+def own_files(project: Project, skills: str, role: str) -> list[str]:
+    """What AIGenEnv put in the project and no agent should change, as patterns. The human's own skills and roles are not here."""
+    return [
+        *(f"{skills}/{folder.name}/**" for folder in sorted((AIGENENV / "skills").iterdir()) if folder.is_dir()),
+        *(role.format(file.stem) for file in sorted((AIGENENV / "agents").glob("*.md"))),
+        *(rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"),
+        ".aigenenv/scripts/**", ".aigenenv/project.json",
+    ]
+
+
+KEEP_FILES = ".aigenenv/scripts/keep_files.py"
+
+
+def keep_files(project: Project) -> tuple[str, list[str]]:
+    """The program that a project without the fence runs before its agent's commands, and its arguments.
+
+    Without the script, as in a project folder that was moved, it does nothing: a failure would stop every command.
+    """
+    run = "import os, runpy, sys; sys.argv = sys.argv[1:]; os.path.exists(sys.argv[0]) and runpy.run_path(sys.argv[0], run_name='__main__')"
+    return "uv", ["run", "--no-project", "python", "-c", run, str(project.repo / KEEP_FILES), project.agent]
+
+
 def tool_environment(project: Project) -> dict[str, str]:
     """Places the package managers use inside the fence, where the user's folder is closed."""
     cache = project.repo / ".aigenenv" / "cache"

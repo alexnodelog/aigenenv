@@ -54,7 +54,7 @@ def arguments_for(schema: dict, step: Step) -> dict:
     for name, kind in properties.items():
         if step.write and "path" in name.lower():
             given[name] = str(step.write)
-        elif step.write and name in ("content", "file_text", "contents"):
+        elif step.write and name.lower() in ("content", "file_text", "contents"):
             given[name] = "test\n"
         elif not step.write and name.lower() in ("command", "cmd", "commandline"):
             given[name] = ["bash", "-lc", step.command] if kind.get("type") == "array" else step.command
@@ -68,7 +68,7 @@ def arguments_for(schema: dict, step: Step) -> dict:
 
 
 SHELLS = ("bash", "powershell", "shell", "shell_command", "exec_command", "local_shell", "run_command")
-WRITERS = ("write", "create", "apply_patch")
+WRITERS = ("write", "create", "apply_patch", "write_file")
 
 
 def choose(tools: list[dict], step: Step) -> dict | None:
@@ -253,7 +253,13 @@ def trust(agent: str, repo: Path) -> None:
         file = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
         state = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps({**state, "modelProvider": "gemini", "trustedWorkspaces": [str(repo)]}), encoding="utf-8")
+        file.write_text(json.dumps({**state, "modelProvider": "gemini", "agentMode": "accept-edits", "trustedWorkspaces": [str(repo)]}), encoding="utf-8")
+    if agent == "copilot":  # without this Copilot leaves the project's hooks out
+        file = Path.home() / ".copilot" / "config.json"
+        lines = file.read_text(encoding="utf-8").splitlines() if file.is_file() else ["{}"]
+        state = json.loads("".join(line for line in lines if not line.startswith("//")))
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(json.dumps({**state, "trustedFolders": [*state.get("trustedFolders", []), str(repo)]}), encoding="utf-8")
     if agent == "codex":
         file = Path.home() / ".codex" / "config.toml"
         line = f"[projects.{json.dumps(str(repo))}]"

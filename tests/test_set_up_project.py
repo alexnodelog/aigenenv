@@ -123,6 +123,23 @@ def test_a_changed_protection_file_is_found_before_the_start(repo, agent):
         path.write_text(own, encoding="utf-8")
 
 
+def test_codex_without_the_fence_keeps_our_rules_unless_the_human_set_limits(repo, home):
+    set_up(repo, "--agent", "codex", "--not-isolated")
+    settings = tomllib.loads((repo / ".codex/config.toml").read_text(encoding="utf-8"))
+    profile = settings["permissions"][settings["default_permissions"]]
+    assert profile["extends"] == ":workspace" and str(repo / "GLOBAL_RULES.md") in profile["filesystem"]
+    file = home / ".codex" / "config.toml"
+    file.parent.mkdir(exist_ok=True)
+    file.write_text("[sandbox_workspace_write]\nnetwork_access = true\n", encoding="utf-8")
+    set_up(repo, "--not-isolated")
+    settings = tomllib.loads((repo / ".codex/config.toml").read_text(encoding="utf-8"))
+    assert "permissions" not in settings and "keep_files.py codex" in settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    host, project = setup.HOSTS["codex"], setup.load_project(repo)
+    assert "Trust all" in host.notice(project)
+    file.write_text(f"[hooks.state.{json.dumps(str(repo / '.codex/config.toml') + ':pre_tool_use:0:0')}]\ntrusted_hash = \"x\"\n", encoding="utf-8")
+    assert host.notice(project) == ""
+
+
 def test_codex_trusts_the_project_and_keeps_an_answer_already_given(repo, home):
     file = home / ".codex" / "config.toml"
     set_up(repo, "--agent", "codex")
@@ -219,16 +236,16 @@ def test_without_the_fence_approvals_and_limits_stay_the_humans(repo, home, agen
     set_up(repo, "--agent", agent, "--not-isolated")
     project = setup.load_project(repo)
     host = setup.HOSTS[agent]
-    allowed = {"claude": [], "opencode": ["opencode.json"], "codex": [".codex/config.toml"], "copilot": [], "antigravity": []}
-    assert list(host.files(project)) == allowed[agent] and host.private_files(project) == {}
+    allowed = {"claude": [], "opencode": ["opencode.json", ".opencode/plugins/aigenenv-keep.js"], "codex": [".codex/config.toml"],
+               "copilot": [".github/hooks/aigenenv.json"], "antigravity": []}
+    assert list(host.files(project)) == allowed[agent]
     assert not (repo / ".vscode/settings.json").exists()
     assert not any((home / folder).exists() for folder in (".claude", ".codex", ".copilot", ".gemini"))
-    if agent == "opencode":
-        assert [rule["effect"] for rule in host.files(project)["opencode.json"]["permissions"]] == ["allow"]
-    if agent == "codex":
-        assert "approval" not in host.files(project)[".codex/config.toml"]
-    command, own = host.start(project)
-    assert own == {} and not [word for word in command if "sandbox" in word or "tool" in word or "settings" in word]
+    # The only refusals are for AIGenEnv's own files, and nothing asks.
+    said = json.dumps([host.files(project), {str(path): value for path, value in host.private_files(project).items()},
+                       {str(path): value for path, value in host.user_files(project).items()}, host.start(project)])
+    assert not [word for word in ('"ask"', "approval", "sandbox", "disableAutoMode", "allowNonWorkspaceAccess", ".env") if word in said]
+    assert ("skills/discover" in said.replace("\\\\", "/")) == (agent != "codex")
     start.check(project)
 
 

@@ -8,6 +8,7 @@ It asks nothing. The choice is made with the project, and set_up_project.py's --
 import sys
 from pathlib import Path
 
+import changed
 import new_version
 import pc
 import start
@@ -31,6 +32,7 @@ def main(arguments: list[str]) -> int:
         return start.main(arguments)  # it tells of a new version itself
     if sys.stdin.isatty():
         new_version.remind()
+        changed.ask(load_project(Path(arguments[0]).resolve()))
     return window.main(arguments)
 
 

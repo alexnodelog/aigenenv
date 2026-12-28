@@ -66,7 +66,11 @@ def session_settings(project: pc.Project) -> Path:
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
-    return {session_settings(project): settings(project)} if project.isolated else {}
+    if project.isolated:
+        return {session_settings(project): settings(project)}
+    own = [path.removesuffix("/**") for path in pc.own_files(project, SKILLS, ".agents/agents/{}")]
+    own += [part for rule in project.rules for part in antigravity_parts(rule)]
+    return {session_settings(project): {"permissions": {"deny": [f"write_file({project.repo / path})" for path in own]}}}
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
@@ -76,7 +80,12 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
     VS Code's panel with its other names, and the hook that refuses other folders. Antigravity has no place for a hook
     that only an administrator can change.
     """
-    if not project.isolated or not pc.only_projects():
+    if not project.isolated:
+        # Added to the file, which may hold hooks of the human's own.
+        command = f'uv run --no-project "{(project.repo / pc.KEEP_FILES).as_posix()}" antigravity'  # a failure stops nothing here
+        before = {"matcher": "run_command|write_file|edit_file", "hooks": [{"type": "command", "command": command, "timeout": 20}]}
+        return {project.repo / ".agents" / "hooks.json": {"aigenenv-keep": {"PreToolUse": [before]}}}
+    if not pc.only_projects():
         return {}
     ours = settings(project)
     panel = {
@@ -98,6 +107,6 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     if not project.isolated:
-        return ["agy", "--no-server", "--add-dir", str(project.worktrees)], {}
+        return ["agy", "--no-server", "--settings", str(session_settings(project)), "--add-dir", str(project.worktrees)], {}
     command = ["agy", "--no-server", "--sandbox", "--settings", str(session_settings(project)), "--add-dir", str(project.worktrees)]
     return command, {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"}

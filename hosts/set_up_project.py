@@ -50,10 +50,11 @@ PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
+SETTINGS = "settings.json"  # in the project's private folder
 REFERENCE = ".aigenenv/cache/reference"
 UV_LINES = 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n'
 # Claude Code's own file for one PC, and what it was before AIGenEnv.
-IGNORED = ["/.claude/settings.local.json*",
+IGNORED = ["/.claude/settings.local.json*", "/.agents/hooks.json*",
            ".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
            "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage",
            "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
@@ -361,11 +362,21 @@ def here(project: pc.Project) -> str:
     return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
 
 
+def settings_made(project: pc.Project) -> str:
+    """What the agent's settings hold of ours, for changed.py. They are not committed, and a newer AIGenEnv would make others."""
+    host, repo = HOSTS[project.agent], project.repo
+    whole = {repo / name: value for name, value in host.files(project).items()} | host.private_files(project)
+    return as_text({"whole": {str(path): as_text(value) for path, value in whole.items()},
+                    "added": {str(path): value for path, value in host.user_files(project).items()}})
+
+
 def outside_files(project: pc.Project) -> dict[Path, str]:
     """This person's settings and this project's private files, neither in the repository."""
     host = HOSTS[project.agent]
     files = {path: as_text(value) for path, value in host.private_files(project).items()}
     files[project.private / "here.json"] = here(project)
+    if not project.isolated:
+        files[project.private / SETTINGS] = settings_made(project)
     for path, ours in host.user_files(project).items():
         files[path] = as_text(merge(read_json(path), ours))
     if project.agent == "codex" and project.isolated:

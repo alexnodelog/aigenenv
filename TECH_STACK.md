@@ -270,7 +270,8 @@ In isolated mode the mechanism MUST provide all of:
 
 **Non-isolated mode** is the one exception, for a PC where the fence cannot be installed or
 started. The human chooses it; it is never what an agent falls back to by itself.
-AIGenEnv then adds only rules, skills and agent roles, which work as in isolated mode. Approvals and
+AIGenEnv then adds only rules, skills and agent roles, which work as in isolated mode, and keeps the agent
+from changing those, by its file tools and by commands. Approvals and
 limits are the coding agent's own, as the human has set them.
 
 | Coding agent | Linux, macOS | Windows |

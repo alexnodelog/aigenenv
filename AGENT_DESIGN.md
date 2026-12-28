@@ -1083,7 +1083,25 @@ non-isolated mode:
 
 - AIGenEnv adds its rules, skills and agent roles, and nothing that decides what a command may do. Approvals,
   limits and automatic updates are the coding agent's own, as the human has set them: this is developing with that
-  agent as before, with the rules and skills added. AIGenEnv neither asks more often nor refuses anything;
+  agent as before, with the rules and skills added. AIGenEnv does not ask more often, and refuses one thing only;
+- that one thing is a change of AIGenEnv's own files: the rules, skills, roles and scripts it put in the project,
+  without which the results the README describes do not come out. The human's own skills, roles and files are not
+  covered. Claude Code, OpenCode, Copilot and Antigravity run `.aigenenv/scripts/keep_files.py` before each command, by
+  a hook or plugin in the project, so however they are started there. It refuses a command whose words name one of
+  these files and which may write; reading, committing and running the scripts stay allowed. Their file tools are
+  refused by the agent's own settings or the same hook. In Codex the same hook is in `.codex/config.toml` and covers its
+  patches too, also with full access, once the human answered yes to Codex's question about the project's hook, asked
+  at the first start. Until then the same file adds the rules and scripts to what Codex's usual sandbox already keeps
+  read-only (`.agents`, `.codex`), and Codex asks before a change; this part is left out where the human set limits of
+  their own in Codex;
+- the settings that carry this refusal are kept the same way where only AIGenEnv writes them: `opencode.json` and its
+  plugin, `.codex/config.toml`, `.github/hooks/aigenenv.json`, and the record `.aigenenv/project.json`. Claude Code's
+  `.claude/settings.local.json` and Antigravity's `.agents/hooks.json` also hold the human's own settings, so a change is
+  not refused. The icon notices when AIGenEnv's part is gone from any of them and puts back that part only;
+- not covered: a program that builds the path by itself, and a folder the human did not trust, whose hooks no agent runs.
+  So with every agent, fenced or not, the icon compares these files, when the project opens and when the agent closes, with
+  `.aigenenv/project.json` (`hosts/changed.py`). It lists what changed and asks once for each change: open as it is, which is the
+  human's right, or put the files back from the commit of the last set-up;
 - the few settings it writes only make the rules, the task copies and the project's caches work: OpenCode's list
   of rule files, Codex's limit on their length, the folder of the task copies, environment variables;
 - the project opens with the icon, by typing the agent's name in the project folder, or in VS Code;
