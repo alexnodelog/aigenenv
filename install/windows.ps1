@@ -604,8 +604,8 @@ function Assert-Pc([string[]]$Chosen) {
     # Windows' own sandbox came with an update. The same numbers are in hosts/fence.py.
     $needed = @{ 26100 = 9278; 26200 = 9278; 26300 = 9550; 28000 = 2804 }[$build]
     $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
-    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot' })) {
-        throw "Codex와 Copilot의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 두 에이전트를 빼고 설치하세요."
+    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' })) {
+        throw "Codex, Copilot, Antigravity의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 이 에이전트들을 빼고 설치하세요."
     }
     if ($Folder.StartsWith((Split-Path $env:USERPROFILE), [StringComparison]::OrdinalIgnoreCase)) { throw 'AIGenEnv와 프로젝트는 C:\Users 아래에 둘 수 없습니다. 예: C:\projects' }
     if (($Chosen | Where-Object { $_ -in 'claude', 'opencode' }) -and (Get-Service seclogon).StartType -eq 'Disabled') {
