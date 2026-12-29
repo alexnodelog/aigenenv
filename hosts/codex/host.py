@@ -17,6 +17,7 @@ RULES_LIMIT = 512 * 1024  # bytes of AGENTS.md; Codex's own limit of 32 KiB woul
 # The managed requirements file (install script) allows only the profiles aigenenv and elsewhere, and Codex does not
 # start where those names are undefined: before the folder is trusted, and in every other folder.
 USER_PROFILE = Path(__file__).with_name("user-config.toml").read_text(encoding="utf-8")
+MARK = "[permissions.elsewhere]"  # in the user's config.toml once ours was added
 USER_WINDOWS = '[windows]\nsandbox = "mxc"\n'
 
 
@@ -127,7 +128,7 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
     default, profiles = USER_PROFILE.split("\n\n", 1)
     if "default_permissions" not in own:
         parts.insert(0, default)  # in TOML what belongs to no table comes first
-    if "[permissions.elsewhere]" not in own:
+    if MARK not in own:
         parts.append(profiles.rstrip())
     if pc.WINDOWS and "[windows]" not in own:
         parts.append(USER_WINDOWS.rstrip())

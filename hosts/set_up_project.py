@@ -449,9 +449,12 @@ class Plan:
             remove_empty_folders((repo / name).parent, repo)
         for name, text in self.changed.items():
             write_file(repo / name, text)
+        given = read_json(pc.GIVEN)
         for path, text in self.changed_outside.items():
             backup = path.with_name(f"{path.name}.before-aigenenv")
-            if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
+            # Once ours are in it, for an earlier project or by the install script, the file is no longer as it was before.
+            as_before = str(path) not in given and HOSTS["codex"].MARK not in (on_disk(path) or "")
+            if path.is_file() and as_before and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
         ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}

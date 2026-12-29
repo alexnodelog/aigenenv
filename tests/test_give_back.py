@@ -25,8 +25,10 @@ def repo(tmp_path, monkeypatch):
     pc.SCOPE.write_text("projects\n", encoding="utf-8")
     repo = tmp_path / "work" / "app"
     subprocess.run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)], check=True)
-    for name, value in {"user.name": "T", "user.email": "t@example.invalid"}.items():
-        subprocess.run(["git", "-C", str(repo), "config", name, value], check=True)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "2")
+    for number, (name, value) in enumerate({"user.name": "T", "user.email": "t@example.invalid"}.items()):
+        monkeypatch.setenv(f"GIT_CONFIG_KEY_{number}", name)
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{number}", value)
     return repo
 
 
@@ -42,6 +44,8 @@ def everything_of_mine() -> dict[str, str]:
 @pytest.mark.parametrize("agent", list(set_up_project.HOSTS))
 def test_nothing_is_left_where_there_was_nothing(repo, agent):
     set_up(repo, agent)
+    set_up(repo.with_name("second"), agent)
+    assert not list(pc.HOME.rglob("*.before-aigenenv"))
     assert give_back.main() == 0
     left = everything_of_mine()
     if agent == "codex":  # the human's folder stays trusted
@@ -58,6 +62,7 @@ def test_the_humans_own_settings_stay(repo, agent):
     file.parent.mkdir(parents=True)
     file.write_text(MINE[agent], encoding="utf-8")
     set_up(repo, agent)
+    set_up(repo.with_name("second"), agent)
     assert file.read_text(encoding="utf-8") != MINE[agent]
     if agent == "codex":
         file.write_text(file.read_text(encoding="utf-8") + "\n[since]\nx = 1\n", encoding="utf-8")
