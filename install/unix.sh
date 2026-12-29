@@ -364,11 +364,12 @@ uninstall() {
   [ -f "$record" ] || fail "AIGenEnv가 설치한 기록이 없습니다: $record"
   echo "지울 것: $programs (코딩 에이전트, uv, Python$([ ! -e "$bin/gh" ] || echo ", GitHub CLI")), 그리고"
   grep '^policy|' "$record" | cut -d'|' -f2 | sed 's/^/  /'
-  echo "되돌릴 것: 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것. 직접 정한 설정은 그대로 둡니다."
-  echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, $kept"
+  echo "되돌릴 것: 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것, 에이전트에 넣은 project-setup 스킬. 직접 정한 설정은 그대로 둡니다."
+  echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, 설치 기록(~/.aigenenv), $kept"
+  [ ! -e "$HOME/.local/bin/agy" ] || echo "  Antigravity CLI도 남습니다. 구글이 내 계정에 따로 설치합니다. 지우려면: rm ~/.local/bin/agy"
   confirm "지울까요?" || return 0
   sudo true || fail "관리자 승인을 받지 못해 지우지 않았습니다."
-  # Needs the Python that goes next.
+  # Needs the Python and the agents that go next.
   if env "${uv_places[@]}" "$bin/uv" run --no-project "${source_dir:-$folder/AIGenEnv}/hosts/give_back.py"; then returned=1; fi
   grep '^policy|' "$record" | cut -d'|' -f2 | while IFS= read -r file; do sudo rm -f "$file"; done
   sudo rm -rf "$programs"

@@ -3,10 +3,13 @@
     uv run --no-project <AIGenEnv>/hosts/give_back.py
 
 The uninstall runs it, while Python is still there. Left in place, our settings name programs that are gone: on Windows
-Claude Code would then run no command in any folder. In a project they would allow commands that no fence holds any more.
+Claude Code would then run no command in any folder. In a project they would allow commands that no fence holds any more. The project-setup skill goes too.
 """
 
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,7 +17,10 @@ import pc
 import set_up_project
 from codex import host as codex
 from scope import take_out
-from set_up_project import as_text, on_disk, read_json, write_file
+from set_up_project import as_text, git, on_disk, read_json, remove_empty_folders, write_file
+
+PLUGIN, MARKET = "aigenenv@aigenenv", "aigenenv"  # .claude-plugin/marketplace.json
+SKILL = "skills/project-setup/SKILL.md"
 
 
 def put(file: Path, text: str) -> None:
@@ -62,10 +68,55 @@ def project_settings(repo: Path) -> None:
             print(f"직접 고친 곳이 있어 그대로 둠: {file}")
 
 
+def plugin(agent: str) -> None:
+    """The agent removes its plugin itself, and we then take out what it leaves of ours. It runs before its settings change."""
+    settings = {"claude": ".claude/settings.json", "copilot": ".copilot/settings.json", "codex": ".codex/config.toml"}[agent]
+    file = pc.HOME / settings
+    if PLUGIN not in (on_disk(file) or ""):
+        return
+    program = pc.AGENT_PROGRAMS / (f"{agent}.cmd" if pc.WINDOWS else agent)
+    environment = {**os.environ, "PATH": os.pathsep.join([str(pc.AGENT_PROGRAMS), str(pc.PROGRAMS / "bin"), os.environ.get("PATH", "")])}
+    if program.is_file():
+        for words in (["remove" if agent == "codex" else "uninstall", PLUGIN], ["marketplace", "remove", MARKET]):
+            subprocess.run([str(program), "plugin", *words], env=environment, capture_output=True, timeout=120, check=False)
+    if agent != "codex":  # Claude Code leaves empty tables, and Copilot the plugin's name with "false"
+        left = read_json(file)
+        for table, name in (("enabledPlugins", PLUGIN), ("extraKnownMarketplaces", MARKET)):
+            left.get(table, {}).pop(name, None)
+            if not left.get(table, True):
+                del left[table]
+        put(file, as_text(left) if left else "")
+    if agent == "claude":
+        shutil.rmtree(pc.HOME / ".claude/plugins/cache" / MARKET, ignore_errors=True)
+    if PLUGIN in (on_disk(file) or ""):
+        raise pc.SetupError(f"{set_up_project.HOSTS[agent].NAME}의 aigenenv 플러그인을 지우지 못했습니다.")
+    print(f"지움: {set_up_project.HOSTS[agent].NAME}의 aigenenv 플러그인")
+
+
+def skill_copy(folder: Path) -> None:
+    """OpenCode and Antigravity have a copy of the file. It goes when it is one that AIGenEnv had in any version."""
+    file = folder / "project-setup" / "SKILL.md"
+    if not file.is_file():
+        return
+    mark = git(pc.AIGENENV, "hash-object", f"--path={SKILL}", str(file), check=False)
+    if on_disk(file) != on_disk(pc.AIGENENV / SKILL) and (not mark or mark not in git(pc.AIGENENV, "rev-list", "--all", "--objects", "--", SKILL, check=False)):
+        print(f"직접 고친 곳이 있어 그대로 둠: {file}")
+        return
+    file.unlink()
+    remove_empty_folders(file.parent, pc.HOME)  # what else is in these folders stays, and so do they
+    print(f"지움: {file}")
+
+
 def main() -> int:
     repos = [Path(json.loads(record.read_text(encoding="utf-8"))["repo"]) for record in sorted((pc.PRIVATE / "projects").glob("*/here.json"))]
     projects = [repo for repo in repos if (repo / set_up_project.RECORD).is_file()]
     failed = 0
+    for remove, what in [*((plugin, agent) for agent in ("claude", "copilot", "codex")),
+                         *((skill_copy, pc.HOME / folder) for folder in (".agents/skills", ".gemini/config/skills"))]:
+        try:
+            remove(what)
+        except (pc.SetupError, OSError, subprocess.SubprocessError) as error:  # it does no harm where it is, so this is no failure
+            print(f"project-setup 스킬이 남아 있습니다. {error}")
     for work in [user_settings, codex_settings, *(lambda repo=repo: project_settings(repo) for repo in projects)]:
         try:
             work()

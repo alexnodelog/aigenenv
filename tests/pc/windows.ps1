@@ -135,6 +135,9 @@ Assert-That 'uninstall: the menu icon' (-not (Test-Path (Join-Path ([Environment
 $mine = @('.codex\config.toml', '.claude\settings.json', '.copilot\settings.json', '.copilot\hooks\aigenenv.json') | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path $_ }
 $ours = @($mine | Where-Object { Select-String -Quiet -LiteralPath $_ -Pattern 'permissions.elsewhere|GIT_BASH_PATH|only-projects|AIGENENV_WORKTREES' })
 Assert-That 'uninstall: my own settings' ($ours.Count -eq 0) ($ours -join ', ')
+$skill = @(@('.agents\skills\project-setup', '.gemini\config\skills\project-setup', '.claude\plugins\cache\aigenenv', '.codex\plugins\cache\aigenenv') | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path $_ })
+$skill += @(@('.claude\settings.json', '.claude\plugins\installed_plugins.json', '.codex\config.toml', '.copilot\settings.json') | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { (Test-Path $_) -and (Select-String -Quiet -LiteralPath $_ -Pattern 'aigenenv@aigenenv') })
+Assert-That 'uninstall: the project-setup skill' ($skill.Count -eq 0) ($skill -join ', ')
 $fences = @(Get-ChildItem -Path "$run\*\.claude\settings.json", "$run\*\.codex\config.toml" -Force -ErrorAction SilentlyContinue)
 Assert-That 'uninstall: the projects'' fence settings' ($fences.Count -eq 0) ($fences.FullName -join ', ')
 Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))

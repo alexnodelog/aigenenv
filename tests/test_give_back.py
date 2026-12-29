@@ -18,7 +18,7 @@ MINE = {"claude": '{"theme": "dark", "env": {"A": "1"}}', "codex": 'model = "m"\
 def repo(tmp_path, monkeypatch):
     private = tmp_path / "users/me/.aigenenv"
     places = {"HOME": tmp_path / "users/me", "PRIVATE": private, "ADDED": private / "only-projects.json", "GIVEN": private / "added-settings.json",
-              "COMMAND_LOG": private / "logs", "SCOPE": tmp_path / "scope.txt"}
+              "COMMAND_LOG": private / "logs", "AGENT_PROGRAMS": tmp_path / "programs", "SCOPE": tmp_path / "scope.txt"}
     for name, place in places.items():
         monkeypatch.setattr(pc, name, place)
     monkeypatch.setattr(fence, "problem", lambda agent: "")
@@ -95,3 +95,40 @@ def test_a_file_that_cannot_be_read_stops_nothing_else(repo, capsys):
     assert "settings.json" in capsys.readouterr().err
     assert not (repo / ".claude/settings.json").exists()
     assert pc.GIVEN.is_file()  # for the next try
+
+
+def test_the_copies_of_the_skill_go(repo, tmp_path, monkeypatch, capsys):
+    ours = tmp_path / "AIGenEnv"
+    (ours / give_back.SKILL).parent.mkdir(parents=True)
+    subprocess.run(["git", "init", "--quiet", str(ours)], check=True)
+    for text in ("old", "new"):
+        (ours / give_back.SKILL).write_text(text, encoding="utf-8")
+        set_up_project.git(ours, "add", "-A")
+        set_up_project.git(ours, "commit", "--quiet", "-m", text)
+    monkeypatch.setattr(pc, "AIGENENV", ours)
+    opencode, antigravity = pc.HOME / ".agents/skills/project-setup/SKILL.md", pc.HOME / ".gemini/config/skills/project-setup/SKILL.md"
+    for file in (opencode, antigravity):
+        file.parent.mkdir(parents=True)
+    opencode.write_text("old", encoding="utf-8")  # of an earlier version
+    antigravity.write_text("new", encoding="utf-8")
+    mine = pc.HOME / ".gemini/config/skills/mine/SKILL.md"
+    mine.parent.mkdir()
+    mine.write_text("mine", encoding="utf-8")
+    assert give_back.main() == 0
+    assert everything_of_mine() == {".gemini/config/skills/mine/SKILL.md": "mine"}
+    assert not (pc.HOME / ".agents").exists() and not antigravity.parent.exists()
+    opencode.parent.mkdir(parents=True)
+    opencode.write_text("changed by me", encoding="utf-8")
+    assert give_back.main() == 0
+    assert opencode.is_file() and "직접 고친 곳" in capsys.readouterr().out
+
+
+def test_the_plugin_goes_and_other_plugins_stay(repo):
+    left = {"claude": {"enabledPlugins": {"aigenenv@aigenenv": True, "x@y": True}, "extraKnownMarketplaces": {"aigenenv": {}}},
+            "copilot": {"enabledPlugins": {"aigenenv@aigenenv": False}, "extraKnownMarketplaces": {}}}
+    for agent, settings in left.items():
+        file = pc.HOME / FILES[agent]
+        file.parent.mkdir(parents=True)
+        file.write_text(json.dumps(settings), encoding="utf-8")
+    assert give_back.main() == 0
+    assert {name: json.loads(text) for name, text in everything_of_mine().items()} == {FILES["claude"]: {"enabledPlugins": {"x@y": True}}}
