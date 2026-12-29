@@ -476,10 +476,12 @@ class Plan:
             rows[group(name), action] = rows.get((group(name), action), 0) + 1
         for name in self.removed:
             rows[group(name), "지움"] = rows.get((group(name), "지움"), 0) + 1
+        # A Korean letter takes two places on the screen, and two bytes in this encoding.
+        pad = {action: action + " " * (10 - len(action.encode("cp949"))) for action in ("새로 만듦", "고침", "지움")}
         for (kind, action), count in rows.items():
-            print(f"  {action:<6} {count:>3}개  {kind}")
+            print(f"  {pad[action]} {count:>3}개  {kind}")
         for path in self.changed_outside:
-            print(f"  {'고침' if path.is_file() else '새로 만듦':<6}   PC  {path}")
+            print(f"  {pad['고침' if path.is_file() else '새로 만듦']}    PC  {path}")
         edited = self.edited_by_hand()
         if edited:
             print("\n주의: 아래 파일은 준비 뒤에 고친 흔적이 있고, AIGenEnv의 내용으로 바뀝니다. 고친 내용은 git 기록에 남아 있습니다.")
@@ -581,8 +583,9 @@ def log(plan: Plan) -> None:
 
 
 def confirm(plan: Plan) -> bool:
+    question = "이대로 바꿀까요?" if plan.project.repo.exists() else "이대로 만들까요?"
     while True:
-        answer = input("\n이대로 바꿀까요? (y: 예 / n: 아니오 / d: 바뀌는 내용 보기) ").strip().lower()
+        answer = input(f"\n{question} (y: 예 / n: 아니오 / d: 바뀌는 내용 보기) ").strip().lower()
         if answer == "d":
             plan.show_differences()
         elif answer in ("y", "n"):

@@ -87,14 +87,16 @@ ask_scope() {
 
 # Agents somebody used here before AIGenEnv. Copilot inside VS Code leaves no sign that can be read here.
 used_before() {
-  local agent place
+  local agent place used=""
+  [ ! -f "$record" ] || return 0
   for agent in ${agents//,/ }; do
     case "$agent" in
       claude) place="$HOME/.claude" ;; opencode) place="$HOME/.config/opencode" ;; codex) place="$HOME/.codex" ;;
       copilot) place="$HOME/.copilot" ;; antigravity) place="$HOME/.gemini" ;;
     esac
-    [ -f "$record" ] || [ ! -d "$place" ] || echo "- $(agent_name "$agent"): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다."
+    [ ! -d "$place" ] || used="$used${used:+, }$(agent_name "$agent")"
   done
+  [ -z "$used" ] || echo "- 이 PC에서 이미 쓰던 흔적이 있습니다: $used. 아래 제한이 지금 쓰는 방식에도 적용됩니다."
 }
 
 show_limits() {

@@ -24,13 +24,13 @@ WHICH = "어느 프로젝트인가요?"
 NONE = "\n이 PC에 준비한 프로젝트가 없습니다. 1번으로 먼저 만드세요."
 
 
-def choose(question: str, answers: list[str]) -> int | None:
-    """The place of the chosen answer in the list. Enter alone goes back."""
+def choose(question: str, answers: list[str], enter: str = "뒤로") -> int | None:
+    """The place of the chosen answer in the list. None: Enter alone, which goes back or, in the first menu, closes."""
     print(f"\n{question}")
     for number, answer in enumerate(answers, 1):
         print(f"  {number}. {answer}")
     while True:
-        text = input("번호 (그냥 Enter: 뒤로): ").strip()
+        text = input(f"번호 (그냥 Enter: {enter}): ").strip()
         if not text:
             return None
         if text.isascii() and text.isdigit() and 1 <= int(text) <= len(answers):
@@ -82,13 +82,13 @@ def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
     return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))
 
 
-def new_project() -> None:
+def new_project() -> bool:
     folder = pc.AIGENENV.parent
     print(f"\n{folder} 안에 프로젝트 폴더를 만듭니다.")
     while True:
         name = input("프로젝트 이름 (영어, 숫자, -, _ / 그냥 Enter: 뒤로): ").strip()
         if not name:
-            return
+            return False
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
             print("영어 글자나 숫자로 시작하고, 빈칸 없이 적으세요. 예: my-app")
         elif (folder / name).exists():
@@ -96,38 +96,41 @@ def new_project() -> None:
         else:
             break
     agent = choose_agent("어떤 코딩 에이전트로 시작할까요? 나중에 바꿀 수 있습니다.", installed_agents())
-    if agent:
-        prepare(folder / name, agent)
+    return bool(agent) and prepare(folder / name, agent)
 
 
-def change_agent() -> None:
+def change_agent() -> bool:
     repos = projects()
     if not repos:
         print(NONE)
-        return
+        return False
     now = [load_project(repo).agent for repo in repos]
     chosen = choose(WHICH, [f"{repo.name} (지금 {HOSTS[agent].NAME})" for repo, agent in zip(repos, now, strict=True)])
     if chosen is None:
-        return
+        return False
     agent = choose_agent("어떤 코딩 에이전트로 바꿀까요?", [name for name in installed_agents() if name != now[chosen]])
     # A project that already goes without the fence stays so. The question is for the others.
-    if agent and prepare(repos[chosen], agent, not_isolated=not load_project(repos[chosen]).isolated):
-        print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
+    if not agent or not prepare(repos[chosen], agent, not_isolated=not load_project(repos[chosen]).isolated):
+        return False
+    print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
+    return True
 
 
-def change_place() -> None:
+def change_place() -> bool:
     repos = projects()
     if not repos:
         print(NONE)
-        return
+        return False
     now = [PLACES[load_project(repo).place] for repo in repos]
     chosen = choose(WHICH, [f"{repo.name} (지금 {place})" for repo, place in zip(repos, now, strict=True)])
     if chosen is None:
-        return
+        return False
     place = choose("프로젝트 아이콘을 누르면 어디에서 열까요?", list(PLACES.values()))
-    if place is not None:
-        open_in(repos[chosen], list(PLACES)[place])
-        print(f"바꿨습니다. 이제 {repos[chosen].name} 아이콘을 누르면 {list(PLACES.values())[place]}에서 열립니다.")
+    if place is None:
+        return False
+    open_in(repos[chosen], list(PLACES)[place])
+    print(f"바꿨습니다. 이제 {repos[chosen].name} 아이콘을 누르면 {list(PLACES.values())[place]}에서 열립니다.")
+    return True
 
 
 def change_local() -> bool:
@@ -149,15 +152,15 @@ def change_local() -> bool:
     return answer is not None and run(parse([str(repos[chosen]), "--local-only", ["off", *models][answer]]))
 
 
-def try_app() -> None:
+def try_app() -> bool:
     """Starts an app that the coding agent has made ready to try (skill try-it), in this window."""
     copies = [(repo, copy.parent) for repo in projects() for copy in sorted(repo.with_name(f"{repo.name}.worktrees").glob("try-*/.try-it"))]
     if not copies:
         print('\n지금 써 볼 앱이 없습니다. 프로젝트를 열고 "이어서 하자"라고 하세요. 앱이 다 되면 코딩 에이전트가 준비하고 알려 줍니다.')
-        return
+        return False
     chosen = 0 if len(copies) == 1 else choose("어느 앱을 켤까요?", [f"{repo.name} ({copy.name})" for repo, copy in copies])
     if chosen is None:
-        return
+        return False
     repo, copy = copies[chosen]
     print(f"\n{repo.name} 앱을 켭니다. 가짜 자료만 넣으세요. 다 써 보면 이 창에서 Ctrl+C를 누르고, 코딩 에이전트에게 어땠는지 말하세요.\n", flush=True)
     environment = {**os.environ, "PATH": os.pathsep.join([str(pc.PROGRAMS / "bin"), os.environ.get("PATH", "")])}
@@ -168,6 +171,7 @@ def try_app() -> None:
             app.wait()
         except KeyboardInterrupt:  # the script got it too, and stops the app
             continue
+    return True
 
 
 def install(agents: list[str]) -> None:
@@ -184,15 +188,17 @@ def install(agents: list[str]) -> None:
     subprocess.run(command, check=False)
 
 
-def install_more() -> None:
+def install_more() -> bool:
     print("\n설치된 것은 그대로 두고, 고른 것 가운데 없는 것만 설치합니다.")
     install([])
+    return True
 
 
-def update() -> None:
+def update() -> bool:
     files = {"hosts/", "install/"}.union(*(used_from_aigenenv(load_project(repo)) for repo in projects()))
     if not new_version.offer(sorted(files)):
         print("\n새 판이 없거나 확인하지 못했습니다. 지금 판을 그대로 쓰시면 됩니다.")
+    return False  # a version that was taken ends the program itself
 
 
 def after_update() -> None:
@@ -207,6 +213,7 @@ def after_update() -> None:
             print(f"오류: {error}")
 
 
+# Each says whether it did its work. If not, because the human went back or something was missing, the menu asks again.
 WORK = {
     "새 프로젝트 만들기": new_project,
     "프로젝트의 코딩 에이전트 바꾸기": change_agent,
@@ -220,14 +227,16 @@ WORK = {
 
 def main() -> None:
     print("하던 프로젝트를 이어서 하려면 이 창을 닫고, 바탕 화면에서 그 프로젝트의 아이콘을 누르세요.")
-    if news := new_version.news():
-        print(f"\n{news}")
+    if version := new_version.status():
+        print(f"\n{version}")
     while True:
-        chosen = choose("무엇을 할까요?", [*WORK, "닫기"])
+        chosen = choose("무엇을 할까요?", [*WORK, "닫기"], enter="닫기")
         if chosen is None or chosen == len(WORK):
             return
         try:
-            list(WORK.values())[chosen]()
+            if list(WORK.values())[chosen]():
+                input("\nEnter를 누르면 메뉴를 닫습니다.")
+                return
         except (pc.SetupError, OSError) as error:
             print(f"오류: {error}")
 
