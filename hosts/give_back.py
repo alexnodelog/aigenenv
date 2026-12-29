@@ -92,8 +92,8 @@ def plugin(agent: str) -> None:
     if agent != "codex":
         left = without_plugin(read_json(file))
         put(file, as_text(left) if left else "")
-    if agent == "claude":
-        shutil.rmtree(pc.HOME / ".claude/plugins/cache" / MARKET, ignore_errors=True)
+    if agent != "copilot":  # Claude Code keeps its copy for some days, and Codex on Windows the folder
+        shutil.rmtree(pc.HOME / f".{agent}/plugins/cache" / MARKET, ignore_errors=True)
     if PLUGIN in (on_disk(file) or ""):
         raise pc.SetupError(f"{set_up_project.HOSTS[agent].NAME}의 aigenenv 플러그인을 지우지 못했습니다.")
     print(f"지움: {set_up_project.HOSTS[agent].NAME}의 aigenenv 플러그인")
