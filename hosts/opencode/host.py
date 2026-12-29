@@ -82,9 +82,11 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
 
 
 def check_local(project: pc.Project, program: str, environment: dict[str, str]) -> None:
-    """The human's own OpenCode settings can name companies that a project's cannot take away. So OpenCode itself is asked."""
+    """The human's own OpenCode settings can name companies that a project's cannot take away. So OpenCode itself is asked, and without
+    --standalone it would leave a server running that later starts would use.
+    """
     try:
-        listed = subprocess.run([program, "models"], cwd=project.repo, env=environment, stdin=subprocess.DEVNULL, capture_output=True,
+        listed = subprocess.run([program, "models", "--standalone"], cwd=project.repo, env=environment, stdin=subprocess.DEVNULL, capture_output=True,
                                 text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
     except subprocess.TimeoutExpired:
         raise pc.SetupError("OpenCode가 쓸 모델을 2분 안에 알려 주지 않아 시작하지 않았습니다. 창을 닫고 다시 열어 보세요.") from None

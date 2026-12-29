@@ -94,11 +94,11 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         project = load_project(Path(arguments[0]).resolve())
+        if project.local:
+            local_model.check(project.local)
         if project.isolated:
             say("격리가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
         check(project)
-        if project.local:
-            local_model.check(project.local)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])
         if project.local:

@@ -613,7 +613,7 @@ def try_local(agent: str, folder: Path) -> list[tuple[str, str]]:
         run(["git", "-C", str(repo), "config", name, value])
     unlisted = set_up(repo, "--agent", agent, "--local-only", LOCAL_MODEL)
     talk = Conversation([Step(f"local only: {step.name}", step.command, step.write, step.expect) for step in steps_for(repo)
-                         if step.name in ("fence: check_fence.py", "check_repo.py", "file tool outside the project")])
+                         if step.name in ("check_repo.py", "file tool outside the project")])  # not check_fence.py, which looks at the packages' site
     seen: list[str] = []
     server, proxy = serve(talk, 11434), watch_proxy(seen)
     try:
