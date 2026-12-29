@@ -454,9 +454,9 @@ class Plan:
             if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
-        if pc.only_projects():
-            ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
-            write_file(pc.ADDED, as_text(merge(read_json(pc.ADDED), ours)))
+        ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
+        for record in [pc.GIVEN, *([pc.ADDED] if pc.only_projects() else [])]:
+            write_file(record, as_text(merge(read_json(record), ours)))
         for folder in (self.project.temporary, pc.COMMAND_LOG):
             folder.mkdir(parents=True, exist_ok=True)
 

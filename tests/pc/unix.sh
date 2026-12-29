@@ -53,6 +53,8 @@ uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && 
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
 check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
+check "uninstall: my own settings" test -z "$(grep -ls 'permissions.elsewhere\|strictAllowlist\|only-projects\|failIfUnavailable\|AIGENENV_WORKTREES' "$HOME/.codex/config.toml" "$HOME/.claude/settings.json" "$HOME/.copilot/settings.json" "$HOME/.copilot/hooks/aigenenv.json")"
+check "uninstall: the projects' fence settings" test -z "$(ls "$folder"/*/.claude/settings.json "$folder"/*/.codex/config.toml 2>/dev/null)"
 check "uninstall: programs" test ! -e /opt/aigenenv
 check "uninstall: managed settings" test ! -e /etc/codex/requirements.toml
 

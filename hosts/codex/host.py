@@ -1,6 +1,7 @@
 """Codex CLI: which files a project gets, what goes in the user's own settings, how it starts."""
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -133,6 +134,14 @@ def user_text(project: pc.Project, own: str) -> tuple[Path, str]:
     if trust_of(own, project.repo) is None:
         parts.append(f'[projects.{toml(project.repo)}]\ntrust_level = "trusted"')
     return user_folder() / "config.toml", "\n\n".join(part for part in parts if part) + "\n"
+
+
+def without_ours(own: str, before: str) -> str:
+    """The user's config.toml without what user_text added. `before` is the file as it was: a part that it had stays."""
+    for part in [*USER_PROFILE.split("\n\n", 1), USER_WINDOWS]:
+        if part.strip() not in before:
+            own = own.replace(part.strip(), "")
+    return re.sub(r"\n{3,}", "\n\n", own).strip() + "\n"
 
 
 def notice(project: pc.Project) -> str:

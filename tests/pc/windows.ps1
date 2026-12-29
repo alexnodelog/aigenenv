@@ -132,6 +132,11 @@ Write-Host '::group::uninstall'
 & ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
 Write-Host '::endgroup::'
 Assert-That 'uninstall: the menu icon' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')))
+$mine = @('.codex\config.toml', '.claude\settings.json', '.copilot\settings.json', '.copilot\hooks\aigenenv.json') | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { Test-Path $_ }
+$ours = @($mine | Where-Object { Select-String -Quiet -LiteralPath $_ -Pattern 'permissions.elsewhere|GIT_BASH_PATH|only-projects|AIGENENV_WORKTREES' })
+Assert-That 'uninstall: my own settings' ($ours.Count -eq 0) ($ours -join ', ')
+$fences = @(Get-ChildItem -Path "$run\*\.claude\settings.json", "$run\*\.codex\config.toml" -Force -ErrorAction SilentlyContinue)
+Assert-That 'uninstall: the projects'' fence settings' ($fences.Count -eq 0) ($fences.FullName -join ', ')
 Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))
 Assert-That 'uninstall: Windows account' (-not (Get-LocalUser -Name 'srt-sandbox' -ErrorAction SilentlyContinue))
 Assert-That 'uninstall: managed settings' (-not (Test-Path "$env:ProgramFiles\GitHubCopilot\managed-settings.json"))

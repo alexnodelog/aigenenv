@@ -23,6 +23,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(pc, "HOME", folder)
     monkeypatch.setattr(pc, "PRIVATE", folder / ".aigenenv")
     monkeypatch.setattr(pc, "COMMAND_LOG", folder / ".aigenenv" / "logs")
+    monkeypatch.setattr(pc, "GIVEN", folder / ".aigenenv" / "added-settings.json")
     monkeypatch.setattr(fence, "problem", lambda agent: "")
     for name, value in {"user.name": "Tester", "user.email": "tester@example.invalid"}.items():
         monkeypatch.setenv(f"GIT_CONFIG_KEY_{name == 'user.email':d}", name)
