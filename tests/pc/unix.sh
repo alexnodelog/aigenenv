@@ -29,7 +29,7 @@ esac
 if [ "$system" = darwin ]; then
   vscode="/Applications/Visual Studio Code.app"; code="$vscode/Contents/Resources/app/bin/code"
   brew uninstall --ignore-dependencies gh >/dev/null 2>&1; sudo rm -rf "$vscode"
-else code=code; sudo apt-get remove -y -qq gh code >/dev/null 2>&1; fi
+else code=code; for name in gh code; do sudo apt-get remove -y -qq "$name" >/dev/null 2>&1; done; fi
 hash -r
 say "## $(uname -sr)"
 check "before: neither gh nor VS Code" bash -c '! command -v gh && ! command -v "$0" && [ ! -e "$0" ]' "$code"
