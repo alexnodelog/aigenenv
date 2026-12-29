@@ -329,7 +329,10 @@ show_results() {
     for result_row in "${results[@]}"; do [ "${result_row%%|*}" = "$id" ] && result="${result_row#*|}"; done
     if [ "$state" = have ]; then lines+=("- $name [$version]: 이미 있음")
     elif [ "$result" = ok ]; then lines+=("- $name [$version]: 설치함")
-    else lines+=("- $name [$version]: 실패"); warnings+=("$name: $result"); failed=1; fi
+    else
+      case "$id" in gh) result="$result (매뉴얼 02를 보고 직접 설치한 뒤 다시 실행해도 됩니다)" ;; vscode) result="$result (매뉴얼 03을 보고 직접 설치한 뒤 다시 실행해도 됩니다)" ;; esac
+      lines+=("- $name [$version]: 실패"); warnings+=("$name: $result"); failed=1
+    fi
   done
   if [ "${#warnings[@]}" -gt 0 ]; then printf '\n먼저 볼 것\n'; printf -- '- %s\n' "${warnings[@]}"; fi
   printf '\n설치 결과\n'; printf '%s\n' "${lines[@]}"
@@ -354,12 +357,13 @@ show_results() {
 }
 
 uninstall() {
-  local returned=0
+  local returned=0 kept="apt로 설치한 프로그램(Git, GitHub CLI, VS Code 등)"
+  [ "$os" = linux ] || kept="VS Code"
   [ -f "$record" ] || fail "AIGenEnv가 설치한 기록이 없습니다: $record"
-  echo "지울 것: $programs, 그리고"
+  echo "지울 것: $programs (코딩 에이전트, uv, Python$([ ! -e "$bin/gh" ] || echo ", GitHub CLI")), 그리고"
   grep '^policy|' "$record" | cut -d'|' -f2 | sed 's/^/  /'
   echo "되돌릴 것: 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것. 직접 정한 설정은 그대로 둡니다."
-  echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, 운영체제 꾸러미"
+  echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, $kept"
   confirm "지울까요?" || return 0
   sudo true || fail "관리자 승인을 받지 못해 지우지 않았습니다."
   # Needs the Python that goes next.

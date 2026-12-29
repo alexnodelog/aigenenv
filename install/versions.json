@@ -41,6 +41,13 @@
       "darwin-arm64": "b122680cd2a0c6278567d03318348d4bc7236f59d51b4e875ee433386a6df747"
     }
   },
+  "gh": {
+    "version": "2.108.0",
+    "sha256": {
+      "darwin-x64": "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4",
+      "darwin-arm64": "1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509"
+    }
+  },
   "age": {
     "version": "1.4.0",
     "sha256": {

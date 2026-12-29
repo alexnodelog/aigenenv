@@ -5,24 +5,13 @@ on:
     paths: [".github/workflows/look.yml"]
 permissions: {}
 jobs:
-  linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - run: |
-          curl -sI https://github.com/cli/cli/releases/latest | grep -i ^location
-          curl -fsSL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_checksums.txt | grep -i macos
-          for a in arm64 amd64; do curl -fsSLO https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_$a.zip; sha256sum gh_2.108.0_macOS_$a.zip; done; unzip -l gh_2.108.0_macOS_arm64.zip | head -8
-          for u in latest/darwin-universal/stable latest/darwin-arm64/stable latest/darwin/stable; do curl -sIL https://update.code.visualstudio.com/$u | grep -iE "^HTTP|^location|^content-length|^x-sha256|^content-type"; done
-          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --show-keys
-          which code gh gpg; cat /etc/apt/sources.list.d/* | grep -i -B3 -A6 microsoft | head -30
   mac:
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - run: |
-          ls -d /Applications/Visual* ; which gh code; ls -ld /Applications
-          cd "$(mktemp -d)"; curl -fsSL -o code.zip https://update.code.visualstudio.com/latest/darwin-universal/stable; ls -l code.zip; ditto -x -k code.zip out; ls out
+          set +e; ls -d /Applications/Visual* ; which gh code; ls -ld /Applications
+          cd "$(mktemp -d)"; curl -fsSL -o code.zip https://update.code.visualstudio.com/latest/darwin/stable; ls -l code.zip; ditto -x -k code.zip out; ls out
           codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "UBF8T346G9"' "out/Visual Studio Code.app"; echo "microsoft: $?"
           codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "AAAAAAAAAA"' "out/Visual Studio Code.app"; echo "other: $?"
           codesign -dv --verbose=2 "out/Visual Studio Code.app" 2>&1 | grep -E "Authority|Team"; spctl -a -vv "out/Visual Studio Code.app"

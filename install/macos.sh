@@ -22,9 +22,38 @@ check_pc() {
   xcode-select -p >/dev/null 2>&1 || fail "먼저 Git과 Python이 든 Apple의 명령 도구를 설치하세요: xcode-select --install"
 }
 
-os_rows() { add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"; }
+vscode="/Applications/Visual Studio Code.app"
+
+has_vscode() { [ -d "$vscode" ] || has code; }
+gh_ready() { if [ -e "$bin/gh" ]; then grep -qx "gh|$(value_of gh version)" "$record"; else has gh; fi; }
+
+os_rows() {
+  add_row gh "GitHub CLI" "$(value_of gh version)" "$(have_if gh_ready)" "터미널에서 GitHub 쓰기" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
+  add_row vscode "VS Code" "최신" "$(have_if has_vscode)" "코드 보기와 터미널" "Microsoft의 파일을 받아 서명을 확인한 뒤 응용 프로그램 폴더에 넣기"
+  add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"
+}
+
+install_gh() {
+  local version archive system=arm64
+  version="$(value_of gh version)"
+  [ "$cpu" = arm64 ] || system=amd64
+  archive="$(download "https://github.com/cli/cli/releases/download/v$version/gh_${version}_macOS_$system.zip" "$(value_of gh sha256 "$os-$cpu")")" || return 1
+  ditto -x -k "$archive" "$work/gh" && sudo install -m 755 "$work/gh/gh_${version}_macOS_$system/bin/gh" "$bin/gh" || return 1
+  drop_record gh; add_record "gh|$version"
+}
+
+# The newest one, which updates itself: Microsoft's signature is checked, since a hash would fit one version only.
+# Without sudo: a VS Code that belongs to the administrator could not update itself.
+install_vscode() {
+  local made="$work/vscode/Visual Studio Code.app" build=darwin-arm64
+  [ "$cpu" = arm64 ] || build=darwin
+  curl -fsSL --proto '=https' -o "$work/vscode.zip" "https://update.code.visualstudio.com/latest/$build/stable" && ditto -x -k "$work/vscode.zip" "$work/vscode" || return 1
+  codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "UBF8T346G9"' "$made" || return 1
+  mv "$made" "$vscode"
+}
 
 install_os_row() {
+  case "$1" in gh) install_gh; return ;; vscode) install_vscode; return ;; esac
   # With the PC's own: an office network that inspects HTTPS signs with a root that only this Mac trusts.
   security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain /Library/Keychains/System.keychain >"$work/certificates.pem" || return 1
   sudo install -m 644 "$work/hosts/codex/gitconfig-fenced" "$programs/gitconfig-fenced" && sudo install -m 644 "$work/certificates.pem" "$programs/certificates.pem"
@@ -35,10 +64,7 @@ set_path() {
   sudo install -m 644 "$work/paths" /etc/paths.d/aigenenv && add_record 'policy|/etc/paths.d/aigenenv'
 }
 
-after_install() {
-  has gh || warnings+=("GitHub CLI는 매뉴얼 02를 보고 설치하세요.")
-  [ -d "/Applications/Visual Studio Code.app" ] || warnings+=("VS Code는 code.visualstudio.com에서 받아 설치하세요(매뉴얼 03).")
-}
+after_install() { :; }
 
 # The rest is the same on Linux and macOS.
 shared_from=""

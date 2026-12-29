@@ -36,6 +36,7 @@ fence_works() { bwrap --unshare-all --ro-bind / / true; }
 os_rows() {
   add_row git "Git" "Ubuntu 꾸러미" "$(have_if has git)" "소스 코드 기록" "apt-get install git"
   add_row gh "GitHub CLI" "최신" "$(have_if has gh)" "터미널에서 GitHub 쓰기" "GitHub의 apt 저장소를 등록하고 apt-get install gh"
+  add_row vscode "VS Code" "최신" "$(have_if has code)" "코드 보기와 터미널" "Microsoft의 apt 저장소를 등록하고 apt-get install code"
   add_row fence "격리 도구" "Ubuntu 꾸러미" "$(have_if installed $(fence_packages))" "에이전트의 명령이 내 파일을 못 보게 함" "apt-get install $(fence_packages | tr '\n' ' ')"
   if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
     add_row apparmor "AppArmor 허용 규칙" "$release" "$(have_if fence_works)" "Ubuntu가 막아 둔 기능을 bubblewrap에만 열어 줌" "/etc/apparmor.d/bwrap 쓰기" "bubblewrap을 쓰는 모든 프로그램에 적용됨"
@@ -69,6 +70,19 @@ install_gh() {
   sudo install -D -m 644 "$work/gh.gpg" /etc/apt/keyrings/githubcli-archive-keyring.gpg || return 1
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
   apt_install gh
+}
+
+# As https://code.visualstudio.com/docs/setup/linux does it, so that apt keeps VS Code up to date.
+install_vscode() {
+  local key=/usr/share/keyrings/microsoft.gpg
+  if [ ! -e /etc/apt/sources.list.d/vscode.sources ] && [ ! -e /etc/apt/sources.list.d/vscode.list ]; then
+    has gpg || apt_install gpg || return 1
+    curl -fsSL --proto '=https' -o "$work/microsoft.asc" https://packages.microsoft.com/keys/microsoft.asc && gpg --homedir "$work" --dearmor <"$work/microsoft.asc" >"$work/microsoft.gpg" || return 1
+    [ -e "$key" ] || sudo install -D -m 644 "$work/microsoft.gpg" "$key" || return 1
+    printf '%s\n' "Types: deb" "URIs: https://packages.microsoft.com/repos/code" "Suites: stable" "Components: main" "Architectures: amd64,arm64" "Signed-By: $key" |
+      sudo tee /etc/apt/sources.list.d/vscode.sources >/dev/null || return 1
+  fi
+  apt_install code
 }
 
 install_postgresql() {
@@ -106,6 +120,7 @@ install_os_row() {
   case "$1" in
     git) apt_install git ca-certificates ;;
     gh) install_gh ;;
+    vscode) install_vscode ;;
     fence) apt_install $(fence_packages) ;;
     apparmor) add_apparmor bwrap /usr/bin/bwrap ;;
     # Copilot runs unshare itself. A program it starts keeps this profile.
@@ -120,7 +135,6 @@ install_os_row() {
 
 after_install() {
   fence_works >/dev/null 2>&1 || warnings+=("격리 도구 bubblewrap이 실행되지 않습니다: $(fence_works 2>&1 | tail -n 1)")
-  has code || warnings+=("VS Code는 code.visualstudio.com에서 받아 설치하세요(매뉴얼 03).")
 }
 
 # The rest is the same on Linux and macOS.
