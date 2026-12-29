@@ -25,6 +25,9 @@ function inside(file, folder) {
 }
 
 function refusal({ toolCall, artifactDirectoryPath }) {
+  // Where other folders have no sandbox, only the start command turns it on. Without it, as in an editor's panel,
+  // nothing runs in the project.
+  if (__START_COMMAND_NEEDED__ && !process.env.AIGENENV_WORKTREES) return "This is an AIGenEnv project, and Antigravity was not started with its shortcut. Nothing runs here. Tell the user to close this and start Antigravity with the project shortcut.";
   const { name, args = {} } = toolCall;
   if (name === "run_command") {
     return args.BypassSandbox ? "Commands run only inside the sandbox in this project. Do not ask to leave it; report what was blocked." : "";

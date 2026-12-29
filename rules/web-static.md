@@ -36,7 +36,7 @@ Pages", the line applies to that host only.
 | Lint / format | Biome, `linter.rules.security` = `"error"` | ESLint + Prettier | — |
 | Type check | `tsc --noEmit` on both configs (§3); Astro: `astro check` | — | Treating a passing `vite build` as a type check |
 | Tests | Vitest; DOM code runs in real Chromium through Vitest browser mode (`@vitest/browser-playwright`); `axe-core` for accessibility | — | jsdom, happy-dom; Jest |
-| Hosting | Personal use with public code: GitHub Pages, deployed by `actions/deploy-pages`. Otherwise: Cloudflare Workers, assets only: `wrangler.jsonc` with `assets` and no `main` | Netlify Free | GitHub Pages for work or revenue use, or with a private repository; Vercel Hobby; a Worker script, Pages Functions or any edge function; form-backend services; `not_found_handling = "single-page-application"` |
+| Hosting | Personal use with public code: GitHub Pages, deployed by `actions/deploy-pages`. Otherwise: Cloudflare Workers, assets only: `wrangler.jsonc` with `assets` and no `main` | Netlify Free; GitHub Pages for free public use with public code | GitHub Pages for work or revenue use, or with a private repository; Vercel Hobby; a Worker script, Pages Functions or any edge function; form-backend services; `not_found_handling = "single-page-application"` |
 
 A Biome `security` finding is fixed, or silenced with `// biome-ignore lint/security/<rule>:
 <reason>`. `noSecrets` reports likely secrets by pattern; a false positive is silenced
@@ -306,7 +306,7 @@ and the result is shown — not the rule itself.
 - One test renders input containing markup and asserts it comes back as text.
 - Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
   (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
-  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  When `PRD.md` Constraints records free public, work or revenue use, a violation fails the release; for
   personal use the check SHOULD run. A clean result is not a conformance claim: the manual
   checks are done when an institution adopts the app.
   In the page's Vitest browser test, after the real HTML is

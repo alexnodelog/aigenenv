@@ -29,14 +29,14 @@ Below, `<side>` is the flag from this table.
       `git checkout <side> package.json pnpm-lock.yaml`.
    2. Reapply this branch's dependency change with the tool, not by editing the file:
       `uv add <pkg>==<version>` / `uv remove <pkg>`, or
-      `pnpm add -E <pkg>@<version>` / `pnpm remove <pkg>`. Take the package and version
+      `pnpm add -E '<pkg>@<version>'` / `pnpm remove <pkg>`. Take the package and version
       from this branch's own commit (`git show <commit> -- pyproject.toml` or
       `-- package.json`).
 3. **Only the lockfile conflicted** (the manifest merged cleanly):
    1. `git checkout <side> uv.lock` or `git checkout <side> pnpm-lock.yaml`.
    2. Regenerate: `uv lock` or `pnpm install`.
 4. Confirm: `uv lock --locked` or `pnpm install --frozen-lockfile` exits 0, and
-   `grep -c '<<<<<<<' <lockfile>` prints 0.
+   `git grep -c -e '<<<<<<<' -- <lockfile>` prints nothing.
 5. Run the project's tests.
 6. `git add` the manifest and lockfile, then `git commit` (merge) or
    `git rebase --continue` / `git cherry-pick --continue`.

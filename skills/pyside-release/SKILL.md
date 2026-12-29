@@ -211,7 +211,9 @@ for the current OS, and fails if the expected output file is missing.
 
 `iscc /DAppVersion=<version> installer/windows.iss`. The `.iss` file takes `AppVersion`
 from that define, installs per user, and sets `OutputBaseFilename=<app>-<version>-setup`.
-Its uninstall section MUST NOT delete the data directory without asking.
+Its uninstall section MUST NOT delete the data directory without asking, and asks with
+`SuppressibleMsgBox(…, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO)`: `MsgBox` would stop
+CI's silent removal, which answers no.
 
 ### 6.2 macOS
 
@@ -245,6 +247,7 @@ If the ADR chose a tarball: `tar -czf dist/<app>-<version>-linux-x86_64.tar.gz -
   mypy → pytest with `QT_QPA_PLATFORM=offscreen` (includes the boundary check).
 - Version tag, one job per target OS in `README.md`: §1 check → `uv sync --locked --group
   build` → tests → §4 build → `uv run python scripts/package.py` (self-check, then package) →
-  upload the artifact. A last job, which needs all OS jobs, creates the GitHub Release with
-  every artifact. No OS job publishes on its own.
+  upload the artifact. Another job per OS installs and starts that file (skill `ci-setup`
+  §5b). A last job, which needs all of them, makes and publishes the GitHub Release with
+  every artifact (skill `ci-setup` §5). No OS job makes one on its own. Then: skill `ci-setup` §10.
 - A job whose §1 check fails stops there and reports the missing item.

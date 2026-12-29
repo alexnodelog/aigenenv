@@ -57,7 +57,7 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 | JDK 17 | System. `JAVA_HOME` set explicitly, not left to Android Studio's bundled JDK |
 | Maestro CLI | System. Needs Java 17+ |
 | Upload keystore | A file the project owns, outside the repository, backed up off the machine. CI receives it base64-encoded, and its passwords, as secrets. Its certificate's SHA-256 fingerprint is pinned in `release.yml` |
-| Google Play developer account | Account. Only at store release |
+| Google Play developer account | Account. Only at store release. An app made by or for a government agency needs an organization account, never a personal one; its D-U-N-S number can take 28 days, so tell the human when the project starts |
 
 The first `pnpm expo run:android` downloads Gradle's dependencies. After that the
 development loop works offline because of the Gradle cache. Clearing it is a last step
@@ -335,8 +335,8 @@ Checks on the signed files, before the smoke flow:
 - Version tag: all of the above → `pnpm build`, unsigned → the signing job of §5.2 → the
   checks of §5.3 → every flow in `maestro/flows/`, then the upgrade flow in
   `maestro/upgrade/` (§6), on an emulator with the signed APK →
-  GitHub Release with the APK and its checksum, and the AAB as a workflow artifact. The
-  release is published only if every step passes.
+  GitHub Release with the APK and its checksum, and the AAB as a workflow artifact. It is
+  published only if every step passes (`rules/module-deployment.md` §5.4).
 - The encoded keystore is set only on the step that decodes it, and the passwords only on
   the signing step; no other job or step can read them.
 

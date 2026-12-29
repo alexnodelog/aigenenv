@@ -37,7 +37,7 @@ applies where a release publishes files people download.
 | Secret scan | Gitleaks CLI, tagged release binary | Betterleaks | gitleaks-action |
 | Dependency vulnerability scan | osv-scanner, tagged release binary | `uv audit` + `pnpm audit`, once `uv audit` is stable | — |
 | SBOM | Syft, tagged release binary, CycloneDX JSON | — | — |
-| Release record | GitHub Release, immutable; drafted, assets and `SHA256SUMS` attached, then published | — | Third-party release actions |
+| Release record | GitHub Release, immutable; drafted, assets and `SHA256SUMS` attached, then published by CI | — | Third-party release actions |
 | Versioning | SemVer from Conventional Commits; the agent proposes, the human approves | — | semantic-release, and any tool that tags or publishes on merge |
 
 ---
@@ -99,7 +99,7 @@ them read-only with `gh api` before the first workflow lands; the human changes 
   fixed group for every tag. GitHub keeps only one waiting run per group and cancels an
   older waiting one, so a tag pushed while another release is running can be skipped.
   One release at a time: the next tag is not proposed or pushed until the previous
-  release has succeeded, or the human has abandoned it — its draft deleted and the reason
+  release is published, or the human has abandoned it — its draft deleted and the reason
   in `known-issues.md`.
 - Event fields — branch name, tag name, PR title and body, commit message — are external
   input. A `run:` script never contains `${{ github.event.* }}`, `${{ github.head_ref }}`
@@ -211,9 +211,19 @@ A result from an earlier `ci.yml` run is not reused.
 For archetypes that publish downloaded files:
 
 - Order: draft release at the tag (`gh release create --draft --verify-tag`); attach every
-  file and `SHA256SUMS`; publish only after every job of the run succeeded. Nothing is
-  attached or replaced after publishing; a defective release is followed by a new version.
-- After publishing, CI downloads the assets back and runs `sha256sum -c SHA256SUMS`.
+  file and `SHA256SUMS`; download them back and run `sha256sum -c SHA256SUMS`; publish only
+  after every job of the run succeeded. Nothing is attached or replaced after publishing; a
+  defective release is followed by a new version.
+- `pc-app-python`, `pc-app-electron`: `try-it` ran the source, so the file itself MUST be tried
+  before it is published. For every declared OS, a job on a runner that built nothing installs
+  it over the previous release, runs its self-check, opens it twice and removes it, with
+  `.aigenenv/scripts/try_installer.py`. It fails when the app closes by itself, shows no window on Windows, or data is
+  gone. `mobile`: the device job of its own rule does this. The publish job needs these jobs.
+- The human's approval of the version and commit (below) is the approval to publish. When
+  every job succeeds CI publishes, and MUST NOT wait for a second yes.
+- After publishing, the agent asks the human to install the published file once. What only a
+  person sees, such as a warning of the OS or a window that looks wrong, is fixed in the next
+  patch version.
 - `README.md` shows how to check a download: `sha256sum -c SHA256SUMS` on Linux,
   `shasum -a 256 -c SHA256SUMS` on macOS, `Get-FileHash -Algorithm SHA256` on Windows, or
   `gh release verify-asset` anywhere.
@@ -223,8 +233,9 @@ For every archetype:
 - The agent proposes the next version from the Conventional Commits since the previous tag
   — a breaking change raises major (minor before 1.0.0), `feat` raises minor, anything
   else patch — together with the commit SHA and release notes grouped the same way. The
-  human approves that version and that commit. The tag is created locally first, and
-  `git rev-parse 'v<version>^{commit}'` equals the approved SHA before it is pushed.
+  human approves that version and that commit, told in the same question that approving
+  publishes them for everyone who can see the repository and that it cannot be undone. The tag is created locally first, and
+  `git describe --exact-match --match 'v<version>' <approved SHA>` prints that tag before it is pushed.
 - **The walking skeleton is released first**, when the archetype builds it in CI or on its host: as `v0.0.1`, once its task and the
   CI task are merged, marked as a pre-release, before any other task starts. It is not yet the product, so the next
   item does not apply to it, nor to the `v0.0.z` that repairs it. The human still approves the version and the commit.
@@ -256,7 +267,7 @@ For every archetype:
 - Push / PR: §5.3, then the archetype's list.
 - Version tag: the start of `release.yml` in §5.3, the archetype's list, then publishing — the jobs
   holding release secrets on `environment: release` in a public repository, a GitHub Pages
-  deploy on `environment: github-pages` — then §5.4's download check where it applies.
+  deploy on `environment: github-pages`. Files are drafted and checked as §5.4 says.
 
 ---
 
@@ -322,5 +333,6 @@ Release:
 - [ ] Where `state.md` has `## Acceptance`: it is `passed`, and the proposed commit is its
       `Try-it` commit or one after it
 - [ ] The tag resolved to the approved SHA before it was pushed
-- [ ] Downloaded files: `SHA256SUMS` attached before publishing; the download check passed
+- [ ] Downloaded files: `SHA256SUMS` attached and the download check passed before publishing
+- [ ] Desktop and mobile: the installer or device job (§5.4) passed on every declared OS before publishing
 - [ ] `check-results.json` and `check-results.md` attached, with no log output or environment values

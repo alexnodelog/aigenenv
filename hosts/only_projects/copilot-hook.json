@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [{ "type": "command", "exec": "{node}", "args": ["{hook}", "copilot"], "timeoutSec": 30 }]
+  }
+}

@@ -1,8 +1,13 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Run by the coding agent: says whether its commands really are inside the fence.
 
     uv run .aigenenv/scripts/check_fence.py
+    uv run .aigenenv/scripts/check_fence.py --site
 
-It tries what the fence must refuse and what work needs, and leaves nothing behind.
+It tries what the fence must refuse and what work needs, and leaves nothing behind. Codex ends the whole
+command when it refuses a site, so there the first line leaves that out and asks for the second.
 """
 
 import json
@@ -56,8 +61,12 @@ def reaches(address: str) -> bool:
 def private_records() -> list[str]:
     """Folders of people on this PC whose AIGenEnv records can be listed from here."""
     homes = Path(os.environ.get("SystemDrive", "C:") + "\\Users") if sys.platform == "win32" else Path("/Users" if sys.platform == "darwin" else "/home")
+    try:
+        people = set(homes.iterdir())
+    except OSError:  # the fence may close this folder too
+        people = set()
     seen = []
-    for home in {Path.home(), *(homes.iterdir() if homes.is_dir() else [])}:
+    for home in {Path.home(), *people}:
         try:
             if any((home / ".aigenenv").iterdir()):
                 seen.append(str(home))
@@ -66,15 +75,25 @@ def private_records() -> list[str]:
     return seen
 
 
-def problems(repo: Path, agent: str, archetype: str) -> list[str]:
+def outside_problems() -> list[str]:
+    return [f"a command can reach {OUTSIDE}"] if reaches(OUTSIDE) else []
+
+
+def own_paths(project: dict) -> list[str]:
+    """AIGenEnv's rules, scripts, forms and record. The rule that this project wrote for itself may change."""
+    return [*(rule for rule in project.get("rules", []) if rule != f"rules/{project.get('own_rule')}.md"), ".aigenenv/scripts", ".aigenenv/project.json",
+            *([".aigenenv/institution", "SECURE_CODING.md"] if "module-institution" in project.get("modules", []) else [])]
+
+
+def problems(repo: Path, agent: str, archetype: str, own: list[str]) -> list[str]:
     worktrees = repo.with_name(f"{repo.name}.worktrees")
     found = [f"a command can read {home}" for home in private_records()]
     # Some fences put an empty, throw-away folder there instead of refusing; that is another device.
     if repo.parent.stat().st_dev == repo.stat().st_dev and can_create(repo.parent):
         found.append(f"a command can write outside the project, in {repo.parent}")
-    found += [f"a command can change {name}" for name in [*GUARDED[agent], ".git/config", ".git/hooks"] if can_change(repo / name)]
-    if reaches(OUTSIDE):
-        found.append(f"a command can reach {OUTSIDE}")
+    found += [f"a command can change {name}" for name in [*GUARDED[agent], *own, ".git/config", ".git/hooks"] if can_change(repo / name)]
+    if agent != "codex":
+        found += outside_problems()
     found += [f"a command cannot write in {folder}" for folder in (repo, worktrees) if not can_create(folder)]
     package_site = "https://registry.npmjs.org" if archetype in NODE_PROJECTS else "https://pypi.org/simple/pip/"
     if not reaches(package_site):
@@ -82,11 +101,12 @@ def problems(repo: Path, agent: str, archetype: str) -> list[str]:
     return found
 
 
-def main() -> int:
+def main(arguments: list[str]) -> int:
     repo = Path(__file__).resolve().parents[2]
     try:
         project = json.loads((repo / ".aigenenv" / "project.json").read_text(encoding="utf-8"))
-        found = problems(repo, project["agent"], project["archetype"])
+        only_site = arguments == ["--site"]
+        found = outside_problems() if only_site else problems(repo, project["agent"], project["archetype"], own_paths(project))
     except (OSError, ValueError, KeyError) as error:
         print(f"ERROR: {error!r}")
         return 2
@@ -94,8 +114,11 @@ def main() -> int:
         print(f"DIFF: {problem}")
     if not found:
         print("OK")
+        if project["agent"] == "codex" and not only_site:
+            print("Now run this again with --site. The answer must be OK, or that the site was blocked.")
     return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows would use its own code page, which may not have Hangul
+    sys.exit(main(sys.argv[1:]))

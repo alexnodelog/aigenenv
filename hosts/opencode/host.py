@@ -11,6 +11,7 @@ SKILLS = ".agents/skills"
 MODEL_PER_FILE = True
 GUARDED = ["opencode.json", ".opencode", ".agents/skills"]
 ON_WINDOWS = ["opencode.json", ".opencode/", ".agents/skills/", ".claude/", ".codex/", ".github/agents/"]
+KEEP = ".opencode/plugins/aigenenv-keep.js"
 PLUGIN = ".opencode/plugins/aigenenv-fence.js"
 
 
@@ -32,19 +33,24 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
 
 
 def files(project: pc.Project) -> dict[str, object]:
-    guarded = [*(f"{path}/**" if path != "opencode.json" else path for path in GUARDED), ".git/**"]
+    guarded = [*(f"{path}/**" if path != "opencode.json" else path for path in GUARDED), ".git/**",
+               *pc.as_patterns(pc.own_paths(project))]
+    tasks = {"action": "external_directory", "resource": f"{project.worktrees.as_posix()}/**", "effect": "allow"}
     ours: dict[str, object] = {
         "$schema": "https://opencode.ai/config.json",
         "instructions": [".aigenenv/entry.md", *project.rules],
-        "permissions": [
-            {"action": "external_directory", "resource": "*", "effect": "deny"},
-            {"action": "external_directory", "resource": f"{project.worktrees.as_posix()}/**", "effect": "allow"},
-            {"action": "shell", "resource": "*", "effect": "ask"},
-            *({"action": "edit", "resource": path, "effect": "deny"} for path in guarded),
-        ],
     }
     if not project.isolated:
-        return {"opencode.json": ours}
+        own = [*pc.own_files(project, SKILLS, ".opencode/agents/{}*.md"), "opencode.json", KEEP]
+        ours["permissions"] = [tasks, *({"action": "edit", "resource": path, "effect": "deny"} for path in own)]
+        plugin = Path(__file__).with_name("keep.js").read_text(encoding="utf-8")
+        return {"opencode.json": ours, KEEP: plugin.replace("__CHECK__", json.dumps(pc.keep_files(project)))}
+    ours["permissions"] = [
+        {"action": "external_directory", "resource": "*", "effect": "deny"},
+        tasks,
+        {"action": "shell", "resource": "*", "effect": "ask"},
+        *({"action": "edit", "resource": path, "effect": "deny"} for path in guarded),
+    ]
     if pc.WINDOWS:
         # Without this OpenCode tells the model the shell is PowerShell, and refuses the commands it then writes.
         ours["shell"] = str(pc.WRAPPER)

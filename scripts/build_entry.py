@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Writes the entry file the coding agent reads, from .aigenenv/entry.md and the rule files.
 
 Run after changing .aigenenv/entry.md or a rule:  uv run .aigenenv/scripts/build_entry.py
@@ -5,10 +8,42 @@ With --check nothing is written; it says whether the entry file is up to date.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
 NOTICE = "<!-- Made by .aigenenv/scripts/build_entry.py from .aigenenv/entry.md. Change that file, not this one. -->\n\n"
+
+ANTIGRAVITY_RULES = ".agents/rules"
+
+
+def antigravity_parts(rule: str) -> list[str]:
+    """Where Antigravity finds a rule. It cuts a file at 24 KB and leaves out the largest files when all of them are
+    too long together, so GLOBAL_RULES.md is in smaller parts than the others. Modules are not there: see rules_to_read.
+    """
+    if rule.startswith("rules/module-"):
+        return []
+    count = 3 if rule == "GLOBAL_RULES.md" else 2
+    return [f"{ANTIGRAVITY_RULES}/{Path(rule).stem}-{number}.md" for number in range(1, count + 1)]
+
+
+def in_parts(text: str, count: int) -> list[str]:
+    """The text cut at headings into this many parts of about the same size."""
+    headings = [match.start() for match in re.finditer(r"^##+ ", text, re.MULTILINE)] or [len(text)]
+    cuts = [min(headings, key=lambda at: abs(at - len(text) * number // count)) for number in range(1, count)]
+    return [text[start:end] for start, end in zip([0, *cuts], [*cuts, len(text)], strict=True)]
+
+
+def rules_to_read(rules: list[str]) -> str:
+    """For Antigravity, which does not load all the rules of a project by itself."""
+    files = "".join(f"- `{rule}`\n" for rule in rules)
+    return f"""
+## Rule files to read first
+
+These rules MUST be followed. Before any other work in a session, read each of these files to its end with
+`read_file`, except one whose whole text you already have:
+
+{files}"""
 
 
 def entry_files(texts: dict[str, str], agent: str, rules: list[str]) -> dict[str, str]:
@@ -27,7 +62,10 @@ def entry_files(texts: dict[str, str], agent: str, rules: list[str]) -> dict[str
     if agent == "codex":
         return {"AGENTS.md": "\n".join([own, *(texts[rule] for rule in rules)])}
     if agent == "antigravity":
-        return {"AGENTS.md": own, **{f".agents/rules/{Path(rule).name}": texts[rule] for rule in rules}}
+        # Without a trigger in its frontmatter Antigravity leaves a rule file out and says nothing.
+        parts = {name: f"---\ntrigger: always_on\n---\n\n{text}" for rule in rules if (names := antigravity_parts(rule))
+                 for name, text in zip(names, in_parts(texts[rule], len(names)), strict=True)}
+        return {"AGENTS.md": own + rules_to_read(rules), **parts}
     raise ValueError(f"unknown coding agent: {agent}")
 
 
@@ -56,4 +94,5 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows would use its own code page, which may not have Hangul
     sys.exit(main(sys.argv[1:]))

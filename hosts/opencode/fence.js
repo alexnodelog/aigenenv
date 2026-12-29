@@ -27,6 +27,8 @@ function log(command) {
 export default Plugin.define({
   id: "aigenenv-fence",
   async setup(ctx) {
+    // Tells the Windows shell wrapper that this is a project's session, however OpenCode was started.
+    process.env.AIGENENV_AGENT = "opencode";
     const ready = fenceRuns();
     ctx.shell.hook("create.before", (event) => {
       if (fence.windows) {

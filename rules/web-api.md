@@ -74,7 +74,7 @@ the same way, and a true one is handled as an exposed secret (`GLOBAL_RULES.md` 
 | Docker or Podman | System. Optional on the developer's machine; required in CI (§5.5) |
 | Host account | Render or Oracle Cloud — whichever `DECISIONS.md` names |
 | Neon account | Account, only when the app keeps durable data. Before first use, confirm in Neon's current terms that the free plan permits commercial use, and confirm the data region if the app holds personal data; record both in `DECISIONS.md` |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 
 ---
 
@@ -362,6 +362,16 @@ paint happens in the browser.
 - Logs go to stdout, one line per event, with a request ID. The app writes no log files.
 - An error response carries the request ID and a message for the user, never SQL, a
   traceback, or an exception's text. `debug` is off outside development.
+- Outside development, `create_app` passes `docs_url=None`, `redoc_url=None` and
+  `openapi_url=None` to `FastAPI`. Left alone, FastAPI shows `/docs`, `/redoc` and
+  `/openapi.json`, the list of every endpoint, to anyone. A test with production settings
+  asserts that all three answer 404. An app whose API other programs are meant to use MAY
+  publish them by ADR.
+  `openapi.json` in the repository is written without them (§5.1).
+- Every administrator page is under `/admin` and every administrator endpoint under
+  `/api/v1/admin`. An institution that adopts the app can then admit only its
+  own addresses there with one web server setting. That is a second lock: the permission
+  check of every administrator function stays.
 - When `PRD.md` Constraints says institution adoption is possible, an administrator page
   shows daily unique visitors, page views, sessions, and views per page. A visitor is
   counted by a hash of the client address and user agent with a salt that changes every
@@ -503,7 +513,7 @@ the right endpoint and the result is shown — not the rule itself.
   wait for an element, a URL, or a response.
 - Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
   (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
-  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  When `PRD.md` Constraints records free public, work or revenue use, a violation fails the release; for
   personal use the check SHOULD run. A clean result is not a conformance claim: the manual
   checks are done when an institution adopts the app.
   A Playwright test visits each route of the exported frontend,

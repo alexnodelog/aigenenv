@@ -21,12 +21,21 @@ SRT = AGENT_PROGRAMS / ("srt.cmd" if WINDOWS else "srt")
 WRAPPER = PROGRAMS / "shell" / "bash.exe"
 CERTIFICATES = PROGRAMS / "certificates.pem"
 FENCED_GIT_CONFIG = PROGRAMS / "gitconfig-fenced"
+# The human's choice at install: the coding agents work only in AIGenEnv projects, or in other folders too.
+SCOPE = PROGRAMS / "scope.txt"
+ONLY_PROJECTS = PROGRAMS / "only-projects.mjs"
 # Git, Node.js and PowerShell are there, and a fenced command runs them.
 SYSTEM_PROGRAMS = [Path(os.environ["ProgramFiles"])] if WINDOWS else []
 
 # This person's records. Outside every fence's readable paths.
 PRIVATE = HOME / ".aigenenv"
 COMMAND_LOG = PRIVATE / "logs"
+# What was added to this person's own settings only because the agents work only in projects. hosts/scope.py takes it out.
+ADDED = PRIVATE / "only-projects.json"
+
+
+def only_projects() -> bool:
+    return SCOPE.is_file() and SCOPE.read_text(encoding="utf-8").strip() == "projects"
 
 
 def node() -> Path:
@@ -71,6 +80,7 @@ class Project:
     modules: tuple[str, ...] = ()
     own_rule: str = ""
     isolated: bool = True
+    place: str = "terminal"  # where the desktop icon opens it: terminal or vscode
 
     @property
     def worktrees(self) -> Path:
@@ -99,18 +109,56 @@ class Project:
         return list(SITES.get(self.archetype, DEFAULT_SITES))
 
 
+OWN_FOLDERS = (".aigenenv/scripts", ".aigenenv/institution")
+
+
+def own_paths(project: Project) -> list[str]:
+    """The rules, the scripts, the forms and the record: what every fence keeps read-only. The project's own rule stays open."""
+    institution = [".aigenenv/institution", "SECURE_CODING.md"] if "module-institution" in project.modules else []
+    return [*(rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"), ".aigenenv/scripts", ".aigenenv/project.json", *institution]
+
+
+def as_patterns(paths: list[str]) -> list[str]:
+    return [f"{path}/**" if path in OWN_FOLDERS else path for path in paths]
+
+
+def own_files(project: Project, skills: str, role: str) -> list[str]:
+    """What AIGenEnv put in the project and no agent should change, as patterns. The human's own skills and roles are not here."""
+    return [
+        *(f"{skills}/{folder.name}/**" for folder in sorted((AIGENENV / "skills").iterdir()) if folder.is_dir()),
+        *(role.format(file.stem) for file in sorted((AIGENENV / "agents").glob("*.md"))),
+        *as_patterns(own_paths(project)),
+    ]
+
+
+KEEP_FILES = ".aigenenv/scripts/keep_files.py"
+
+
+def keep_files(project: Project) -> tuple[str, list[str]]:
+    """The program that a project without the fence runs before its agent's commands, and its arguments.
+
+    Without the script, as in a project folder that was moved, it does nothing: a failure would stop every command.
+    """
+    run = "import os, runpy, sys; sys.argv = sys.argv[1:]; os.path.exists(sys.argv[0]) and runpy.run_path(sys.argv[0], run_name='__main__')"
+    return "uv", ["run", "--no-project", "python", "-c", run, str(project.repo / KEEP_FILES), project.agent]
+
+
 def tool_environment(project: Project) -> dict[str, str]:
     """Places the package managers use inside the fence, where the user's folder is closed."""
     cache = project.repo / ".aigenenv" / "cache"
+    # Without the install script there is no Python of ours, and uv gets its own.
+    python = {"UV_PYTHON_INSTALL_DIR": PROGRAMS / "python", "UV_PYTHON_DOWNLOADS": "never"}
     environment = {
-        "UV_PYTHON_INSTALL_DIR": PROGRAMS / "python",
-        "UV_PYTHON_DOWNLOADS": "never",
+        **(python if project.isolated or (PROGRAMS / "python").is_dir() else {}),
         "UV_CACHE_DIR": cache / "uv",
         "UV_SYSTEM_CERTS": "true",
         "PNPM_HOME": cache / "pnpm-home",
         "pnpm_config_store_dir": cache / "pnpm-store",
         "PLAYWRIGHT_BROWSERS_PATH": cache / "playwright",
     }
+    if MACOS and project.isolated:
+        # There a closed .gitconfig is an error to git, not a missing file.
+        environment["GIT_CONFIG_GLOBAL"] = FENCED_GIT_CONFIG
     return {name: str(value) for name, value in environment.items()}
 
 
@@ -121,12 +169,17 @@ def start_environment(project: Project) -> dict[str, str]:
         "AIGENENV_WORKTREES": project.worktrees.as_posix(),
         "NODE_OPTIONS": "--use-system-ca",
     }
-    if WINDOWS:
+    if project.isolated and (WINDOWS or MACOS):
+        # The system's own check of certificates does not work inside srt's fence.
         environment |= {
             "GIT_SSL_CAINFO": str(CERTIFICATES),
             "SSL_CERT_FILE": str(CERTIFICATES),
             "NODE_EXTRA_CA_CERTS": str(CERTIFICATES),
         }
+    if WINDOWS and project.isolated and project.agent == "claude":
+        # Claude Code itself reads the system's certificates, and warns in red about two of Windows' own in this
+        # file. Its commands still get the file: the shell wrapper sets the name inside the fence.
+        del environment["NODE_EXTRA_CA_CERTS"]
     return environment
 
 
@@ -136,10 +189,10 @@ def srt_settings(project: Project, guarded: list[str], readable: list[Path]) -> 
     On Windows srt creates a guarded path that is missing: an empty file, or an empty folder when the
     path ends in a slash. So another agent's settings are guarded as folders only.
     """
+    # On Windows the commands run as another account, which cannot open the user's folder anyway. Closing that
+    # folder here would make srt change C:\Users, which only an administrator may.
     hidden = [PRIVATE] if WINDOWS else [HOME]
-    if WINDOWS:
-        hidden.append(HOME)
-    else:
+    if not WINDOWS:
         readable = [*readable, project.repo, project.worktrees]
     network: dict = {"allowedDomains": project.sites, "deniedDomains": []}
     if WINDOWS:
@@ -150,7 +203,7 @@ def srt_settings(project: Project, guarded: list[str], readable: list[Path]) -> 
             "denyRead": [str(path) for path in hidden],
             "allowRead": [str(path) for path in readable],
             "allowWrite": [str(path) for path in [project.repo, project.worktrees, *(readable if WINDOWS else [])]],
-            "denyWrite": [f"{project.repo}{os.sep}{path}" for path in [*guarded, ".git/hooks", ".git/config"]],
+            "denyWrite": [f"{project.repo}{os.sep}{path}" for path in [*guarded, *own_paths(project), ".git/hooks", ".git/config"]],
         },
         "network": network,
     }

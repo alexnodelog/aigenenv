@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.12"
+# ///
 """Makes, brings back and removes the copies of the repository that builders and reviewers work in.
 
     uv run .aigenenv/scripts/copy_repo.py make <task id> --at <commit> --task
@@ -236,4 +239,5 @@ def main(arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows would use its own code page, which may not have Hangul
     sys.exit(main(sys.argv[1:]))

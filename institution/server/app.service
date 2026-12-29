@@ -1,0 +1,24 @@
+[Unit]
+Description=@NAME@
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@NAME@
+Group=@NAME@
+WorkingDirectory=/opt/@NAME@/current/app
+EnvironmentFile=/etc/@NAME@/env
+Environment=PYTHONPATH=@PYTHONPATH@ PYTHONUNBUFFERED=1
+@BEFORE@ExecStart=/opt/@NAME@/current/python/bin/python3 -m uvicorn @APP@ --host @BIND@ --port 8000 --no-server-header --proxy-headers --forwarded-allow-ips @TRUST@
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/@NAME@
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

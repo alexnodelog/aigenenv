@@ -1,0 +1,23 @@
+# 점검 도구가 읽는 값. 코딩 에이전트가 채운다. 따로 띄운 앱에만 쓰고, 운영 중인 서버 주소는 적지 않는다.
+base = "http://localhost:8000"
+# 로그인하고 볼 수 있는 화면과 로그인 없이 보는 화면. 주요 화면을 모두 적는다.
+pages = ["/"]
+# 있는 번호를 다른 값으로 바꿔 넣은 주소. 오류 화면이 속을 보이는지 본다.
+wrong = []
+# 최대 동시 사용자. PRD에 없으면 사람에게 묻는다.
+users = 10
+seconds = 60
+# 합격선. PRD에 수치가 있으면 그것을 적고 from_prd를 true로 한다. 없으면 그대로 둔다
+seconds_95 = 3
+failures = 1
+from_prd = false
+
+[login] # 로그인이 없는 앱이면 이 절을 지운다
+page = "/login"   # 로그인 화면
+send = "/login"   # 로그인을 보내는 주소
+json = false      # JSON으로 보내면 true
+cookie = "sid"    # 세션 쿠키 이름
+
+[login.form] # 지어낸 시험용 계정. 관리자가 아닌 보통 사용자
+username = "tester"
+password = "made-up-for-this-check"

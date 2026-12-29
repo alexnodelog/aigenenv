@@ -1,0 +1,140 @@
+# Installs AIGenEnv on a Windows PC as a person would, tries every coding agent, and takes it off again.
+# Windows PowerShell 5.1, run by .github/workflows/pc.yml. Not for a PC somebody uses. ASCII only: 5.1 reads a file
+# without a byte order mark in the PC's own code page.
+param([Parameter(Mandatory)][string]$Checkout, [string[]]$Agents = @('claude', 'opencode', 'codex', 'copilot'), [switch]$NoWinget, [string]$Folder = 'C:\projects')
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+$source = Join-Path $Folder 'AIGenEnv'
+$log = Join-Path $env:USERPROFILE ".aigenenv\install-$(Get-Date -Format 'yyyy-MM-dd').log"
+# On a PC without winget everything that comes from it is left out, except what is there already.
+$tools = if ($NoWinget) { @() } else { 'pnpm', 'inno', 'postgresql', 'age' }
+$failures = New-Object Collections.Generic.List[string]
+
+function Write-Summary([string]$Text) {
+    Write-Host $Text
+    if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "$Text`n") }
+}
+
+function Assert-That([string]$Name, [bool]$Right, [string]$Detail = '') {
+    Write-Summary "- $(if ($Right) { 'OK' } else { '**FAIL**' }) $Name$(if (-not $Right -and $Detail) { ": $Detail" })"
+    if (-not $Right) { $failures.Add($Name) }
+}
+
+function Update-Environment {
+    # What a new window would have.
+    foreach ($scope in 'Machine', 'User') {
+        $variables = [Environment]::GetEnvironmentVariables($scope)
+        foreach ($name in $variables.Keys) { if ($name -notin 'Path', 'TEMP', 'TMP', 'USERNAME', 'PSModulePath', 'PROCESSOR_ARCHITECTURE') { Set-Item "env:$name" $variables[$name] } }
+    }
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+
+function Install-All {
+    # The script shows its errors and returns, so its own log says how it went.
+    if (Test-Path $log) { Remove-Item -LiteralPath $log }
+    $install = [scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))
+    & $install -Source $source -Scope $scope -Agents $Agents -Tools $tools -Folder $Folder -Yes -AllowAdministrator | Out-Host
+    Update-Environment
+    if (-not (Test-Path $log)) { return , @('the script stopped before it installed anything') }
+    return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') -and -not ($NoWinget -and $_.Contains('winget')) })
+}
+
+function Test-Program([string]$Name, [string[]]$Arguments) {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 1
+    # All of the output first: Select-Object -First stops the program, and its exit code is lost.
+    try { $text = @(& $Name @Arguments 2>&1)[0] } catch { $text = $_.Exception.Message }
+    Assert-That "$Name $Arguments" ($LASTEXITCODE -eq 0) "$text"
+}
+
+# GitHub's only Windows 11 is on ARM, where Windows runs x64 programs too. The install script supports x64 PCs only.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $env:PROCESSOR_ARCHITECTURE = 'AMD64' }
+$update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
+Write-Summary "## Windows $([Environment]::OSVersion.Version.Build).$update, PowerShell $($PSVersionTable.PSVersion)"
+New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+& git clone --quiet $Checkout $source
+if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
+
+# A folder for a policy that some program without administrator rights made first, and may change.
+$policies = "$env:ProgramData\OpenAI\Codex"
+New-Item -ItemType Directory -Force -Path $policies | Out-Null
+& icacls.exe $policies /grant '*S-1-5-32-545:(OI)(CI)F' | Out-Null
+
+$scope = 'everywhere'
+Write-Host '::group::install'
+$warnings = Install-All
+Write-Host '::endgroup::'
+Assert-That 'install' ($warnings.Count -eq 0) ($warnings -join ' / ')
+foreach ($name in @($Agents | ForEach-Object { "$_.cmd" }) + @('uv', 'pre-commit') + $(if (-not $NoWinget) { 'pnpm', 'age', 'pg_dump' })) { Test-Program $name @('--version') }
+if (-not $NoWinget) { Assert-That 'Inno Setup' (Test-Path "$env:ProgramFiles\Inno Setup 7\ISCC.exe") }
+
+Write-Host '::group::install again'
+$warnings = Install-All
+Write-Host '::endgroup::'
+# Without winget VS Code fails, and then the script asks to run it again instead of making the icon.
+Assert-That 'the menu icon' ((Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')) -ne [bool]$NoWinget)
+if (-not $NoWinget) {
+    # The install script opens the menu this way when a person runs it.
+    & explorer.exe (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')
+    $menu = $null
+    foreach ($second in 1..30) {
+        $menu = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*\hosts\menu.py*' -and $_.Name -like 'python*' }
+        if ($menu) { break }
+        Start-Sleep -Seconds 1
+    }
+    Assert-That 'the menu opens from its icon' ([bool]$menu)
+    $menu | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+Assert-That 'install again' ($warnings.Count -eq 0) ($warnings -join ' / ')
+
+if ('codex' -in $Agents) {
+    $changers = @("$env:ProgramData\OpenAI", $policies, "$policies\requirements.toml" | ForEach-Object { Get-Acl -LiteralPath $_ } | ForEach-Object {
+        $_.GetOwner([Security.Principal.SecurityIdentifier]).Value
+        $_.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { "$($_.FileSystemRights)" -notmatch '^ReadAndExecute' } | ForEach-Object { $_.IdentityReference.Value }
+    } | Where-Object { $_ -notin 'S-1-5-32-544', 'S-1-5-18' })
+    Assert-That 'only administrators can change the Codex policy' ($changers.Count -eq 0) ($changers -join ' ')
+}
+
+# A person starts the agents without administrator rights, but every window here has them. runas takes them away.
+$run = Join-Path $Folder 'as-a-person'
+New-Item -ItemType Directory -Force -Path $run | Out-Null
+& icacls.exe $run /grant "$($env:USERNAME):(OI)(CI)F" | Out-Null
+
+function Test-Agents([string]$Name, [string]$Options, [int]$Minutes) {
+    Remove-Item "$run\ended.txt", "$run\summary.md", "$run\output.txt" -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText("$run\try.cmd", @"
+@echo off
+set GITHUB_STEP_SUMMARY=$run\summary.md
+whoami /groups | findstr /C:"S-1-5-32-544" > $run\administrators.txt
+uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -join ',') $Options > $run\output.txt 2>&1
+>$run\ended.txt echo %ERRORLEVEL%
+"@)
+    & runas.exe /trustlevel:0x20000 "cmd.exe /c $run\try.cmd" | Out-Host
+    for ($i = 0; $i -lt $Minutes * 12 -and -not (Test-Path "$run\ended.txt"); $i++) { Start-Sleep 5 }
+    if (Test-Path "$run\output.txt") { Get-Content -Encoding UTF8 "$run\output.txt" | Out-Host }
+    if (Test-Path "$run\summary.md") { Write-Summary ([IO.File]::ReadAllText("$run\summary.md")) }
+    Assert-That "no administrator rights while the agents run ($Name)" ([bool](Select-String -Quiet -Path "$run\administrators.txt" -Pattern 'deny only'))
+    Assert-That "coding agents, $Name (the table above)" ((Test-Path "$run\ended.txt") -and (Get-Content "$run\ended.txt").Trim() -eq '0')
+}
+
+Test-Agents 'projects and other folders' '' 45
+# The same PC, changed to projects only, and back.
+foreach ($step in @('projects', 'projects only', '--only-projects'), @('everywhere', 'changed back', '--elsewhere')) {
+    $scope = $step[0]
+    Write-Host "::group::change to $scope"
+    $warnings = Install-All
+    Write-Host '::endgroup::'
+    Assert-That "change to $scope" ($warnings.Count -eq 0) ($warnings -join ' / ')
+    Test-Agents $step[1] $step[2] 20
+}
+
+Write-Host '::group::uninstall'
+& ([scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))) -Source $source -Uninstall -Yes -AllowAdministrator
+Write-Host '::endgroup::'
+Assert-That 'uninstall: the menu icon' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk')))
+Assert-That 'uninstall: programs' (-not (Test-Path "$env:ProgramFiles\AIGenEnv"))
+Assert-That 'uninstall: Windows account' (-not (Get-LocalUser -Name 'srt-sandbox' -ErrorAction SilentlyContinue))
+Assert-That 'uninstall: managed settings' (-not (Test-Path "$env:ProgramFiles\GitHubCopilot\managed-settings.json"))
+
+if ($failures.Count) { Write-Host "::error::Failed: $($failures -join ', ')"; exit 1 }
+exit 0

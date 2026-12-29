@@ -1,2 +1,12 @@
+default_permissions = "elsewhere"
+
+# Folders that are no AIGenEnv project: Codex's own usual limits.
+[permissions.elsewhere]
+extends = ":workspace"
+
+# A project's own settings fill this one in. Codex does not start where the name is unknown.
 [permissions.aigenenv.filesystem]
 ":minimal" = "read"
+
+[permissions.aigenenv.filesystem.":workspace_roots"]
+"." = "write"

@@ -10,7 +10,8 @@ release=v0.1.0
 os=linux
 case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-unknown-linux-gnu ;; aarch64) cpu=arm64 uv_target=aarch64-unknown-linux-gnu ;; *) echo "지원하지 않는 CPU입니다." >&2; exit 1 ;; esac
 copilot_policy=/etc/github-copilot/managed-settings.json
-antigravity_policy=/etc/antigravity/admin_settings.json
+claude_policy=/etc/claude-code/managed-settings.d/aigenenv.json
+opencode_policy=/etc/opencode/plugins/aigenenv-only-projects.js
 path_note="/etc/profile.d/aigenenv.sh에 PATH와 환경 변수를 적음"
 known_tools=pnpm,pyside,postgresql,age
 uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
@@ -38,6 +39,8 @@ os_rows() {
   add_row fence "격리 도구" "Ubuntu 꾸러미" "$(have_if installed $(fence_packages))" "에이전트의 명령이 내 파일을 못 보게 함" "apt-get install $(fence_packages | tr '\n' ' ')"
   if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
     add_row apparmor "AppArmor 허용 규칙" "$release" "$(have_if fence_works)" "Ubuntu가 막아 둔 기능을 bubblewrap에만 열어 줌" "/etc/apparmor.d/bwrap 쓰기" "bubblewrap을 쓰는 모든 프로그램에 적용됨"
+    if chosen antigravity; then add_row antigravity_apparmor "Antigravity의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-antigravity)" "Antigravity의 격리가 켜지게 함" "/etc/apparmor.d/aigenenv-antigravity 쓰기" "내 계정에 설치한 Antigravity에만 적용됨"; fi
+    if chosen copilot; then add_row copilot_apparmor "Copilot의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-copilot)" "Copilot이 격리용 네트워크를 만들 수 있게 함" "/etc/apparmor.d/aigenenv-copilot 쓰기" "이 스크립트가 설치한 Copilot에만 적용됨"; fi
   fi
   if chosen copilot && ! { [ -r /dev/net/tun ] && [ -w /dev/net/tun ]; }; then
     add_row tun "/dev/net/tun 권한" "$release" new "Copilot의 격리가 네트워크를 연결" "/etc/udev/rules.d/60-aigenenv-tun.rules 쓰기" "이 PC의 모든 사용자가 가상 네트워크 장치를 열 수 있음"
@@ -75,21 +78,22 @@ install_postgresql() {
   apt_install postgresql-client-18
 }
 
-install_apparmor() {
-  # The profile Claude Code's documentation gives: https://code.claude.com/docs/en/sandbox-troubleshooting
-  if [ -e /etc/apparmor.d/bwrap ] && ! grep -qxF 'policy|/etc/apparmor.d/bwrap' "$record"; then
-    echo "/etc/apparmor.d/bwrap이 이미 있어 고치지 않았습니다." >&2; return 1
+# add_apparmor <file> <program it applies to>: lets one program use what Ubuntu keeps from programs without a profile.
+# The profile Claude Code's documentation gives: https://code.claude.com/docs/en/sandbox-troubleshooting
+add_apparmor() {
+  if [ -e "/etc/apparmor.d/$1" ] && ! grep -qxF "policy|/etc/apparmor.d/$1" "$record"; then
+    echo "/etc/apparmor.d/$1이 이미 있어 고치지 않았습니다." >&2; return 1
   fi
-  cat >"$work/bwrap" <<'PROFILE'
+  cat >"$work/$1" <<PROFILE
 abi <abi/4.0>,
 include <tunables/global>
 
-profile bwrap /usr/bin/bwrap flags=(unconfined) {
+profile $1 "$2" flags=(unconfined) {
   userns,
-  include if exists <local/bwrap>
+  include if exists <local/$1>
 }
 PROFILE
-  sudo install -m 644 "$work/bwrap" /etc/apparmor.d/bwrap && add_record 'policy|/etc/apparmor.d/bwrap' && sudo systemctl reload apparmor
+  sudo install -m 644 "$work/$1" "/etc/apparmor.d/$1" && add_record "policy|/etc/apparmor.d/$1" && sudo systemctl reload apparmor
 }
 
 install_tun() {
@@ -103,7 +107,11 @@ install_os_row() {
     git) apt_install git ca-certificates ;;
     gh) install_gh ;;
     fence) apt_install $(fence_packages) ;;
-    apparmor) install_apparmor ;;
+    apparmor) add_apparmor bwrap /usr/bin/bwrap ;;
+    # Copilot runs unshare itself. A program it starts keeps this profile.
+    # The panel in VS Code brings an agy of its own, in .gemini.
+    antigravity_apparmor) add_apparmor aigenenv-antigravity "$HOME/{.local,.gemini}/bin/agy" ;;
+    copilot_apparmor) add_apparmor aigenenv-copilot "/opt/aigenenv/agents/lib/node_modules/@github/copilot/node_modules/@github/copilot-linux-*/copilot" ;;
     tun) install_tun ;;
     postgresql) install_postgresql ;;
     pyside) apt_install $(desktop_packages) ;;

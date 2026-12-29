@@ -23,25 +23,26 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
     return f".claude/agents/{definition.name}.md", source.read_text(encoding="utf-8")
 
 
+def environment(project: pc.Project) -> dict[str, str]:
+    return {**pc.tool_environment(project), "AIGENENV_AGENT": "claude"}
+
+
 def settings(project: pc.Project) -> dict[str, object]:
-    guarded = [*GUARDED, ".git/hooks", ".git/config"]
-    folders = (".claude/agents", ".claude/skills", ".git/hooks")
+    guarded = [*GUARDED, *pc.own_paths(project), ".git/hooks", ".git/config"]
+    folders = (".claude/agents", ".claude/skills", *pc.OWN_FOLDERS, ".git/hooks")
     protect = [f"Edit(./{path}/**)" if path in folders else f"Edit(./{path})" for path in guarded]
     permissions: dict[str, object] = {
-        "defaultMode": "acceptEdits" if project.isolated else "default",
+        "defaultMode": "acceptEdits",
         "blockReadsOutsideWorkingDirectories": True,
         "blockWritesOutsideWorkingDirectories": True,
-        "additionalDirectories": [str(project.worktrees)],
         "deny": ["Read(./.env)", *protect],
     }
     ours: dict[str, object] = {
         "permissions": permissions,
         "disableAutoMode": "disable",
-        "env": {**pc.tool_environment(project), "AIGENENV_AGENT": "claude"},
+        "env": environment(project),
     }
-    if not project.isolated:
-        permissions["ask"] = ["Bash"]
-    elif pc.WINDOWS:
+    if pc.WINDOWS:
         permissions["allow"] = ["Bash"]
         ours["env"] |= {"CLAUDE_CODE_TMPDIR": str(project.temporary)}
     else:
@@ -51,7 +52,9 @@ def settings(project: pc.Project) -> dict[str, object]:
             "autoAllowBashIfSandboxed": True,
             "allowUnsandboxedCommands": False,
             "filesystem": {
-                "denyRead": [str(pc.HOME)],
+                # On macOS a folder closed here stays closed, the project in it too. There
+                # blockReadsOutsideWorkingDirectories alone closes the home folder.
+                **({} if pc.MACOS else {"denyRead": [str(pc.HOME)]}),
                 "allowRead": [str(project.repo), str(project.worktrees)],
                 "allowWrite": [str(project.worktrees)],
                 "denyWrite": [str(project.repo / path) for path in guarded],
@@ -61,7 +64,7 @@ def settings(project: pc.Project) -> dict[str, object]:
 
 
 def files(project: pc.Project) -> dict[str, object]:
-    return {".claude/settings.json": settings(project)}
+    return {".claude/settings.json": settings(project)} if project.isolated else {}
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
@@ -77,23 +80,38 @@ def windows_shell() -> dict[str, str]:
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
-    ours: dict[str, object] = {"disableAutoMode": "disable"}
-    if project.isolated and pc.WINDOWS:
+    if not project.isolated:
+        # Into the human's own file for the project, which may hold permissions: ours are added, none is taken away.
+        file = project.repo / ".claude" / "settings.local.json"
+        ours = [f"Edit(./{path})" for path in pc.own_files(project, SKILLS, ".claude/agents/{}.md")]
+        program, arguments = pc.keep_files(project)
+        before = {"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": program, "args": arguments, "timeout": 20}]}
+        return {file: {
+            "permissions": {"additionalDirectories": [str(project.worktrees)], "deny": ours},
+            "hooks": {"PreToolUse": [before]}, "env": environment(project),
+        }}
+    ours: dict[str, object] = {}
+    if pc.WINDOWS:
         ours["env"] = windows_shell()
         # With args there is no shell: a shell hook would itself run inside the fence, without its input.
         approve = {"type": "command", "command": str(pc.node()), "args": [str(APPROVE)]}
         ours["hooks"] = {"PermissionRequest": [{"matcher": "Bash", "hooks": [approve]}]}
-    elif project.isolated:
+    else:
         # strictAllowlist works only here, and then the project's own list of sites is not used.
         ours["sandbox"] = {
             "allowUnsandboxedCommands": False,
             "network": {"strictAllowlist": True, "allowedDomains": project.sites},
         }
-    return {user_folder() / "settings.json": ours}
+    # The folder for the tasks' copies counts only from this file: Claude Code does not take a folder outside the
+    # project from .claude/settings.json. The VS Code panel has nothing else, since it starts without our command.
+    local = {"permissions": {"additionalDirectories": [str(project.worktrees)]}}
+    return {user_folder() / "settings.json": ours, project.repo / ".claude" / "settings.local.json": local}
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
+    if not project.isolated:
+        return ["claude"], {}
     environment = {"DISABLE_AUTOUPDATER": "1"}
-    if pc.WINDOWS and project.isolated:
+    if pc.WINDOWS:
         environment |= {**windows_shell(), "CLAUDE_CODE_TMPDIR": str(project.temporary)}
-    return ["claude", "--add-dir", str(project.worktrees)], environment
+    return ["claude"], environment

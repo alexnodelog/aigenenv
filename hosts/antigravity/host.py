@@ -3,13 +3,13 @@
 from pathlib import Path
 
 import pc
+from build_entry import antigravity_parts, rules_to_read
 from definitions import Definition, frontmatter
 
 NAME = "Antigravity CLI"
 SKILLS = ".agents/skills"
 MODEL_PER_FILE = False
 GUARDED = [".agents/agents", ".agents/skills", ".agents/hooks.json", ".agents/fence.mjs"]
-RULES = ".agents/rules"  # filled by scripts/build_entry.py
 HOOKS = {
     "aigenenv-fence": {
         "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "node fence.mjs", "timeout": 10}]}]
@@ -30,27 +30,32 @@ def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
         tools.append("run_command")
     fields: dict[str, object] = {"name": definition.name, "description": definition.description, "tools": [*tools, "send_message"]}
     # Its subagents get no rules unless the definition names the files. // is the repository's root.
-    fields["rules"] = [f"//{RULES}/{Path(rule).name}" for rule in project.rules]
-    return f".agents/agents/{definition.name}/agent.md", frontmatter(fields, definition.body)
+    fields["rules"] = [f"//{part}" for rule in project.rules for part in antigravity_parts(rule)]
+    body = f"{definition.body.rstrip()}\n{rules_to_read(project.rules)}"
+    return f".agents/agents/{definition.name}/agent.md", frontmatter(fields, body)
 
 
 def files(project: pc.Project) -> dict[str, object]:
+    if not project.isolated:
+        return {}
     fence = Path(__file__).with_name("fence.mjs").read_text(encoding="utf-8")
+    fence = fence.replace("__START_COMMAND_NEEDED__", "false" if pc.only_projects() else "true")
     return {".agents/hooks.json": HOOKS, ".agents/fence.mjs": fence}
 
 
 def settings(project: pc.Project) -> dict:
-    guarded = [str(project.repo / path) for path in [*GUARDED, ".git/hooks", ".git/config"]]
+    guarded = [str(project.repo / path) for path in [*GUARDED, *pc.own_paths(project), ".git/hooks", ".git/config"]]
     unreadable = [pc.PRIVATE, user_folder(), *([pc.HOME] if pc.WINDOWS else [])]
     # A commit in a task folder may write to the repository's .git, which the sandbox keeps read-only.
-    writable = [project.worktrees, project.repo / ".git"]
+    # Its sandbox lets commands write to no folder that is not named here, the project's own included.
+    writable = [project.repo, project.worktrees, project.repo / ".git"]
     return {
-        "enableTerminalSandbox": project.isolated,
+        "enableTerminalSandbox": True,
         "agentMode": "accept-edits",
-        "toolPermission": "proceed-in-sandbox" if project.isolated else "request-review",
+        "toolPermission": "proceed-in-sandbox",
         "allowNonWorkspaceAccess": False,
         "permissions": {
-            "allow": [f"write_file({path})" for path in writable] + [f"read_url({site})" for site in project.sites],
+            "allow": [f"read_file({pc.PROGRAMS})"] + [f"write_file({path})" for path in writable] + [f"read_url({site})" for site in project.sites],
             "deny": [f"read_file({path})" for path in unreadable] + [f"write_file({path})" for path in guarded],
         },
     }
@@ -61,12 +66,26 @@ def session_settings(project: pc.Project) -> Path:
 
 
 def private_files(project: pc.Project) -> dict[Path, object]:
-    return {session_settings(project): settings(project)}
+    if project.isolated:
+        return {session_settings(project): settings(project)}
+    own = [path.removesuffix("/**") for path in pc.own_files(project, SKILLS, ".agents/agents/{}")]
+    own += [part for rule in project.rules for part in antigravity_parts(rule)]
+    return {session_settings(project): {"permissions": {"deny": [f"write_file({project.repo / path})" for path in own]}}}
 
 
 def user_files(project: pc.Project) -> dict[Path, dict]:
-    """For a session opened without our start command: a plain `agy`, and the VS Code panel with its other names."""
+    """Nothing where other folders are used too: there Antigravity stays as it was before AIGenEnv.
+
+    On a PC where the agents work only in projects: the fence for a session without our start command, a plain `agy` and
+    VS Code's panel with its other names, and the hook that refuses other folders. Antigravity has no place for a hook
+    that only an administrator can change.
+    """
     if not project.isolated:
+        # Added to the file, which may hold hooks of the human's own.
+        command = f'uv run --no-project "{(project.repo / pc.KEEP_FILES).as_posix()}" antigravity'  # a failure stops nothing here
+        before = {"matcher": "run_command|write_file|edit_file", "hooks": [{"type": "command", "command": command, "timeout": 20}]}
+        return {project.repo / ".agents" / "hooks.json": {"aigenenv-keep": {"PreToolUse": [before]}}}
+    if not pc.only_projects():
         return {}
     ours = settings(project)
     panel = {
@@ -76,14 +95,18 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
         "allowAgentAccessNonWorkspaceFiles": False,
         "globalPermissionGrants": ours["permissions"],
     }
+    command = f'"{pc.node().as_posix()}" "{pc.ONLY_PROJECTS.as_posix()}" antigravity'
     return {
         user_folder() / "antigravity-cli" / "settings.json": ours,
         user_folder() / "config" / "config.json": {"userSettings": panel},
+        user_folder() / "config" / "hooks.json": {
+            "aigenenv-only-projects": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": command, "timeout": 30}]}]}
+        },
     }
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
-    command = ["agy", "--no-server", "--settings", str(session_settings(project)), "--add-dir", str(project.worktrees)]
-    if project.isolated:
-        command.insert(2, "--sandbox")
+    if not project.isolated:
+        return ["agy", "--no-server", "--settings", str(session_settings(project)), "--add-dir", str(project.worktrees)], {}
+    command = ["agy", "--no-server", "--sandbox", "--settings", str(session_settings(project)), "--add-dir", str(project.worktrees)]
     return command, {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"}

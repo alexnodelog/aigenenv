@@ -10,7 +10,8 @@ release=v0.1.0
 os=darwin
 case "$(uname -m)" in x86_64) cpu=x64 uv_target=x86_64-apple-darwin ;; *) cpu=arm64 uv_target=aarch64-apple-darwin ;; esac
 copilot_policy="/Library/Application Support/GitHubCopilot/managed-settings.json"
-antigravity_policy=""  # its place on macOS has not been confirmed
+claude_policy="/Library/Application Support/ClaudeCode/managed-settings.d/aigenenv.json"
+opencode_policy="/Library/Application Support/opencode/plugins/aigenenv-only-projects.js"
 path_note="/etc/paths.d/aigenenv에 PATH를 적음"
 known_tools=pnpm,age
 uv_places=(UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin)
@@ -21,8 +22,13 @@ check_pc() {
   xcode-select -p >/dev/null 2>&1 || fail "먼저 Git과 Python이 든 Apple의 명령 도구를 설치하세요: xcode-select --install"
 }
 
-os_rows() { :; }
-install_os_row() { :; }
+os_rows() { add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"; }
+
+install_os_row() {
+  # With the PC's own: an office network that inspects HTTPS signs with a root that only this Mac trusts.
+  security find-certificate -a -p /System/Library/Keychains/SystemRootCertificates.keychain /Library/Keychains/System.keychain >"$work/certificates.pem" || return 1
+  sudo install -m 644 "$work/hosts/codex/gitconfig-fenced" "$programs/gitconfig-fenced" && sudo install -m 644 "$work/certificates.pem" "$programs/certificates.pem"
+}
 
 set_path() {
   printf '%s\n' "$bin" "$agents_dir/bin" >"$work/paths"

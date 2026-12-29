@@ -78,7 +78,7 @@ Ruff's `extend-exclude` lists the folders `project-setup` copies, `.aigenenv` an
 | Docker or Podman | System. Optional on the developer's machine; required in CI (§5.5) |
 | Host account | Render, Oracle Cloud, or Streamlit Community Cloud — whichever `DECISIONS.md` names |
 | Neon account | Account, only when the app keeps durable data. Before first use, confirm in Neon's current terms that the free plan permits commercial use, and confirm the data region if the app holds personal data; record both in `DECISIONS.md` |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System, PostgreSQL projects only. Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 | OIDC client registration | Account, Track A with login. Client ID and secret go in `.streamlit/secrets.toml`, never in Git |
 
 ---
@@ -334,6 +334,16 @@ Track B — FastAPI runs each plain `def` handler on a worker thread.
   `[client] showErrorDetails = "none"`; the default, `"full"`, shows tracebacks to every
   viewer.
 - A failed request or callback leaves no partial write: the transaction rolls back.
+- Track B: outside development, `create_app` passes `docs_url=None`, `redoc_url=None` and
+  `openapi_url=None` to `FastAPI`. Left alone, FastAPI shows `/docs`, `/redoc` and
+  `/openapi.json`, the list of every endpoint, to anyone. A test with production settings
+  asserts that all three answer 404. An app whose API other programs are meant to use MAY
+  publish them by ADR.
+- Track B: every administrator page and route is under `/admin`. An institution that
+  adopts the app can then admit only its own addresses there with one web server setting.
+  That is a second lock: the permission check of every administrator function stays.
+  Track A pages share one connection, so a path cannot be closed there; its allowlist is the
+  only lock.
 - When `PRD.md` Constraints says institution adoption is possible, an administrator page
   shows daily unique visitors, page views, sessions, and views per page. A visitor is
   counted by a hash of the client address and user agent with a salt that changes every
@@ -453,7 +463,7 @@ right use case and the result is shown — not the rule itself.
 - `time.sleep()` to wait for anything is PROHIBITED.
 - Accessibility: every page is checked with axe-core against WCAG 2.1 A and AA rules
   (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`), which cover the automatable part of KWCAG 2.2.
-  When `PRD.md` Constraints records work or revenue use, a violation fails the release; for
+  When `PRD.md` Constraints records free public, work or revenue use, a violation fails the release; for
   personal use the check SHOULD run. A clean result is not a conformance claim: the manual
   checks are done when an institution adopts the app.
   The CI job that smoke-tests the image (§5.3) also opens each

@@ -16,12 +16,14 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import fence
+import new_version
 import pc
 import shortcut
 from build_entry import entry_files
@@ -40,14 +42,21 @@ SKILLS_FOR = {
     "agent-plugin": ("agent-plugin-release",),
     "rag": ("rag-setup", "rag-documents", "rag-eval", "rag-techniques"),
     "docgen": ("docgen-setup", "docgen-writing", "docgen-eval"),
+    "institution": ("institution-prep",),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
+PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
 COMMAND = ".aigenenv/setup-command.local.md"
+SETTINGS = "settings.json"  # in the project's private folder
 REFERENCE = ".aigenenv/cache/reference"
-IGNORED = [".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
+UV_LINES = 'exclude-newer = "7 days"\ncache-dir = ".aigenenv/cache/uv"\n'
+# Claude Code's own file for one PC, and what it was before AIGenEnv.
+IGNORED = ["/.claude/settings.local.json*", "/.agents/hooks.json*",
+           ".env", ".env.*", "!.env.example", ".aigenenv/cache/", ".aigenenv/*.local.md", ".venv/", "node_modules/", "build/", "dist/",
+           "__pycache__/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage",
            "*.dump", "*.sql.gz", "*.dump.age", "backup-key.txt"]  # a database backup, and the key that opens a locked one
 IGNORE_START, IGNORE_END = "# AIGenEnv: made on each PC", "# AIGenEnv: end"
 
@@ -74,7 +83,8 @@ def load_project(repo: Path) -> pc.Project:
         raise pc.SetupError(f"AIGenEnv 프로젝트가 아닙니다: {repo}")
     project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
     here = read_json(project.private / "here.json")
-    return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule, here.get("isolated", True))
+    return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule,
+                      here.get("isolated", True), here.get("place", "terminal"))
 
 
 def check_folder(repo: Path) -> None:
@@ -119,11 +129,31 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         others = [HOSTS[name].NAME for name in HOSTS if not fence.problem(name)]
         raise pc.SetupError(
             f"이 PC에서 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}\n"
-            f"설치 스크립트를 실행해 고치거나, 명령마다 직접 승인하는 비격리 모드로 쓰려면 --not-isolated 를 붙이세요.\n"
+            f"설치 스크립트를 실행해 고치거나, 격리 없이 룰과 스킬만 쓰려면 --not-isolated 를 붙이세요.\n"
             f"이 PC에서 격리 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
+    known = record and (project.private / "here.json").is_file()
+    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
+    project = replace(project, place=place)
     return project, record.get("agent", "")
+
+
+def ask_place() -> str:
+    print("\n바탕 화면의 프로젝트 아이콘을 누르면 어디에서 열까요? 나중에 바꿀 수 있습니다.")
+    print("  1. 에이전트 화면 (기본): 코딩 에이전트만 있는 창")
+    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
+    while True:
+        answer = input("번호 (그냥 Enter: 1): ").strip()
+        if answer in ("", "1", "2"):
+            return "vscode" if answer == "2" else "terminal"
+
+
+def change_place(repo: Path, place: str) -> Path:
+    """Makes the project's icon open it in the other place. Nothing in the repository changes."""
+    project = replace(load_project(repo), place=place)
+    write_file(project.private / "here.json", here(project))
+    return shortcut.make(project)
 
 
 def as_text(value: object) -> str:
@@ -137,16 +167,32 @@ def tier_table(project: pc.Project, previous: str) -> str:
     return (pc.AIGENENV / "hosts" / project.agent / "model-tiers.md").read_text(encoding="utf-8")
 
 
-def copied_files(project: pc.Project) -> dict[str, str]:
-    """Rules, skills and scripts, as they are in AIGenEnv."""
-    host = HOSTS[project.agent]
+def skills_for(project: pc.Project) -> list[str]:
     names = [*COMMON_SKILLS, *SKILLS_FOR.get(project.archetype, ())]
     for module in project.modules:
         names += SKILLS_FOR.get(module.removeprefix("module-"), ())
+    return names
+
+
+def used_from_aigenenv(project: pc.Project) -> list[str]:
+    """What of AIGenEnv concerns this project. A folder ends in a slash."""
+    return [*project.rules, *(f"skills/{name}/" for name in [*skills_for(project), "project-setup"]), "agents/", "scripts/", "hosts/", "install/",
+            *(("institution/", "SECURE_CODING.md") if "module-institution" in project.modules else ())]
+
+
+def copied_files(project: pc.Project) -> dict[str, str]:
+    """Rules, skills and scripts, as they are in AIGenEnv."""
+    host = HOSTS[project.agent]
+    names = skills_for(project)
     sources = {f"{host.SKILLS}/{file.relative_to(pc.AIGENENV / 'skills').as_posix()}": file
                for name in names for file in sorted((pc.AIGENENV / "skills" / name).rglob("*"))
                if file.is_file() and file.parent.name != "__pycache__"}
-    sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))}
+    sources |= {f".aigenenv/scripts/{file.name}": file for file in sorted((pc.AIGENENV / "scripts").glob("*.py"))
+                if "module-institution" in project.modules or not file.name.startswith("institution_")}
+    if "module-institution" in project.modules:
+        sources |= {f".aigenenv/{file.relative_to(pc.AIGENENV).as_posix()}": file
+                    for file in sorted((pc.AIGENENV / "institution").rglob("*")) if file.is_file() and file.parent.name != "__pycache__"}
+        sources["SECURE_CODING.md"] = pc.AIGENENV / "SECURE_CODING.md"
     sources |= {rule: pc.AIGENENV / rule for rule in project.rules if rule != f"rules/{project.own_rule}.md"}
     return {name: file.read_text(encoding="utf-8") for name, file in sources.items()}
 
@@ -154,6 +200,7 @@ def copied_files(project: pc.Project) -> dict[str, str]:
 def command_file(project: pc.Project) -> str:
     """The skill project-setup shows these to the human; a fenced session cannot find AIGenEnv by itself."""
     script = Path(__file__).resolve().as_posix()
+    mode = "" if project.isolated else " --not-isolated"
     if pc.WINDOWS:
         install = (f"$s = '{pc.AIGENENV}'; & ([scriptblock]::Create([IO.File]::ReadAllText(\"$s\\install\\windows.ps1\")))"
                    f" -Source $s -Agents {project.agent} -Tools <tools>")
@@ -162,7 +209,7 @@ def command_file(project: pc.Project) -> str:
         install = f'bash "{pc.AIGENENV}/install/{name}" --source "{pc.AIGENENV}" --agents {project.agent} --tools <tools>'
     return f"""# Set up, switch or update this project
 
-uv run --no-project "{script}" "{project.repo.as_posix()}"
+uv run --no-project "{script}" "{project.repo.as_posix()}"{mode}
 
 # Install more tools on this PC
 
@@ -184,6 +231,10 @@ def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
     host = HOSTS[project.agent]
     files = {TIERS: tiers, COMMAND: command_file(project), **reference_files(project)}
     files |= {name: as_text(value) for name, value in host.files(project).items()}
+    if not project.isolated:
+        # The install script gives every agent of the PC this skill. Without the script it comes with the project.
+        files |= {f"{host.SKILLS}/project-setup/{file.name}": file.read_text(encoding="utf-8")
+                  for file in sorted((pc.AIGENENV / "skills" / "project-setup").glob("*.md"))}
     if host.MODEL_PER_FILE:
         for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
             for definition in per_tier(read_definition(source), read_tiers(tiers)):
@@ -205,7 +256,11 @@ def ignore_file(repo: Path, local: list[str]) -> str:
 
 
 def package_settings(project: pc.Project) -> dict[str, str]:
-    """A newly published package version waits 7 days before a project uses it."""
+    """A newly published package version waits 7 days before a project uses it.
+
+    uv keeps its downloads in the project: a VS Code panel does not get our start command's environment, and on Windows
+    the fence lets uv write to no other place.
+    """
     files = {}
     repo = project.repo
     if project.archetype in PNPM:
@@ -217,13 +272,36 @@ def package_settings(project: pc.Project) -> dict[str, str]:
         file = repo / "pyproject.toml"
         if not file.is_file():
             name = re.sub(r"[^a-z0-9]+", "-", repo.name.lower()).strip("-") or "app"
-            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\nexclude-newer = "7 days"\n'
+            files[file.name] = f'[project]\nname = "{name}"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n\n[tool.uv]\n{UV_LINES}'
         else:
             text = file.read_text(encoding="utf-8")
-            if "exclude-newer" not in text:
-                line = '[tool.uv]\nexclude-newer = "7 days"\n'
-                files[file.name] = text.replace("[tool.uv]\n", line, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{line}"
+            missing = [line for line in UV_LINES.splitlines(keepends=True) if line.split(" =")[0] not in text]
+            if missing:
+                lines = "".join(["[tool.uv]\n", *missing])
+                files[file.name] = text.replace("[tool.uv]\n", lines, 1) if "[tool.uv]\n" in text else f"{text.rstrip()}\n\n{lines}"
     return files
+
+
+def editor_settings(project: pc.Project) -> dict[str, str]:
+    """Turns VS Code's own chat off in the project. One of its modes, Local, obeys no fence and no hook of ours.
+
+    Without the fence there is nothing to obey, and the chat stays as the human has it.
+    That chat is also Copilot's panel. window.py opens a window where it is on, with the project's fence and without Local.
+    """
+    if not project.isolated:
+        return {}
+    file = project.repo / ".vscode" / "settings.json"
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    if '"chat.disableAIFeatures"' in text:
+        return {}  # already there, or the human decided otherwise
+    line = '  "chat.disableAIFeatures": true'
+    # The file may hold comments, so the line goes in as text, after the first brace outside a comment.
+    start = re.match(r"(?:\s|//[^\n]*|/\*.*?\*/)*\{", text, flags=re.DOTALL)
+    if text.strip() and not start:
+        raise pc.SetupError(f"VS Code 설정 파일을 읽을 수 없어 고치지 않았습니다: {file}")
+    rest = text[start.end():] if start else "\n}\n"
+    comma = "" if re.fullmatch(r"(?:\s|//[^\n]*|/\*.*?\*/)*\}\s*", rest, flags=re.DOTALL) else ","
+    return {".vscode/settings.json": (text[:start.end()] if start else "{") + f"\n{line}{comma}{rest}"}
 
 
 def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
@@ -238,6 +316,7 @@ def committed_files(project: pc.Project, local: list[str]) -> dict[str, str]:
         name, text = host.agent_file(read_definition(source), project)
         files[name] = text
     files |= package_settings(project)
+    files |= editor_settings(project)
     files[".gitignore"] = ignore_file(repo, local)
     return files
 
@@ -258,7 +337,7 @@ def with_entry_and_record(project: pc.Project, files: dict[str, str]) -> dict[st
 
 
 # The project's own files, to which only a few lines are added.
-NOT_OURS = (".gitignore", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
+NOT_OURS = (".gitignore", ".vscode/settings.json", ".aigenenv/entry.md", "pyproject.toml", "pnpm-workspace.yaml")
 
 
 def digest(text: str) -> str:
@@ -278,14 +357,29 @@ def merge(own: object, ours: object) -> object:
     return ours
 
 
+def here(project: pc.Project) -> str:
+    """What only this PC knows of the project."""
+    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
+
+
+def settings_made(project: pc.Project) -> str:
+    """What the agent's settings hold of ours, for changed.py. They are not committed, and a newer AIGenEnv would make others."""
+    host, repo = HOSTS[project.agent], project.repo
+    whole = {repo / name: value for name, value in host.files(project).items()} | host.private_files(project)
+    return as_text({"whole": {str(path): as_text(value) for path, value in whole.items()},
+                    "added": {str(path): value for path, value in host.user_files(project).items()}})
+
+
 def outside_files(project: pc.Project) -> dict[Path, str]:
     """This person's settings and this project's private files, neither in the repository."""
     host = HOSTS[project.agent]
     files = {path: as_text(value) for path, value in host.private_files(project).items()}
-    files[project.private / "here.json"] = as_text({"repo": str(project.repo), "isolated": project.isolated})
+    files[project.private / "here.json"] = here(project)
+    if not project.isolated:
+        files[project.private / SETTINGS] = settings_made(project)
     for path, ours in host.user_files(project).items():
         files[path] = as_text(merge(read_json(path), ours))
-    if project.agent == "codex":
+    if project.agent == "codex" and project.isolated:
         path, text = host.user_text(project, on_disk(pc.HOME / ".codex" / "config.toml") or "")
         files[path] = text
     return files
@@ -324,7 +418,8 @@ class Plan:
     def show(self) -> None:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
-        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '비격리 모드: 명령마다 직접 승인'})")
+        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
+        print(f"아이콘이 여는 곳: {PLACES[project.place]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
         rows: dict[tuple[str, str], int] = {}
@@ -359,6 +454,9 @@ class Plan:
             if path.is_file() and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
+        if pc.only_projects():
+            ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
+            write_file(pc.ADDED, as_text(merge(read_json(pc.ADDED), ours)))
         for folder in (self.project.temporary, pc.COMMAND_LOG):
             folder.mkdir(parents=True, exist_ok=True)
 
@@ -372,6 +470,8 @@ def group(name: str) -> str:
         return "룰"
     if name.startswith(".aigenenv/scripts/"):
         return "점검 스크립트"
+    if name.startswith(".aigenenv/institution/") or name == "SECURE_CODING.md":
+        return "기관 도입 문서 양식과 점검 기준"
     if name.startswith(REFERENCE):
         return "프로젝트 룰을 쓸 때 보는 자료"
     return name
@@ -402,6 +502,8 @@ def set_author(repo: Path) -> None:
 def commit(plan: Plan, previous: str) -> None:
     repo, project = plan.project.repo, plan.project
     names = [name for name in [*plan.changed, *plan.removed] if name in plan.committed or name in plan.ours]
+    # git refuses to add a file that the human's own .gitignore leaves out, as many do with .vscode/.
+    names = [name for name in names if name not in NOT_OURS or not git(repo, "check-ignore", name, check=False)]
     if not names:
         return
     git(repo, "add", "--all", "--", *names)
@@ -436,10 +538,13 @@ def confirm(plan: Plan) -> bool:
             return answer == "y"
 
 
-def run(arguments: argparse.Namespace) -> None:
+def run(arguments: argparse.Namespace) -> bool:
+    """Whether the project is ready."""
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
+    if not arguments.yes:
+        new_version.offer(used_from_aigenenv(project))
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -453,7 +558,7 @@ def run(arguments: argparse.Namespace) -> None:
         print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
     if not arguments.yes and not confirm(plan):
         print("아무것도 바꾸지 않았습니다.")
-        return
+        return False
     repo.mkdir(parents=True, exist_ok=True)
     if not (repo / ".git").exists():
         git(repo, "init", "--quiet", "--initial-branch=main")
@@ -463,7 +568,12 @@ def run(arguments: argparse.Namespace) -> None:
     log(plan)
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
-    print("준비가 끝났습니다. 바로가기를 두 번 눌러 시작하세요.")
+        if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
+            print(f"메뉴: {shortcut.make_menu()}")
+    print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
+    if project.place == "vscode":
+        print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
+    return True
 
 
 def parse(arguments: list[str]) -> argparse.Namespace:
@@ -474,7 +584,8 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     chosen.add_argument("--archetype")
     chosen.add_argument("--own-rule", help="a project with no archetype: the name of its rules/<name>.md")
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
-    parser.add_argument("--not-isolated", action="store_true", help="a PC that cannot run the fence: the human approves every command")
+    parser.add_argument("--not-isolated", action="store_true", help="only the rules and skills: approvals and limits are the coding agent's own")
+    parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
     return parser.parse_args(arguments)

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "[ -z \"$AIGENENV_WORKTREES\" ] || exit 0; d=\"$PWD\"; while :; do if [ -f \"$d/.aigenenv/project.json\" ]; then echo '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"This is an AIGenEnv project, and Copilot was not started with its shortcut. Nothing runs here. Tell the user to close this and start Copilot with the project shortcut.\"}'; break; fi; [ \"$d\" != / ] || break; d=\"$(dirname \"$d\")\"; done",
+        "powershell": "if (-not $env:AIGENENV_WORKTREES) { $d = (Get-Location).ProviderPath; while ($d) { if ([IO.File]::Exists([IO.Path]::Combine($d, '.aigenenv', 'project.json'))) { '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"This is an AIGenEnv project, and Copilot was not started with its shortcut. Nothing runs here. Tell the user to close this and start Copilot with the project shortcut.\"}'; break }; $d = [IO.Path]::GetDirectoryName($d) } }",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

@@ -9,7 +9,7 @@
 
 ## Checks
 
-- none yet: `project-setup` writes them when the archetype is chosen
+- none yet: the first task writes them
 
 ## Stack replacements
 

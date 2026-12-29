@@ -40,12 +40,18 @@ Performance and trends MUST NEVER outweigh maintainability.
 
 Every tool selected here MUST be free, be installable on a company-owned PC, and be
 actively maintained. It MUST allow commercial use, with one exception: hosting for
-personal use (§6). Always-free offerings are preferred over time-limited trials.
+personal and free public use (§6). Always-free offerings are preferred over time-limited trials.
 
 **Personal use** means a project whose `PRD.md` Constraints record that only the human
-and people close to them use it, for no job, organization or income. Work for an employer
-or a public body is commercial use even when nothing is charged. A free tier that forbids
-commercial use MAY be a Default only for personal use. When the recorded use changes, the
+and people close to them use it, for no job, organization or income. **Free public use**
+means one made by an individual that anyone may use, with no income of any kind,
+advertising and donations included, and only material anyone may see. A tool whose main
+use is an organization's work, that takes in its unpublished material, or that an
+organization ordered or runs is work: commercial use, even when nothing is charged and
+nobody asked for it. A free tier that forbids commercial use MAY be a Default only for
+personal and free public use. A library, model or other part whose licence forbids commercial
+use MAY be used only for personal use: a free public app hands it to people whose use may be
+commercial. When the recorded use changes, the
 PRD is revised through discover and the hosting ADR is reopened before the next release.
 
 ---
@@ -136,6 +142,9 @@ Applies to every archetype.
 | Dependency vulnerability scan | osv-scanner, tagged release binary, version and SHA-256 in `DECISIONS.md`; runs in CI only | `uv audit` once uv no longer marks it experimental, with `pnpm audit` for `pnpm-lock.yaml` | A scan in the builder's or reviewer's check commands; any setting that turns a failed lookup into a pass |
 | SBOM | Syft, tagged release binary, version and SHA-256 in `DECISIONS.md`; CycloneDX JSON | — | An SBOM generated on a developer machine |
 | Accessibility check | axe-core: `@axe-core/playwright` (`web-ts`, `web-api`), `axe-core` in Vitest browser mode (`web-static`), axe-playwright-python (`web-python`) | — | Accessibility overlay widgets; a passing automated check reported as conformance |
+| Web vulnerability scan (institution adoption only) | ZAP, plus AIGenEnv's own script for what ZAP misses; against a copy of the app started for the scan, with made-up data | — | Scanning a live server; reporting an item the scanner cannot see as passed |
+| Load test (institution adoption only) | Locust, run with `uvx` | k6 | Load on a live or free-tier host |
+| HTML and CSS standard check (institution adoption only) | Nu Html Checker (`vnu-jar`) | html-validate | — |
 
 **Why uv instead of Poetry.** uv resolves and installs an order of magnitude faster, ships
 as a single binary, and replaces pip, virtualenv, pipx, and pyenv at once — so Python
@@ -179,6 +188,15 @@ that review to the rule or check that covers it.
 on every release at no cost. axe-core is the engine most tools wrap; it is MPL-2.0, which
 permits commercial use. Overlay widgets that claim to fix a site at runtime are prohibited:
 they do not make the markup accessible.
+
+**Why ZAP, Locust and vnu.** Tried on a sample app with planted defects (2026-12-27). ZAP
+2.17.1 (Apache-2.0) found the SQL injection, the cross-site scripting and the path traversal
+in under a minute and reported nothing on the sound app. It missed the directory listing, the
+error page, the cookie flags and the open administrator page, which a short script of our own
+found. Neither saw one user reading another's record: only the app's own access tests do.
+Locust (MIT) runs from `uvx` in one line on every OS; k6 (AGPL-3.0) is a separate binary. ZAP
+needs Java or Docker, so it runs in GitHub Actions for a private repository, and in Docker on
+the owner's PC for a public one, whose run logs anyone can read.
 
 ---
 
@@ -251,17 +269,18 @@ In isolated mode the mechanism MUST provide all of:
 - Fail closed: if the fence cannot start, the command does not run
 
 **Non-isolated mode** is the one exception, for a PC where the fence cannot be installed or
-started. `project-setup` warns and sets it up; it is never what an agent falls back to by
-itself. The human approves every shell command, and automatic approval of every kind is off.
-Rules, skills and agent roles all work as in isolated mode.
+started. The human chooses it; it is never what an agent falls back to by itself.
+AIGenEnv then adds only rules, skills and agent roles, which work as in isolated mode, and keeps the agent
+from changing those, by its file tools and by commands. Approvals and
+limits are the coding agent's own, as the human has set them.
 
 | Coding agent | Linux, macOS | Windows |
 |---|---|---|
 | Claude Code | Own sandbox (bubblewrap; Seatbelt on macOS) | Own shell wrapper in place of Git Bash, running each command in `srt` (sandbox-runtime, Apache-2.0). PowerShell tool off |
 | OpenCode | Own plugin that runs each shell command in `srt` | The same shell wrapper |
 | Codex | Own sandbox, only the permission profile `aigenenv` allowed by the managed requirements file | Own MXC sandbox (Microsoft Execution Containers), same profile rule |
-| Copilot | Own sandbox, forced on by the managed settings file | Own MXC sandbox, same managed settings |
-| Antigravity | Own sandbox, turned on by settings, plus a project hook that refuses to leave it | The same |
+| Copilot | Own sandbox, turned on by the start command, or for the whole PC where the agents work only in projects | Own MXC sandbox, the same |
+| Antigravity | Own sandbox, turned on by the start command, or for the whole PC where the agents work only in projects, plus a project hook that refuses to leave it | The same |
 
 | Alternative | When |
 |---|---|
@@ -270,10 +289,10 @@ Rules, skills and agent roles all work as in isolated mode.
 
 | Prohibited | Why |
 |---|---|
-| Running with the fence off or unavailable, other than in non-isolated mode; skipping approvals | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
+| Running with the fence off or unavailable, or skipping approvals, other than in non-isolated mode | Nothing then stops a command from deleting files outside the repository, which Git cannot restore |
 | A mode in which a model decides what is allowed (Claude Code and Antigravity auto mode, Codex `auto_review`), relied on for any requirement above | The answer can differ each time |
 | Codex's own modes (`:workspace`, `:read-only`, full access) | They let shell commands read the user's folder, and the VS Code panel starts in one of them |
-| Copilot's `Local` mode in VS Code | The managed settings do not force the sandbox there |
+| Copilot's and Antigravity's VS Code panels in a project | They take no sandbox settings from a project. They work in the window that `hosts/window.py` opens with the fence in VS Code's own settings. Copilot's `Local` mode runs no administrator's hook, so `set_up_project.py` turns VS Code's own chat off (`chat.disableAIFeatures`) everywhere else |
 | WSL2 on Windows | A second OS, disk and toolchain to look after, and Windows apps could be run only as Linux builds |
 | `srt` around the whole agent process | On Windows it gives the program no console, so there is no chat; everywhere the agent's login ends up inside the fence with the commands |
 | MXC process container around Git Bash | Git Bash cannot start in it (`0xC0000142`); no setting changes that |
@@ -291,10 +310,10 @@ The version of `srt` that passed is 0.0.84.
 | Coding agent | Version passed | Windows (work PC, real model) | Linux (Ubuntu 24.04) | VS Code panel on Windows |
 |---|---|---|---|---|
 | Claude Code | 2.1.354 | Passed | Fence passed | Passed |
-| OpenCode | 2.6.6 | Passed | Fence passed | Not supported; terminal only |
+| OpenCode | 2.6.6 | Passed | Fence passed | Its extension opens OpenCode's own screen beside the file: fence passed on Linux, not yet tested on Windows |
 | Codex | 0.179.0 | Passed | Fence passed | Passed, only with the managed requirements file |
-| Copilot | 1.0.129 | Passed | Fence passed | Passed, only when the panel runs as `Copilot` |
-| Antigravity | 1.6.3 | Passed, with the hook | Hook and deny rules only; the fence is not tested | Passed, with the hook |
+| Copilot | 1.0.129 | Passed | Fence passed | In the VS Code window that the project icon opens: the fence settings arrive (seen on Linux before sign-in); a command after sign-in not yet tested |
+| Antigravity | 1.6.3 | Passed, with the hook | Fence passed | In the VS Code window that the project icon opens: the fence settings arrive (seen on Linux before sign-in); a command after sign-in not yet tested |
 
 - Tested 2026-12-22 to 24, on Windows 11 Pro 26H2.
 - **Linux: "fence tested, real model not yet tested".** The Linux run used a stand-in model
@@ -304,8 +323,13 @@ The version of `srt` that passed is 0.0.84.
 - **Task copies instead of git worktrees.** On Linux, Claude Code's sandbox keeps a git worktree
   outside the repository from committing, because its commits are written in the repository's
   own `.git/worktrees`. Under every coding agent a task therefore gets a whole copy of the
-  repository, and its commits are fetched back. Tested on Linux; not yet on Windows.
-- **macOS: not tested**; feedback is requested.
+  repository, and its commits are fetched back.
+- **Tested by GitHub on every change** (`.github/workflows/pc.yml`), with the real coding agents and
+  a stand-in model: installing, the blocking tests, rule and skill delivery, task copies and
+  uninstalling. First passed 2026-12-25 on Windows 11 25H2 (26200.10251, ARM), Windows Server 2025
+  (Claude Code and OpenCode only: it has no MXC) and Ubuntu 24.04. Antigravity is not in it.
+- **macOS: passed the same automatic tests** (macOS 15, 2026-12-25), but no person has used it;
+  feedback is requested.
 - **Antigravity before the first release** must still pass: the fence when `agy` is opened
   without the start command, rule delivery to the main session, adding a dependency inside
   the fence, and the blocking tests on Linux.
@@ -335,8 +359,9 @@ The version of `srt` that passed is 0.0.84.
 - **MXC** needs no administrator rights but an updated Windows 11: 24H2 or 25H2 with
   KB5120998, 26H2 with KB5124010 (MXC documentation). Copilot's documentation asks only for
   a recent update, and VS Code's panel lists 25H2 with KB5124010 and does not name 24H2.
-  Only 26H2 was tested, so Copilot on 24H2 is unconfirmed; where its sandbox cannot do what
-  the settings ask, it refuses the command. `srt` needs administrator rights once, to install.
+  25H2 and 26H2 were tested, so Copilot on 24H2 is unconfirmed; where its sandbox cannot do what
+  the settings ask, it refuses the command. The install script and the start command check the
+  update. `srt` needs administrator rights once, to install.
 
 Setting names, file locations and the wrapper's design are in `AGENT_DESIGN.md` §10 and §11.
 
@@ -711,18 +736,19 @@ on macOS and Linux. On Windows, `pnpm expo run:android` is the local build.
 2. **Google Play** — one-time developer registration fee, AAB built by CI. A personal
    account created after 13 November 2023 must run a closed test with at least 12 testers
    opted in for 14 continuous days before it can apply for production access. An
-   organization account is exempt but needs a D-U-N-S number. Play App Signing uses the
-   key Google generates — the default most new apps take — so a Play build cannot update
-   a GitHub APK. Testers move to Play's internal testing track; anyone on a GitHub APK
-   exports their data and reinstalls from Play once. Handing Play the project's own key
-   instead is for apps that keep shipping outside Play as well.
+   organization account is exempt but needs a D-U-N-S number. An app made by or for a
+   government agency must use an organization account. Play App Signing uses the key Google
+   generates — the default most new apps take — so a Play build cannot update a GitHub APK.
+   Testers move to Play's internal testing track; anyone on a GitHub APK exports their data
+   and reinstalls from Play once. Handing Play the project's own key instead is for apps
+   that keep shipping outside Play as well.
 3. **iOS** — deferred. Requires a yearly Apple Developer membership and either a Mac or EAS
    cloud build, so choosing it reopens the EAS question above.
 
 **Android developer verification.** Google is extending to every country in 2027 a
 requirement that apps installed on certified Android devices, sideloaded APKs included,
 come from a verified developer who has registered the app's package name and signing key.
-A free limited-distribution account covers up to 20 devices without government ID.
+A free limited-distribution account covers up to 50 devices without government ID.
 Installing over ADB during development is not affected. The package name and the signing
 key are therefore permanent: an app distributed outside Play cannot ship an update once
 its key is lost.
@@ -834,6 +860,7 @@ together; if the tag's CI fails, the pin is not moved and users keep the previou
 ## 6. Hosting
 
 Every Default below permits commercial use, except where its column is personal use (§1).
+Free public use follows the work column, except `web-ts`, which takes the personal one.
 
 | Archetype | Default — personal use | Default — work or revenue | Alternative | Notes |
 |---|---|---|---|---|
@@ -850,8 +877,11 @@ assets and adds new features only there; Pages keeps working but is no longer th
 An assets-only Worker has no script, so it serves files the way Pages does, with
 `_headers` and `_redirects` supported.
 
-**Vercel — personal use only.** Its Hobby plan is restricted to non-commercial personal
-use. It is the personal Default for `web-ts` because it does not spin down — Render's free
+**Vercel — personal and free public use only.** Its Hobby plan is for personal or
+non-commercial use (terms of service §4, read 27 December 2026). Vercel can stop a Hobby
+project at any time, and a team paused at a limit does not resume by itself, so a free public
+service that people come to rely on moves to Render or a paid plan. It is the Default for
+`web-ts` in both uses because it does not spin down — Render's free
 service takes about a minute to wake, which a non-developer reads as a broken app — and
 because it builds Next.js natively. Exceeding a Hobby limit pauses the account's
 deployments until the owner acts. Runtime logs are kept for one hour. Hobby deploys
@@ -875,7 +905,8 @@ deploys with `actions/deploy-pages` (`pages: write`, `id-token: write`), so no d
 token is stored. It cannot set response headers or redirects: the Content-Security-Policy
 goes in a `<meta>` tag, which cannot carry `frame-ancestors`, and a renamed page keeps a
 stub at its old path. Moving to Cloudflare later adds `_headers`, `_redirects` and
-wrangler; the site's address changes.
+wrangler; the site's address changes. Free public use starts on Cloudflare for that reason:
+strangers keep the address, and Cloudflare sets the headers GitHub Pages cannot.
 
 Render's documentation says its free instances are not for production applications.
 
@@ -961,7 +992,7 @@ and an ADR.
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code | tree-sitter (MIT) with one grammar package per language | tree-sitter-language-pack (MIT) | A parser made of regular expressions |
 | Documents to blocks | Our own readers on the libraries above (skill `rag-documents`) | Docling (MIT), by ADR, only when the human names it | A hosted conversion or OCR API |
-| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project for work or income; EasyOCR and others that need PyTorch |
+| OCR | RapidOCR on ONNX Runtime with PaddlePaddle's own Korean recognition model | A vision model behind §7.4, for pages OCR cannot read; Surya's weights are one, only for a personal project | Surya in a project whose use is not personal; EasyOCR and others that need PyTorch |
 | Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index — PC | SQLite FTS5 over analysed words, plus a `trigram` index | Learned sparse beside it | A search server |
@@ -1247,7 +1278,7 @@ release: a workflow that only runs tests still executes third-party code with a 
 | SBOM | Production level: Syft over the tagged checkout, CycloneDX JSON attached to the release | — | — |
 | Secret scan | Gitleaks CLI, tagged release binary, version and SHA-256 in `DECISIONS.md` | Betterleaks | gitleaks-action |
 | Backup encryption | age, tagged release binary, version and SHA-256 in `DECISIONS.md`; CI holds only the recipient public key | — | A passphrase or private key stored as a CI secret |
-| Release record | GitHub Release, immutable, drafted, assets and `SHA256SUMS` attached, then published | — | Assets added or replaced after publish |
+| Release record | GitHub Release, immutable: drafted by CI with assets and `SHA256SUMS`, published by CI once its installer has passed on another computer | — | Assets added or replaced after publish |
 | Versioning | SemVer from Conventional Commits; the agent proposes the version, the human approves | — | semantic-release and any tool that tags or publishes on merge |
 
 **Why age for backups.** A backup job encrypts with a public key only, so neither CI nor
@@ -1429,7 +1460,7 @@ search.
 |---|---|---|---|
 | Archetypes | `pc-app-python`, `web-python`, `web-api` | — | A second engine in TypeScript |
 | Who writes the file | Code, from a typed manuscript the model wrote | — | A model that writes XML or layout |
-| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except in a hobby project (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
+| HWPX: write, fill, edit | python-hwpx (Apache-2.0) | Project code: `zipfile`, lxml | pyhwpxlib except for personal use (PolyForm Noncommercial); Hancom's automation of Hangul (free for personal non-commercial use only); python-hwpx-automation, korean-report-hwpx or kordoc as a dependency |
 | `.hwp` output | None | python-hwpx's writer, experimental | — |
 | `.hwp` input | The person saves it as HWPX | python-hwpx's conversion, losses shown | A silent conversion |
 | DOCX | python-docx (MIT) | docxtpl (LGPL-2.1) with Jinja's sandbox | docxtpl without it |
@@ -1470,8 +1501,9 @@ a document is held against its own facts and the organization's form, never agai
 anything else needs a licence of its own, with no price shown. So it fails the rule on free parts for work and
 public institutions, and it runs only on Windows with Hangul installed. The person does these two steps in Hangul.
 
-**pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Work at a
-public institution is not covered either way.
+**pyhwpxlib** changed its licence from BSL 1.1 to PolyForm Noncommercial (PyPI, version 0.20.1). Its text
+permits use by a government institution, but a company that receives the app is not covered,
+so it stays out of everything but personal use.
 
 **Preview.** rhwp-python 0.8.1 drew a produced file and counted the same number of pages as python-hwpx's
 estimate in two documents (8 and 2 pages). Neither was compared with Hangul. Its Linux wheel loads only with
@@ -1653,7 +1685,7 @@ Actions matrix with real runners per OS instead of Wine or equivalents.
 | Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
 | Streamlit Community Cloud account | Account — Track A, personal practice only | Free, non-commercial (§6) |
 | OIDC client registration | Account — Track A with login | Google, Microsoft or another provider; client ID and secret kept out of Git |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version at or above the server's, or `pg_dump` refuses to run |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System — PostgreSQL projects only | Major version the same as the server's: an older `pg_dump` refuses to run, and what a newer one writes may not restore into that server |
 
 No Node.js in the project. If a project in this archetype reaches for npm, it has outgrown the archetype
 and should move to `web-ts` or `web-api`.
@@ -1667,10 +1699,10 @@ and should move to `web-ts` or `web-api`.
 | PGlite | Project dependency | The development and test database. No PostgreSQL install |
 | Chromium for tests | Project (`pnpm exec playwright install chromium`) | Downloaded once; tests then run offline |
 | Docker or Podman | System — optional | Local parity with the deployed container |
-| Render account | Account — work or revenue use | Free tier sleeps after idle |
-| Vercel account | Account — personal use | Hobby, personal non-commercial only (§6) |
+| Render account | Account — work or revenue use; Python web apps of any use | Free tier sleeps after idle |
+| Vercel account | Account — personal or free public use | Hobby, non-commercial only (§6) |
 | Neon account | Account — only when the app keeps durable data | Free, no card. Region is fixed at creation (§6) |
-| PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version at or above the server's |
+| PostgreSQL client tools (`pg_dump`, `psql`) | System — only when the app keeps durable data | Major version the same as the server's |
 
 ### 9.7 Web — Split
 
@@ -1692,7 +1724,7 @@ host account is needed.
 | Expo Go app | Phone — optional | Fast iteration convenience. Requires signing in to an Expo account, and the phone and the PC on the same reachable network |
 | Expo account, EAS CLI | Account — only with an EAS alternative (§5.7) | Free plan excludes commercial projects |
 | Google Play developer account | Account — one-time fee | Only at store release. New personal accounts face the 12-tester rule (§5.7) |
-| Android developer verification | Account — distributing outside Play, from 2027 | Free limited-distribution account up to 20 devices |
+| Android developer verification | Account — distributing outside Play, from 2027 | Free limited-distribution account up to 50 devices |
 | macOS + Xcode + Apple Developer membership | System + Account — deferred | iOS only. App Store submission requires the paid membership |
 
 **Why the local toolchain is required rather than optional.** `pnpm expo run:android` runs
@@ -1739,7 +1771,7 @@ session on every host the plugin claims to support.
 | Named-entity model for Korean names and addresses | Disk — Calling a model, where personal data may be sent to a remote server | Candidates in §7.1; the first project that needs one decides by ADR |
 | zizmor | CI only — Deployment | Run with `uvx zizmor==<version>`; the version is pinned in the workflow |
 | Gitleaks binary | CI only — Deployment | Tagged release, version and SHA-256 recorded in `DECISIONS.md` |
-| age | System and CI — apps whose data users cannot recreate | Tagged release, version, SHA-256 and the backup public key recorded in `DECISIONS.md`. The private key stays on the human's machine with one offline copy |
+| age | System and CI — apps whose data users cannot recreate | Tagged release, 1.4 or newer; version and SHA-256 recorded in `DECISIONS.md`, the public key committed as `backup-key.pub`. The private key stays on the human's machine with one offline copy |
 
 ### 9.11 OS build toolchain summary
 
@@ -1771,7 +1803,7 @@ you. Everything else in this document installs through uv, pnpm, or a project de
 
 Nothing else in this stack requires payment at any stage, including the final deployed
 state. Free tiers that forbid commercial use — Vercel Hobby, GitHub Pages, EAS — are
-Defaults only for personal use (§1), so the guarantee holds for every use the PRD records.
+Defaults only for personal use, and Vercel Hobby also for free public use (§1), so the guarantee holds for every use the PRD records.
 A change of use moves the project to the work Default before its next release.
 
 ### 9.13 Network dependence

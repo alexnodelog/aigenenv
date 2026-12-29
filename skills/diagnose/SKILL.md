@@ -79,7 +79,7 @@ alone but wrong together. That place, or pair, is the cause under investigation.
 3. The test passes. Undo the fix and confirm it fails again, then restore the fix; a test
    that passes either way does not exercise the cause.
 4. Run every check command — those the builder's prompt gives, or in a single session those
-   `CLAUDE.md` lists. If the test still fails or a check breaks that passed before,
+   the entry file (`CLAUDE.md` or `AGENTS.md`) lists. If the test still fails or a check breaks that passed before,
    the fix failed: record an attempt, undo the change, and go back to §3 with what it
    showed.
 5. Remove all temporary output. `git status --porcelain` and `git diff` show nothing of it

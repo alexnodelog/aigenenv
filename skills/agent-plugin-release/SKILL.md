@@ -93,11 +93,32 @@ Running a record, one case at a time:
 
 1. Make an empty temp directory and put the starting files in it. There must be no
    `CLAUDE.md` in it or above it.
-2. From that directory:
+2. `uv run scripts/run_case.py <directory> "<request>"`. It runs the host in that directory and
+   writes what the host reports to `<directory>.jsonl`, the run file of the next steps.
+   `scripts/run_case.py`:
 
-   ```bash
-   claude -p "<request>" --plugin-dir <repo>/plugin --setting-sources project \
-     --output-format stream-json --verbose --no-session-persistence > run.jsonl
+   ```python
+   # /// script
+   # requires-python = ">=3.12"
+   # ///
+   """One case on Claude Code: uv run scripts/run_case.py <folder with the starting files> "<request>" """
+
+   import shutil
+   import subprocess
+   import sys
+   from pathlib import Path
+
+   folder, request = Path(sys.argv[1]).resolve(), sys.argv[2]
+   plugin = Path(__file__).resolve().parents[1] / "plugin"
+   if found := [str(place) for place in (folder, *folder.parents) if (place / "CLAUDE.md").exists()]:
+       sys.exit(f"CLAUDE.md in or above the folder: {', '.join(found)}")
+   command = [shutil.which("claude") or sys.exit("claude not found"), "-p", request, "--plugin-dir", str(plugin),
+              "--setting-sources", "project", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
+   log = folder.with_suffix(".jsonl")
+   with log.open("wb") as out:
+       code = subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=out, check=False).returncode
+   print(log)
+   sys.exit(code)
    ```
 
    `--setting-sources project` leaves out the user's settings, and with them the plugins
@@ -112,7 +133,7 @@ Running a record, one case at a time:
      `<name>`).
    - An agent ran when `name` is `Agent` (older versions: `Task`) and
      `input.subagent_type` is the agent.
-   - If no line in `run.jsonl` has `"type":"tool_use"`, or the tool names differ from
+   - If no line in the run file has `"type":"tool_use"`, or the tool names differ from
      these, the host's output changed: stop and report.
 5. Compare the files and the final `"type":"result"` line with Expected output, then
    check Must not. Write the three verdicts (trigger, output, must not). The case passes
@@ -351,7 +372,8 @@ sys.exit(0 if found and all(f == want for f in found) else 1)
 3. Ask the human to approve the release, naming the version, the commit SHA and what
    changed (rule module-deployment §5.4).
 4. Create the annotated tag on that SHA (`git tag -a v<version> <sha>`) with the results of
-   step 2. Confirm `git rev-parse v<version>^{commit}` is the approved SHA, then push it.
+   step 2. Confirm
+   `git describe --exact-match --match 'v<version>' <approved SHA>` prints `v<version>`, then push it.
 5. Wait for the tag workflow. If any job fails: stop, report, and leave the pin. After the
    cause is fixed and the human approves, re-run the same workflow; steps already done
    skip themselves (§8).

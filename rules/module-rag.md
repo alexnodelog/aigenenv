@@ -63,7 +63,7 @@ the thing they protect exists. They are marked **[safety]**.
 | HTML, CSV | Project code: lxml; `csv` | — | A browser started to render a page |
 | Source code (§4.16) | tree-sitter with one grammar package per language | tree-sitter-language-pack | A parser made of regular expressions; running or importing the code to read it |
 | Documents to blocks | The readers of skill `rag-documents`, on the libraries above | A finished converter such as Docling behind `Parser`, only when the human names it (skill `rag-techniques` §8) | A hosted conversion or OCR API |
-| OCR | RapidOCR on ONNX Runtime, with PaddlePaddle's own Korean recognition model | A vision or document-reading model through `module-ai-api.md`, by an ADR its §4.5 asks for. Surya's weights are one such model, only when the purpose in `PRD.md` is personal | Surya in a project for work or income; EasyOCR and others that need PyTorch |
+| OCR | RapidOCR on ONNX Runtime, with PaddlePaddle's own Korean recognition model | A vision or document-reading model through `module-ai-api.md`, by an ADR its §4.5 asks for. Surya's weights are one such model, only when the purpose in `PRD.md` is personal | Surya in a project whose use is not personal; EasyOCR and others that need PyTorch |
 | Page layout; photographed pages | PaddlePaddle's own PP-DocLayoutV3 and UVDoc grid ONNX models | A later version, once its reading order is checked on two-column pages | — |
 | Korean word analysis | kiwipiepy 0.24 or later | lindera with ko-dic | kiwipiepy 0.23.2 or earlier (LGPL); FTS5's default tokenizer on raw Korean |
 | Keyword index | In SQLite: FTS5 (BM25) over analysed words, plus a `trigram` index. In PostgreSQL: `tsvector`, `simple` configuration, over the same words | Learned sparse beside it. In PostgreSQL: pg_textsearch, or lakebase_text on Neon; a self-run OpenSearch when PostgreSQL is measured too slow | pg_search (AGPL); a search server on a PC |
@@ -91,7 +91,8 @@ Procedure: skill `rag-setup`.
 
 **Parts whose licence depends on the purpose.** The agent reads the purpose in `PRD.md` and the licence at
 the pinned version, and proposes such a part only where both allow it; the ADR names the condition. A
-public institution's work is never "personal", paid or not. When the purpose changes, the part is
+public institution's work is never "personal", paid or not, and neither is an app anyone may use
+free of charge: it passes the part on to people whose use may be commercial. When the purpose changes, the part is
 replaced before the next release.
 
 ---

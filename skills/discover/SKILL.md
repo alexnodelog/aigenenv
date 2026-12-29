@@ -107,11 +107,11 @@ without asking anyone.
    | Core actions | What the user does, step by step, and what they get back |
    | Data | What is entered, shown and kept; which existing files it reads or writes; for how long; whether it must survive a reinstall; what deleting it removes; whether it can be exported or restored; whether any of it is sensitive personal data |
    | Where it runs | Installed on a PC, opened in a browser, used on a phone, or installed into an AI coding tool; with or without a network; who installs it |
-   | Commercial use | Which of three uses it has: **personal** — only the human and people close to them, for no job, organization or income; **work** — for an employer, a public body or any organization, even when nothing is charged; **revenue** — it is sold, charges for use, or is run for a business |
-   | Security level | Asked apart from the use: **verification** — only the human and a few people around them, no real work data or real personal data, not run as a service on an internal server or in public; **production** — a real service on an internal server, a public service real users use, or real work data or personal data. A personal project is usually verification, but a public service that takes sign-ups is production |
+   | Use | Which of four uses it has. What it is used for decides, not who asked for it: **personal** — only the human and people close to them, for no job, organization or income; **free public** — made by an individual, anyone may use it, no income of any kind, and it handles only material anyone may see, such as a search of statutes or published regulations; **work** — any one of: its main use is getting an organization's work done; it takes in an organization's unpublished material; an organization ordered it, runs it or puts its name on it. It is work even when it is free and nobody asked for it, such as a budget calculator that reads an office's spreadsheet; **revenue** — it is sold, charges for use, shows advertising, takes donations, or is run for a business |
+   | Security level | Asked apart from the use: **verification** — only the human and a few people around them, no real work data or real personal data, not run as a service on an internal server or in public; **production** — a real service on an internal server, a public service real users use, or real work data or personal data. A personal project is usually verification. Free public use is always production: strangers use it. Say so instead of asking |
    | Security | Whether there are admin functions; which functions are critical — changing a password or e-mail, changing permissions, deleting, admin actions; whether files are uploaded or downloaded; whether an institution will test it for security weaknesses or audit it |
    | AI | Only when the product has an AI feature: what the AI does; its autonomy — drafts only, answers directly, or acts on the user's behalf; which actions need a person's approval; the harm when it is wrong; where the model runs — this PC, an outside service, or an institution's server; the cost limit |
-   | Public institution | Only when the use is work: step 7 |
+   | Public institution | Only when the use is work or free public: step 7 |
    | Code visibility | Whether the source code may be public on GitHub, or must stay private |
    | Outside services | Anything it sends to or receives from another system; any cost or message it can cause; what the user sees when the call fails or its result is unknown |
    | Errors and edges | Empty input, wrong input, too much input, no network; the same action twice or at once; dates and times — whose time zone; a step that fails halfway — what is kept and whether it can be run again |
@@ -119,13 +119,23 @@ without asking anyone.
    | Model answers | Only when the product answers with a model: how a right answer is judged, with example questions and expected answers |
    | Not wanted | What it must not do, and what can wait |
 
-   For a new project, Users, Where it runs, Commercial use, Security level and Code
+   For a new project, Users, Where it runs, Use, Security level and Code
    visibility are always settled unless the request already does so: after approval, `project-setup` chooses the
    project's archetype and its hosting from them, and cannot choose without them. Their
-   answers go under `## Users` and `## Constraints`. The Commercial use question gives the
-   three uses with their meanings as its choices, and says that a tool for the human's own
-   job is work, not personal: some free hosting forbids work use, and a project recorded
-   as personal may be placed on it.
+   answers go under `## Users` and `## Constraints`. The Use question gives the four uses
+   with their meanings and examples as its choices, opens with "누가 시켰는지가 아니라 무엇에
+   쓰이는지로 고르세요", and says that a tool for the human's own job is work, not personal:
+   some free hosting forbids work use, and a project recorded as personal or free public may
+   be placed on it. When the human is unsure, recommend work, the stricter one. Material that
+   is not published never goes into a free public project: name that when they choose it.
+   Say too: "나중에 기관이 이 앱을 가져가 기관 서버에 설치하면, 기관에 설치한 것만 업무용입니다.
+   밖에서 직접 운영하던 것은 계속 무료 공개용으로 둘 수 있습니다."
+   Before the first question, tell the human in a few plain sentences: this step decides what
+   to build and nothing is built yet; they answer with a letter or in their own words, and
+   "모르겠어요" is an answer too; the topics still to settle, by name; and that it ends with a
+   document they approve. Later, when a topic is settled, name the topics that are left.
+   Never promise a number of questions, and never leave out a question that matters to keep
+   the list short: a first-time user may need more of them.
 2. Ask one question at a time, from the open questions whose answer does not depend on
    another open one. Among those, ask first about data, sensitive personal data, and
    anything with an effect outside the product; then the rest. A question that depends on
@@ -145,6 +155,11 @@ without asking anyone.
    is given only when it rests on something stated — the code, the project rules, an earlier
    answer — and says what. A question only the human can know the answer to — who the users
    are, what they do today, what they want — gets choices but no suggestion.
+
+   A detail whose answer follows from an earlier one, or that has only one sensible answer —
+   an empty file counts as 0, cancelling a file choice changes nothing — is not a question.
+   Write it into `PRD.md`, and tell the human with the next question: "이렇게 정했습니다.
+   다르면 말씀해 주세요."
 3. Write each answer into `PRD.md` as soon as it is given, and remove the question. The
    session may end at any point.
 4. When the human cannot or will not answer, the item goes to `## Out of scope` marked
@@ -161,8 +176,8 @@ without asking anyone.
 6. A product with an AI feature has the AI row asked in full: a requirement about the AI
    cannot be planned without it. Each answer goes on the `AI:` line; an unanswered one follows
    step 4.
-7. **Public institution.** When the use is work, ask in turn, each with its choices and one
-   line on what each changes:
+7. **Public institution.** When the use is free public, ask only the first question below.
+   When the use is work, ask in turn, each with its choices and one line on what each changes:
    - "나중에 소속 공공기관의 정식 서버에 들일 수도 있나요?" — A. 예 B. 모름 C. 아니요. For A
      or B, write `institution adoption is possible`: the permission structure is left open and
      the records the institution's deliverables need are kept, at almost the same speed. A
@@ -189,7 +204,18 @@ without asking anyone.
      page views, sessions and views per page; if not, add it as a requirement. Write
      `Pilot started:` with today's date, and tell the human that from now the pilot log and
      the incident ledger (`incidents.md`) are kept automatically.
-9. Whenever the session stops before approval — the human pauses, the session is running
+9. **Change of use.** When the use changes, such as free public to revenue because
+   advertising is added, write the new use, go through step 7 if it now applies, and tell the
+   human that the hosting and any part whose licence depends on the use are decided again
+   before the next release.
+   When an institution installs a free public product on its own server, there are now two
+   services. The institution's one is work: it gets a repository of its own with its own
+   `PRD.md`; run discover there, record use work and `Security level: production`, and go
+   through step 8. The one the human runs outside does not have to stop or be deleted: it
+   stays free public, with its own `PRD.md`, as long as no unpublished material of the
+   institution goes into it. If the institution takes over the outside service itself, there
+   is one service, and it becomes work.
+10. Whenever the session stops before approval — the human pauses, the session is running
    out of room, or anything else — run skill `handoff` with
    `## Next`: `Continue discover: <the next open question>`.
 
@@ -204,9 +230,9 @@ without asking anyone.
    - `## Out of scope` is present, even if it holds only `none`.
    - No requirement names an archetype, framework, library or design.
    - For a new project, `## Users` and `## Constraints` say who uses it and whether they
-     share data, where it runs, whether it needs a network, its use — personal, work or
-     revenue — its security level, and whether its code may be public.
-   - When the use is work, step 7's first question is answered.
+     share data, where it runs, whether it needs a network, its use — personal, free
+     public, work or revenue — its security level, and whether its code may be public.
+   - When the use is work or free public, step 7's first question is answered.
    - When the product has an AI feature, the `AI:` line has every item.
    - `## Terms` is present, even if it holds only `none`.
 2. Commit it alone. `git diff --cached --name-only` must print nothing before you start; if
@@ -219,8 +245,8 @@ without asking anyone.
    "should be fine" — is answered by asking once whether that is approval.
 4. When they approve, record it with skill `handoff` §5, on the branch tasks will merge
    into, and set `## Next`:
-   - `Run project-setup to choose the archetype` when `CLAUDE.md` imports no archetype
-     rule and no `rules/<project>.md`, or when this version changed who uses it, where it
+   - `Run project-setup to choose the archetype` when `rules` in `.aigenenv/project.json` names
+     no archetype rule and no `rules/<project>.md`, or when this version changed who uses it, where it
      runs, its network need, its use, its code visibility or `institution adoption is
      possible`;
    - otherwise `Start orchestrate in a new session`.

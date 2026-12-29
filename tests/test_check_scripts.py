@@ -25,7 +25,7 @@ def repo(tmp_path):
 
 def git(repo, *arguments):
     author = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false"]
-    return subprocess.run(["git", "-C", repo, *author, *arguments], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", "-C", repo, *author, *arguments], capture_output=True, encoding="utf-8", check=True).stdout.strip()
 
 
 def commit(repo):
@@ -39,7 +39,7 @@ def write(repo, name, text):
 
 
 def run(repo, name, *arguments):
-    result = subprocess.run([sys.executable, repo / ".aigenenv" / "scripts" / name, *arguments], cwd=repo, capture_output=True, text=True, check=False)
+    result = subprocess.run([sys.executable, repo / ".aigenenv" / "scripts" / name, *arguments], cwd=repo, capture_output=True, encoding="utf-8", check=False)
     assert not result.stderr
     return result.returncode, result.stdout
 
@@ -81,6 +81,30 @@ def test_a_large_change_is_reported_but_passes(repo):
     code, text = scope(repo, "--scope", "src/app/a.py", "uv.lock")
     assert code == 0
     assert "LARGE: 499 " in text
+
+
+def test_new_files_count_before_they_are_added(repo):
+    write(repo, "src/app/new.py", "a = 1\n" * 500)
+    write(repo, "pnpm-lock.yaml", "x\n" * 5000)
+    (repo / "src/app/icon.png").write_bytes(b"\0\n" * 900)
+    before = scope(repo, "--scope", "src/app", "pnpm-lock.yaml")
+    assert "LARGE: 500 " in before[1]
+    git(repo, "add", "-A")
+    assert scope(repo, "--scope", "src/app", "pnpm-lock.yaml") == before
+
+
+# These import the app's own models, so they need its .venv. A released app has uv.lock already.
+READS_THE_APP = ("institution_docs.py", "institution_move.py", "institution_values.py")
+
+
+@pytest.mark.parametrize("name", [file.name for file in sorted(SCRIPTS.glob("*.py")) if file.name not in READS_THE_APP])
+def test_a_script_leaves_nothing_in_a_python_project(repo, name):
+    write(repo, "pyproject.toml", '[project]\nname = "app"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n')
+    commit(repo)
+    # What it answers does not matter here; uv would write uv.lock and .venv before the script starts.
+    subprocess.run(["uv", "run", f".aigenenv/scripts/{name}"], cwd=repo, capture_output=True, check=False)
+    left = [path for path in git(repo, "status", "--porcelain", "--ignored").splitlines() if "__pycache__" not in path]
+    assert left == []
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a right most Windows accounts do not have")
@@ -189,6 +213,13 @@ def test_outside_a_fence_the_check_says_so(repo):
     assert "can change .git/config" in output
     assert "cannot write in" in output  # this test has no worktrees folder
     assert not list(repo.rglob("aigenenv-probe-*")) + list(repo.parent.glob("aigenenv-probe-*"))
+
+
+def test_codex_checks_the_refused_site_by_itself(repo):
+    write(repo, ".aigenenv/project.json", '{"agent": "codex", "archetype": ""}')
+    output = run(repo, "check_fence.py")[1]
+    assert "example.com" not in output
+    assert run(repo, "check_fence.py", "--site")[1] in ("OK\n", "DIFF: a command can reach https://example.com\n")
 
 
 @pytest.mark.parametrize("value", ["990000-1234567", "010-0000-1234", "01000001234", "4242-4242-4242-4241"])
