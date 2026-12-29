@@ -85,17 +85,19 @@ def check_local(project: pc.Project, program: str, environment: dict[str, str]) 
     """The human's own OpenCode settings can name companies that a project's cannot take away. So OpenCode itself is asked, and without
     --standalone it would leave a server running that later starts would use.
     """
-    try:
-        listed = subprocess.run([program, "models", "--standalone"], cwd=project.repo, env=environment, stdin=subprocess.DEVNULL, capture_output=True,
-                                text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
-    except subprocess.TimeoutExpired:
-        raise pc.SetupError("OpenCode가 쓸 모델을 2분 안에 알려 주지 않아 시작하지 않았습니다. 창을 닫고 다시 열어 보세요.") from None
-    models = listed.stdout.split()
-    if f"ollama/{project.local}" not in models or not all(name.startswith("ollama/") for name in models):
-        raise pc.SetupError(
-            "OpenCode가 이 PC의 로컬 모델만 쓰는 상태가 아니어서 시작하지 않았습니다.\n"
-            f"내 OpenCode 설정에 다른 회사의 AI를 정한 줄(enabled_providers 등)이 있으면 지우세요: {pc.HOME / '.config' / 'opencode'}\n"
-            f"지금 보이는 모델: {', '.join(models[:5]) or listed.stderr.strip()[-300:] or '없음'}")
+    for _ in range(3):  # on a slow PC the list can come before the project's settings count
+        try:
+            listed = subprocess.run([program, "models", "--standalone"], cwd=project.repo, env={**environment, "AIGENENV_LISTS_MODELS": "1"},
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
+        except subprocess.TimeoutExpired:
+            raise pc.SetupError("OpenCode가 쓸 모델을 2분 안에 알려 주지 않아 시작하지 않았습니다. 창을 닫고 다시 열어 보세요.") from None
+        models = listed.stdout.split()
+        if f"ollama/{project.local}" in models and all(name.startswith("ollama/") for name in models):
+            return
+    raise pc.SetupError(
+        "OpenCode가 이 PC의 로컬 모델만 쓰는 상태가 아니어서 시작하지 않았습니다.\n"
+        f"내 OpenCode 설정에 다른 회사의 AI를 정한 줄(enabled_providers 등)이 있으면 지우세요: {pc.HOME / '.config' / 'opencode'}\n"
+        f"지금 보이는 모델: {', '.join(models[:5]) or listed.stderr.strip()[-300:] or '없음'}")
 
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:

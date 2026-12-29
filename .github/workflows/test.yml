@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/agents-check]
   pull_request:
 
 permissions: {}
