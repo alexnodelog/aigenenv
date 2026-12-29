@@ -36,11 +36,21 @@ def without(file: Path, ours: object, before: object) -> None:
     put(file, as_text(left) if left else "")
 
 
+def without_plugin(settings: dict) -> dict:
+    """Claude Code itself leaves empty tables, and Copilot the plugin's name with "false"."""
+    for table, name in (("enabledPlugins", PLUGIN), ("extraKnownMarketplaces", MARKET)):
+        settings.get(table, {}).pop(name, None)
+        if not settings.get(table, True):
+            del settings[table]
+    return settings
+
+
 def user_settings() -> None:
     for name, ours in read_json(pc.GIVEN).items():
         file = Path(name)
         if file.is_file():
-            without(file, ours, read_json(file.with_name(f"{file.name}.before-aigenenv")))
+            # The backup was made after our plugin came, so it may name that too.
+            without(file, ours, without_plugin(read_json(file.with_name(f"{file.name}.before-aigenenv"))))
 
 
 def codex_settings() -> None:
@@ -79,12 +89,8 @@ def plugin(agent: str) -> None:
     if program.is_file():
         for words in (["remove" if agent == "codex" else "uninstall", PLUGIN], ["marketplace", "remove", MARKET]):
             subprocess.run([str(program), "plugin", *words], env=environment, capture_output=True, timeout=120, check=False)
-    if agent != "codex":  # Claude Code leaves empty tables, and Copilot the plugin's name with "false"
-        left = read_json(file)
-        for table, name in (("enabledPlugins", PLUGIN), ("extraKnownMarketplaces", MARKET)):
-            left.get(table, {}).pop(name, None)
-            if not left.get(table, True):
-                del left[table]
+    if agent != "codex":
+        left = without_plugin(read_json(file))
         put(file, as_text(left) if left else "")
     if agent == "claude":
         shutil.rmtree(pc.HOME / ".claude/plugins/cache" / MARKET, ignore_errors=True)

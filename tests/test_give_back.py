@@ -123,6 +123,16 @@ def test_the_copies_of_the_skill_go(repo, tmp_path, monkeypatch, capsys):
     assert opencode.is_file() and "직접 고친 곳" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("agent", ["claude", "copilot"])
+def test_the_plugin_does_not_come_back_from_the_backup(repo, agent):
+    file = pc.HOME / FILES[agent]
+    file.parent.mkdir(parents=True)
+    file.write_text(json.dumps({"enabledPlugins": {"aigenenv@aigenenv": True}}), encoding="utf-8")
+    set_up(repo, agent)
+    assert give_back.main() == 0
+    assert everything_of_mine() == {}
+
+
 def test_the_plugin_goes_and_other_plugins_stay(repo):
     left = {"claude": {"enabledPlugins": {"aigenenv@aigenenv": True, "x@y": True}, "extraKnownMarketplaces": {"aigenenv": {}}},
             "copilot": {"enabledPlugins": {"aigenenv@aigenenv": False}, "extraKnownMarketplaces": {}}}
