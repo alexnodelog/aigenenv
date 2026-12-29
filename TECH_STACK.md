@@ -736,18 +736,19 @@ on macOS and Linux. On Windows, `pnpm expo run:android` is the local build.
 2. **Google Play** — one-time developer registration fee, AAB built by CI. A personal
    account created after 13 November 2023 must run a closed test with at least 12 testers
    opted in for 14 continuous days before it can apply for production access. An
-   organization account is exempt but needs a D-U-N-S number. Play App Signing uses the
-   key Google generates — the default most new apps take — so a Play build cannot update
-   a GitHub APK. Testers move to Play's internal testing track; anyone on a GitHub APK
-   exports their data and reinstalls from Play once. Handing Play the project's own key
-   instead is for apps that keep shipping outside Play as well.
+   organization account is exempt but needs a D-U-N-S number. An app made by or for a
+   government agency must use an organization account. Play App Signing uses the key Google
+   generates — the default most new apps take — so a Play build cannot update a GitHub APK.
+   Testers move to Play's internal testing track; anyone on a GitHub APK exports their data
+   and reinstalls from Play once. Handing Play the project's own key instead is for apps
+   that keep shipping outside Play as well.
 3. **iOS** — deferred. Requires a yearly Apple Developer membership and either a Mac or EAS
    cloud build, so choosing it reopens the EAS question above.
 
 **Android developer verification.** Google is extending to every country in 2027 a
 requirement that apps installed on certified Android devices, sideloaded APKs included,
 come from a verified developer who has registered the app's package name and signing key.
-A free limited-distribution account covers up to 20 devices without government ID.
+A free limited-distribution account covers up to 50 devices without government ID.
 Installing over ADB during development is not affected. The package name and the signing
 key are therefore permanent: an app distributed outside Play cannot ship an update once
 its key is lost.
@@ -1723,7 +1724,7 @@ host account is needed.
 | Expo Go app | Phone — optional | Fast iteration convenience. Requires signing in to an Expo account, and the phone and the PC on the same reachable network |
 | Expo account, EAS CLI | Account — only with an EAS alternative (§5.7) | Free plan excludes commercial projects |
 | Google Play developer account | Account — one-time fee | Only at store release. New personal accounts face the 12-tester rule (§5.7) |
-| Android developer verification | Account — distributing outside Play, from 2027 | Free limited-distribution account up to 20 devices |
+| Android developer verification | Account — distributing outside Play, from 2027 | Free limited-distribution account up to 50 devices |
 | macOS + Xcode + Apple Developer membership | System + Account — deferred | iOS only. App Store submission requires the paid membership |
 
 **Why the local toolchain is required rather than optional.** `pnpm expo run:android` runs

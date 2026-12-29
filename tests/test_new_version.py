@@ -84,6 +84,14 @@ def test_offline(aigenenv, capsys):
     assert "확인하지 못했습니다" in capsys.readouterr().out
 
 
+def test_what_the_menu_says(aigenenv):
+    assert new_version.status() == "AIGenEnv는 최신 판입니다(v0.1.0)."
+    release(aigenenv[0])
+    assert "v0.10.0 (지금 v0.1.0)" in new_version.status()
+    g(aigenenv[1], "remote", "set-url", "origin", "/nowhere")
+    assert "확인하지 못했습니다" in new_version.status()
+
+
 def test_a_project_tells_of_a_version_once(aigenenv, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(new_version, "REMINDED", tmp_path / "home/new-version.json")
     asked = []

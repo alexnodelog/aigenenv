@@ -435,4 +435,5 @@ Upgrade flow (rule §6), from the second release on:
    pushing.
 4. After it is published: skill `ci-setup` §10.
 5. Store release: the human uploads the AAB to Google Play. A new personal Play account
-   first runs the closed test the account requires.
+   first runs the closed test the account requires. An app made by or for a government
+   agency needs an organization account instead.

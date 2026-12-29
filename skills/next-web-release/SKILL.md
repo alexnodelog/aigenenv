@@ -403,10 +403,11 @@ The human does steps 1–5 in the Vercel dashboard; the agent then checks what i
    - Something differs:
      - **Container:** end without calling the hook, and say that the release needs §7.
      - **Vercel:** `pnpm exec vercel deploy --prod --skip-domain --yes`, so the new
-       deployment does not serve. Write its URL to the job summary. Confirm that the
-       production `/api/health` still reports the previous version; if it reports the new
-       one, fail and say so — the new code is serving on the old schema. End, and say that
-       the release needs §7.
+       deployment does not serve on the production domain. The generated
+       `<project>-<scope>.vercel.app` address can already show it; never give that address
+       to users. Write its URL to the job summary. Confirm that the production `/api/health`
+       still reports the previous version; if it reports the new one, fail and say so — the
+       new code is serving on the old schema. End, and say that the release needs §7.
 
 ## 7. Deploy carrying a migration (rule §4.3, §5.4)
 
@@ -525,7 +526,9 @@ redeploy.
 
 1. Check whether `drizzle/` changed between the previous tag and the deployed one.
 2. No change — **Container:** deploy the previous tag's commit as in §7 step 6.
-   **Vercel:** Deployments → the previous tag's production deployment → Promote.
+   **Vercel:** Instant Rollback, which on Hobby reaches only the deployment before the
+   current one. Afterwards a new production deployment does not take the domain by itself:
+   at the next release the human promotes it, which also ends the rollback.
 3. Changed: do not go back yet; the old code expects the old schema. Decide with the
    human: fix forward with a new migration, or restore the pre-deploy dump and then return
    to the previous tag. Restoring discards every write since the dump. Before choosing it,

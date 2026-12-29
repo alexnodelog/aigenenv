@@ -303,8 +303,11 @@ On a project site every path above starts with `/<repo>/`.
 1. Create a free Cloudflare account. Copy the account ID into `wrangler.jsonc`; it is an
    identifier, not a secret.
 2. Create a custom API token: permission **Account → Workers Scripts → Edit**, account
-   resources limited to this one account. Do not use the "Edit Cloudflare Workers"
-   template: it grants more than an assets-only deploy needs.
+   resources limited to this one account. Where the list shows only the newer Workers roles,
+   use **Workers → Admin** for the first deploy, which creates the Worker, then replace the
+   token with an **Editor** one. Do not limit the token to specified Workers: wrangler can
+   fail with code 10000. Do not use the "Edit Cloudflare Workers" template: it grants more
+   than an assets-only deploy needs.
 3. Add `CLOUDFLARE_API_TOKEN` as a GitHub Actions secret. It is the only secret. List it in
    `.env.example` with a placeholder.
 4. Do not connect the repository to Cloudflare's Git builds.

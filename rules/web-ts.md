@@ -419,9 +419,9 @@ It uses a fresh database and test placeholders for every secret. Timeouts: healt
     that `/api/health` still reports the previous version, and stops. The human pauses the
     project, takes the backup, runs the migration, promotes that deployment, and resumes
     the project (§4.3).
-- Rollback returns to the previous tag — container hosts: redeploy it; Vercel: promote its
-  deployment — and only when nothing under `drizzle/` changed since it; otherwise the
-  human decides first (`GLOBAL_RULES.md` §12).
+- Rollback returns to the previous tag — container hosts: redeploy it; Vercel: Instant
+  Rollback to its deployment — and only when nothing under `drizzle/` changed since it;
+  otherwise the human decides first (`GLOBAL_RULES.md` §12).
 - `README.md` tells users the first visit after idle may take about a minute (container
   hosts) or a few seconds while the database wakes (Vercel).
 
