@@ -130,24 +130,23 @@ def change_place() -> None:
         print(f"바꿨습니다. 이제 {repos[chosen].name} 아이콘을 누르면 {list(PLACES.values())[place]}에서 열립니다.")
 
 
-def change_local() -> None:
+def change_local() -> bool:
     repos = [repo for repo in projects() if load_project(repo).isolated and load_project(repo).agent in local_model.AGENTS]
     if not repos:
         names = ", ".join(HOSTS[name].NAME for name in local_model.AGENTS)
         print(f"\n로컬 전용으로 쓸 수 있는 프로젝트가 없습니다. 전체 설치에서 {names}로 만든 프로젝트만 됩니다.")
-        return
+        return False
     now = [load_project(repo).local for repo in repos]
     chosen = choose(WHICH, [f"{repo.name} (지금 {f'로컬 전용: {local}' if local else '회사의 AI'})" for repo, local in zip(repos, now, strict=True)])
     if chosen is None:
-        return
+        return False
     models = local_model.models()
     if not models and not now[chosen]:
         print("\nOllama가 켜져 있지 않거나 받아 둔 모델이 없습니다. 매뉴얼 11을 보고 Ollama와 모델을 먼저 준비하세요.")
-        return
+        return False
     print(f"\n{ABOUT_LOCAL}")
     answer = choose("어느 AI를 쓸까요?", [COMPANY.removesuffix(" (기본)"), *(f"로컬 전용: {model}" for model in models)])
-    if answer is not None:
-        run(parse([str(repos[chosen]), "--local-only", ["off", *models][answer]]))
+    return answer is not None and run(parse([str(repos[chosen]), "--local-only", ["off", *models][answer]]))
 
 
 def try_app() -> None:
