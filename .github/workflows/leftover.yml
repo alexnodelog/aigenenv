@@ -1,0 +1,51 @@
+name: leftover
+on:
+  push:
+    branches: [claude/onoff-test]
+    paths: [".github/workflows/leftover.yml"]
+permissions: {}
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: ubuntu-24.04, script: linux.sh }, { os: macos-15-intel, script: macos.sh }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - shell: bash
+        run: |
+          list() { { find "$HOME" /etc /opt /usr/local /Applications -maxdepth 7 \( -path "$HOME/work" -o -path "$HOME/projects" -o -path "$HOME/Library/Caches" -o -path /opt/hostedtoolcache -o -path /opt/homebrew -o -path /usr/local/lib -o -path /usr/local/Cellar \) -prune -o -type f -print; } 2>/dev/null | sort; }
+          touch /tmp/start; list >/tmp/before
+          curl -fsSL https://raw.githubusercontent.com/alexnodelog/aigenenv/v0.1.0/install/${{ matrix.script }} >/tmp/i.sh
+          a="--scope projects --agents claude,opencode,codex,copilot,antigravity --yes"
+          bash /tmp/i.sh $a >/tmp/out 2>&1; tail -30 /tmp/out
+          export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH" UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python
+          uv run --no-project ~/projects/AIGenEnv/hosts/set_up_project.py ~/projects/one --agent claude --yes | tail -3
+          list >/tmp/installed
+          bash /tmp/i.sh --uninstall --yes | tail -12
+          list >/tmp/after
+          echo "=== LEFT"; comm -13 /tmp/before /tmp/after | sed "s|$HOME|~|" | awk -F/ '{k=$1; for(i=2;i<=NF&&i<=6;i++)k=k"/"$i; n[k]++} END{for(k in n)print n[k], k}' | sort -k2 | head -150
+          echo "=== CHANGED"; comm -12 /tmp/before /tmp/after | tr '\n' '\0' | xargs -0 -I{} find {} -newer /tmp/start 2>/dev/null | head -40
+          echo "=== TEXT"; for f in ~/.claude/settings.json ~/.claude/plugins/*.json ~/.codex/config.toml ~/.copilot/*.json ~/.bashrc ~/.zshrc ~/.profile ~/.zprofile ~/.bash_profile; do [ -f $f ] && echo "--- $f" && grep -n "" $f | tail -25; done
+          ls -la /tmp | grep -i aigen; exit 0
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - shell: powershell
+        run: |
+          function List { Get-ChildItem $HOME, $env:ProgramData, $env:ProgramFiles -Recurse -Depth 6 -Force -File -ErrorAction SilentlyContinue | ForEach-Object FullName | Where-Object { $_ -notmatch 'Microsoft\\|Package Cache|chocolatey|\\Temp\\|\\Git\\|Python|Docker|Amazon|\\R\\|Android' } }
+          function Variables { 'Machine', 'User' | ForEach-Object { $t = $_; $v = [Environment]::GetEnvironmentVariables($t); $v.Keys | ForEach-Object { "$t $_=$($v[$_])" } } }
+          $before = @(List); $vb = @(Variables); $users = @(Get-LocalUser | ForEach-Object Name)
+          $i = [scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/alexnodelog/aigenenv/v0.1.0/install/windows.ps1))
+          & $i -Scope projects -Agents claude, opencode -Yes -AllowAdministrator | Out-Host
+          $env:UV_PYTHON_INSTALL_DIR = "$env:ProgramFiles\AIGenEnv\python"
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          uv run --no-project C:\projects\AIGenEnv\hosts\set_up_project.py C:\projects\one --agent claude --yes | Select-Object -Last 3
+          & $i -Uninstall -Yes -AllowAdministrator | Out-Host
+          '=== LEFT'; $after = @(List); Compare-Object $before $after | Where-Object SideIndicator -eq '=>' | ForEach-Object { ($_.InputObject.Split('\') | Select-Object -First 8) -join '\' } | Group-Object | ForEach-Object { "$($_.Count) $($_.Name)" } | Select-Object -First 150
+          '=== VARIABLES'; Compare-Object $vb @(Variables) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }
+          '=== USERS'; Compare-Object $users @(Get-LocalUser | ForEach-Object Name) | Out-String
+          '=== FIREWALL'; Get-NetFirewallRule | Where-Object DisplayName -match 'srt|sandbox|aigenenv' | ForEach-Object DisplayName
+          '=== TEXT'; Get-ChildItem "$HOME\.claude\*.json", "$HOME\.claude\plugins\*.json" -ErrorAction SilentlyContinue | ForEach-Object { "--- $_"; Get-Content $_ | Select-Object -Last 25 }
+          exit 0
