@@ -30,19 +30,24 @@ def number(tag: str) -> tuple[int, ...]:
     return tuple(map(int, VERSION.match(tag).groups()))
 
 
+def versions(seconds: int) -> tuple[str, str] | None:
+    """The version here and the newest one, each empty when there is none. None: GitHub not reached."""
+    here = git("describe", "--tags", "--abbrev=0", "--match", "v*") or ""
+    listed = git("ls-remote", "--tags", "--refs", "origin", "v*", seconds=seconds)
+    if listed is None:
+        return None
+    tags = [tag for line in listed.splitlines() if VERSION.match(tag := line.rpartition("/")[2])]
+    return here if VERSION.match(here) else "", max(tags, key=number, default="")
+
+
 def newer_version(quiet: bool = False) -> tuple[str, str] | None:
     """The version here and the newest one, when they differ. None: up to date, no release yet, or GitHub not reached."""
-    here = git("describe", "--tags", "--abbrev=0", "--match", "v*")
-    listed = git("ls-remote", "--tags", "--refs", "origin", "v*", seconds=5 if quiet else 20)
-    if listed is None:
+    found = versions(seconds=5 if quiet else 20)
+    if found is None:
         if not quiet:
             print("새 AIGenEnv 판이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 판으로 계속합니다.")
         return None
-    tags = [tag for line in listed.splitlines() if VERSION.match(tag := line.rpartition("/")[2])]
-    if not here or not VERSION.match(here) or not tags:
-        return None
-    newest = max(tags, key=number)
-    return (here, newest) if number(newest) > number(here) else None
+    return found if all(found) and number(found[1]) > number(found[0]) else None
 
 
 def changes_for(project_files: list[str], here: str, newest: str) -> list[list[str]]:
@@ -69,6 +74,19 @@ def news() -> str:
     """One sentence when there is a newer version. Empty otherwise, also without a network."""
     found = newer_version(quiet=True)
     return f"새 AIGenEnv 판이 있습니다: {found[1]} (지금 {found[0]})" if found else ""
+
+
+def status() -> str:
+    """What the menu says of the version when it opens."""
+    found = versions(seconds=5)
+    if found is None:
+        return "새 AIGenEnv 판이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 판을 그대로 쓰시면 됩니다."
+    here, newest = found
+    if not here or not newest:
+        return ""
+    if number(newest) > number(here):
+        return f'새 AIGenEnv 판이 있습니다: {newest} (지금 {here}). 받으려면 "새 AIGenEnv 판 받기"를 고르세요.'
+    return f"AIGenEnv는 최신 판입니다({here})."
 
 
 def remind() -> None:

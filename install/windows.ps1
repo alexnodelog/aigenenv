@@ -209,10 +209,8 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
     Write-Host '알아 둘 것' -ForegroundColor Yellow
     $places = @{ claude = '.claude'; opencode = '.config\opencode'; codex = '.codex'; copilot = '.copilot'; antigravity = '.gemini' }
     # Copilot inside VS Code leaves no sign that can be read here.
-    foreach ($agent in $Chosen) {
-        $place = Join-Path $env:USERPROFILE $places[$agent]
-        if (-not (Test-Path $Record) -and (Test-Path $place)) { Write-Host "- $($AgentNames[$agent]): 이 PC에서 이미 쓰던 흔적이 있습니다($place). 아래 제한이 지금 쓰는 방식에도 적용됩니다." }
-    }
+    $used = @($Chosen | Where-Object { -not (Test-Path $Record) -and (Test-Path (Join-Path $env:USERPROFILE $places[$_])) } | ForEach-Object { $AgentNames[$_] })
+    if ($used) { Write-Host "- 이 PC에서 이미 쓰던 흔적이 있습니다: $($used -join ', '). 아래 제한이 지금 쓰는 방식에도 적용됩니다." }
     if ('claude' -in $Chosen) { Write-Host '- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다.' }
     if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code에서는 확장을 설치하면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다(매뉴얼 03).' }
     if ('codex' -in $Chosen) { Write-Host '- Codex: 전체 접근 방식을 쓸 수 없습니다.' }

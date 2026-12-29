@@ -337,8 +337,8 @@ A project gets a copy of only the rules, skills and check programs its app needs
 **Getting a new version.** When there is a new version, you are told when you open an icon. To take it, open the AIGenEnv icon on your desktop and choose `새 AIGenEnv 판 받기` (get the new AIGenEnv version). It first shows what will change, and changes nothing without asking. You can also keep using the version you have.
 
 **Manuals.** On GitHub, opening one shows its code instead of the page. After installing, open the files by double-clicking them in the `manuals` folder of AIGenEnv.
-Available now, in Korean: 00 getting started, 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm and Node.js, 06 build tools, 08 Docker and Podman, 09 PostgreSQL, 10 age (locking backups), 12 deployment services, 14 hand-over to an institution and its documents.
-Not written yet: 07 Android tools, 11 local model app, 13 cleanup and removal, and the user guide.
+Available now, in Korean: 00 getting started, 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm and Node.js, 06 build tools, 08 Docker and Podman, 09 PostgreSQL, 10 age (locking backups), 11 using local models, 12 deployment services, 14 hand-over to an institution and its documents.
+Not written yet: 07 Android tools, 13 cleanup and removal, and the user guide.
 
 ## Light install (no protection for your PC)
 
