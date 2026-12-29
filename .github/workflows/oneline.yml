@@ -1,0 +1,41 @@
+name: oneline
+on:
+  push:
+    branches: [claude/onoff-test]
+    paths: [".github/workflows/oneline.yml"]
+permissions: {}
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ os: ubuntu-24.04, script: linux.sh }, { os: macos-15, script: macos.sh }, { os: macos-15-intel, script: macos.sh }] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - shell: bash
+        run: |
+          [ ! -x /Library/Developer/CommandLineTools/usr/bin/xcrun ] || sudo xcode-select --switch /Library/Developer/CommandLineTools
+          # The README's line, answered as a person does: 1 (AIGenEnv only), 1,2 (Claude Code, OpenCode), y.
+          printf '1\n1,2\ny\n' | bash -c "$(curl -fsSL https://raw.githubusercontent.com/alexnodelog/aigenenv/v0.1.0/install/${{ matrix.script }})"
+          echo "exit $?"
+          failed=0; check() { local n="$1"; shift; if "$@"; then echo "- OK $n"; else echo "- FAIL $n"; failed=1; fi; }
+          log="$(ls "$HOME"/.aigenenv/install-*.log)"
+          check "nothing failed" bash -c "! grep ': 실패' '$log'"
+          check "AIGenEnv is v0.1.0" test "$(git -C "$HOME/projects/AIGenEnv" describe --tags)" = v0.1.0
+          export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH"
+          for n in claude opencode uv gh; do check $n $n --version; done
+          check "icon" test -n "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
+          exit $failed
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - shell: powershell
+        run: |
+          & ([scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/alexnodelog/aigenenv/v0.1.0/install/windows.ps1))) -Scope projects -Agents claude, opencode -Yes -AllowAdministrator
+          $log = Get-ChildItem "$HOME\.aigenenv\install-*.log" | Select-Object -Last 1
+          Get-Content $log.FullName -Encoding UTF8
+          $tag = git -c safe.directory=* -C C:\projects\AIGenEnv describe --tags
+          $icon = @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter *AIGenEnv*).Count
+          "tag=$tag icon=$icon"
+          if ($tag -ne 'v0.1.0' -or $icon -lt 1 -or (Select-String -Path $log.FullName -Pattern ': 실패' -Encoding UTF8)) { exit 1 }
