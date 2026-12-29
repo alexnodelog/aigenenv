@@ -214,6 +214,7 @@ closing the coding agent:
 | Another coding agent | `--agent <name>` |
 | The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
 | To prepare the finished app for an institution, with no `rules/module-institution.md` yet | `--modules <every module in .aigenenv/project.json>,institution`: the option replaces the list. After it they open the project and say "기관 도입 준비" again |
+| Only a model on this PC, so that nothing of the project goes to an AI company | not this line: the "AIGenEnv" desktop icon, `로컬 전용 켜고 끄기`, which also goes back. Full install only, not with Antigravity, and Ollama has to run with a model in it (manual 11) |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that nothing of AIGenEnv then protects the PC, and approvals are the agent's own |
 

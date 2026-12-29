@@ -12,11 +12,12 @@ import sys
 from pathlib import Path
 
 import fence
+import local_model
 import new_version
 import pc
 import shortcut
 import start
-from set_up_project import HOSTS, PLACES, load_project, parse, run, used_from_aigenenv
+from set_up_project import ABOUT_LOCAL, COMPANY, HOSTS, PLACES, load_project, parse, run, used_from_aigenenv
 from set_up_project import change_place as open_in
 
 WHICH = "어느 프로젝트인가요?"
@@ -129,6 +130,26 @@ def change_place() -> None:
         print(f"바꿨습니다. 이제 {repos[chosen].name} 아이콘을 누르면 {list(PLACES.values())[place]}에서 열립니다.")
 
 
+def change_local() -> None:
+    repos = [repo for repo in projects() if load_project(repo).isolated and load_project(repo).agent in local_model.AGENTS]
+    if not repos:
+        names = ", ".join(HOSTS[name].NAME for name in local_model.AGENTS)
+        print(f"\n로컬 전용으로 쓸 수 있는 프로젝트가 없습니다. 전체 설치에서 {names}로 만든 프로젝트만 됩니다.")
+        return
+    now = [load_project(repo).local for repo in repos]
+    chosen = choose(WHICH, [f"{repo.name} (지금 {f'로컬 전용: {local}' if local else '회사의 AI'})" for repo, local in zip(repos, now, strict=True)])
+    if chosen is None:
+        return
+    models = local_model.models()
+    if not models and not now[chosen]:
+        print("\nOllama가 켜져 있지 않거나 받아 둔 모델이 없습니다. 매뉴얼 11을 보고 Ollama와 모델을 먼저 준비하세요.")
+        return
+    print(f"\n{ABOUT_LOCAL}")
+    answer = choose("어느 AI를 쓸까요?", [COMPANY.removesuffix(" (기본)"), *(f"로컬 전용: {model}" for model in models)])
+    if answer is not None:
+        run(parse([str(repos[chosen]), "--local-only", ["off", *models][answer]]))
+
+
 def try_app() -> None:
     """Starts an app that the coding agent has made ready to try (skill try-it), in this window."""
     copies = [(repo, copy.parent) for repo in projects() for copy in sorted(repo.with_name(f"{repo.name}.worktrees").glob("try-*/.try-it"))]
@@ -194,6 +215,7 @@ WORK = {
     "코딩 에이전트나 도구 더 설치하기": install_more,
     "새 AIGenEnv 판 받기": update,
     "만든 앱 써 보기": try_app,
+    "로컬 전용 켜고 끄기": change_local,
 }
 
 

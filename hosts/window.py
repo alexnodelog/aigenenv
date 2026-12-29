@@ -84,6 +84,8 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         project = load_project(Path(arguments[0]).resolve())
+        if project.local:
+            raise pc.SetupError("로컬 전용 프로젝트는 VS Code의 채팅 칸에서 열지 않습니다. 바탕 화면의 프로젝트 아이콘으로 여세요.")
         own: dict[str, str] = {}
         options = [str(project.repo)]
         if project.agent in SETTINGS and project.isolated:

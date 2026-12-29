@@ -944,6 +944,14 @@ and every project on the PC in line.
   that gives VS Code a settings folder of its own (`--user-data-dir`), the start command's environment, and the
   fence in VS Code's words. In that window VS Code's `Local`, Claude and Codex modes are off.
   For the other agents it opens VS Code as usual.
+- Local only (`--local-only <model>`, remembered on this PC, off unless the human chooses it): OpenCode, Copilot, Codex
+  and Claude Code use one model of Ollama's on this PC. `hosts/local_model.py` holds the address and the checks; each
+  host turns off its agent's web tools, usage data, plugin lists and update checks. Full install only: without the fence
+  a command reaches any site. The start command refuses when Ollama or the model is missing, and when OpenCode still
+  lists a company's model, because the human's own OpenCode settings win over a project's in that. Copilot and Codex take
+  a provider only from the start command, so such a project never opens in VS Code's panels. What stays: the package
+  sites of the fence, a push to GitHub, MCP servers and plugins the human added, and one download of a public
+  announcement file by Codex's window. Antigravity has no official way to use another model.
 - The hook of the first choice is one program, `hosts/only_projects/only-projects.mjs`: it looks for
   `.aigenenv/project.json` in the folder or above it. Claude Code, Codex and Copilot run it from
   settings only an administrator can change, OpenCode from a PC-wide plugin folder. Antigravity has no such place,

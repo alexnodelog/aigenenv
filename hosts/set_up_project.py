@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import fence
+import local_model
 import new_version
 import pc
 import shortcut
@@ -84,7 +85,7 @@ def load_project(repo: Path) -> pc.Project:
     project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
     here = read_json(project.private / "here.json")
     return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule,
-                      here.get("isolated", True), here.get("place", "terminal"))
+                      here.get("isolated", True), here.get("place", "terminal"), here.get("local", ""))
 
 
 def check_folder(repo: Path) -> None:
@@ -134,9 +135,49 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
     known = record and (project.private / "here.json").is_file()
+    local = arguments.local_only or (load_project(repo).local if known else "" if arguments.yes else ask_local(project))
+    if local and local != "off":
+        project = replace(project, local=local)
+        check_local(project, arguments)
+        return project, record.get("agent", "")
     place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
     project = replace(project, place=place)
     return project, record.get("agent", "")
+
+
+def check_local(project: pc.Project, arguments: argparse.Namespace) -> None:
+    if project.agent not in local_model.AGENTS:
+        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 로컬 전용을 쓸 수 없습니다. 로컬 모델에 연결하는 공식 방법이 없습니다.\n"
+                            "다른 코딩 에이전트를 고르거나, 바탕 화면의 AIGenEnv에서 \"로컬 전용 켜고 끄기\"로 먼저 끄세요.")
+    if not project.isolated:
+        raise pc.SetupError("로컬 전용은 전체 설치에서만 됩니다. 격리가 없으면 명령이 어느 사이트에나 접속할 수 있습니다.")
+    if arguments.place == "vscode":
+        raise pc.SetupError(NOT_IN_VSCODE)
+    if arguments.local_only:
+        local_model.check(project.local)
+
+
+NOT_IN_VSCODE = "로컬 전용 프로젝트는 에이전트 화면에서만 엽니다. VS Code의 채팅 칸에는 로컬 전용 설정이 모두 전해지지 않습니다."
+COMPANY = "평소처럼 회사의 AI (기본)"
+ABOUT_LOCAL = ("로컬 전용은 내가 입력한 글과 코드를 이 PC 안의 모델에만 보내고, AI의 웹 검색과 웹 열기를 끕니다.\n"
+               "답의 질은 회사의 AI보다 낮고, 에이전트 화면에서만 열립니다.")
+
+
+def ask_local(project: pc.Project) -> str:
+    """Asked only where it can work: most people have no Ollama and need not hear of it."""
+    models = local_model.models() if project.isolated and project.agent in local_model.AGENTS else []
+    if not models:
+        return ""
+    print(f"\n이 PC에 로컬 모델(Ollama)이 있습니다. 이 프로젝트에서 어느 AI를 쓸까요? 나중에 바꿀 수 있습니다.\n{ABOUT_LOCAL}")
+    print(f"  1. {COMPANY}")
+    for number, model in enumerate(models, 2):
+        print(f"  {number}. 로컬 전용: {model}")
+    while True:
+        answer = input("번호 (그냥 Enter: 1): ").strip()
+        if answer in ("", "1"):
+            return ""
+        if answer.isascii() and answer.isdigit() and 2 <= int(answer) <= len(models) + 1:
+            return models[int(answer) - 2]
 
 
 def ask_place() -> str:
@@ -152,6 +193,8 @@ def ask_place() -> str:
 def change_place(repo: Path, place: str) -> Path:
     """Makes the project's icon open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
+    if project.local and place == "vscode":
+        raise pc.SetupError(f"{NOT_IN_VSCODE} 먼저 로컬 전용을 끄세요.")
     write_file(project.private / "here.json", here(project))
     return shortcut.make(project)
 
@@ -236,8 +279,11 @@ def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
         files |= {f"{host.SKILLS}/project-setup/{file.name}": file.read_text(encoding="utf-8")
                   for file in sorted((pc.AIGENENV / "skills" / "project-setup").glob("*.md"))}
     if host.MODEL_PER_FILE:
+        models = read_tiers(tiers)
+        if project.local:  # every tier runs on the session's model; the human's table stays for later
+            models = dict.fromkeys(models, "")
         for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
-            for definition in per_tier(read_definition(source), read_tiers(tiers)):
+            for definition in per_tier(read_definition(source), models):
                 name, text = host.agent_file(definition, project)
                 files[name] = text
     return files
@@ -359,7 +405,7 @@ def merge(own: object, ours: object) -> object:
 
 def here(project: pc.Project) -> str:
     """What only this PC knows of the project."""
-    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
+    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place, **({"local": project.local} if project.local else {})})
 
 
 def settings_made(project: pc.Project) -> str:
@@ -419,6 +465,8 @@ class Plan:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
         print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
+        if project.local:
+            print(f"답하는 AI: 이 PC의 로컬 모델 {project.local} (로컬 전용)")
         print(f"아이콘이 여는 곳: {PLACES[project.place]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
@@ -548,6 +596,7 @@ def run(arguments: argparse.Namespace) -> bool:
     project, previous = choose(arguments, repo)
     if not arguments.yes:
         new_version.offer(used_from_aigenenv(project))
+    was_local = previous and load_project(repo).local
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -574,6 +623,10 @@ def run(arguments: argparse.Namespace) -> bool:
         if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
             print(f"메뉴: {shortcut.make_menu()}")
     print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
+    if project.local:
+        print("로컬 전용은 이 아이콘으로 열 때만 지켜집니다. 에이전트의 이름을 직접 치거나 VS Code의 채팅 칸에서 열면 회사의 AI가 답할 수 있습니다.")
+    elif was_local:
+        print("로컬 전용을 껐습니다. 앞에서 하던 대화를 이어서 열면 그 내용이 회사의 AI로 나가니, 새 대화로 시작하세요.")
     if project.place == "vscode":
         print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
     return True
@@ -589,6 +642,7 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
     parser.add_argument("--not-isolated", action="store_true", help="only the rules and skills: approvals and limits are the coding agent's own")
     parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
+    parser.add_argument("--local-only", metavar="MODEL", help="use only this model of Ollama's on this PC; off goes back to the company's")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
     return parser.parse_args(arguments)

@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import local_model
 import pc
 from definitions import Definition, frontmatter
 
@@ -123,6 +124,13 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     command += [f"--deny-tool=write({path})" for path in pc.as_patterns(pc.own_paths(project))]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
+    if project.local:
+        environment |= {
+            "COPILOT_OFFLINE": "true",  # no sign-in, no web tools, no usage data, no look for updates
+            "COPILOT_PROVIDER_TYPE": "openai", "COPILOT_PROVIDER_BASE_URL": f"{local_model.ADDRESS}/v1", "COPILOT_PROVIDER_WIRE_API": "responses",
+            "COPILOT_MODEL": project.local, "COPILOT_PROVIDER_MAX_PROMPT_TOKENS": str(local_model.CONTEXT - local_model.OUTPUT),
+            "COPILOT_PROVIDER_MAX_OUTPUT_TOKENS": str(local_model.OUTPUT),
+        }
     if pc.only_projects() and not fenced(project):
         raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
     if not pc.only_projects():

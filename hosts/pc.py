@@ -83,6 +83,7 @@ class Project:
     own_rule: str = ""
     isolated: bool = True
     place: str = "terminal"  # where the desktop icon opens it: terminal or vscode
+    local: str = ""  # local only: the name of the one model it uses, of Ollama's on this PC
 
     @property
     def worktrees(self) -> Path:

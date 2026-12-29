@@ -12,6 +12,7 @@ from pathlib import Path
 
 import changed
 import fence
+import local_model
 import new_version
 import pc
 from set_up_project import HOSTS, as_text, load_project
@@ -80,6 +81,13 @@ def try_wrapper(project: pc.Project) -> None:
     raise pc.SetupError(f"격리 시험이 실패했습니다.\n{result.stderr.strip()}")
 
 
+def full_environment(project: pc.Project, own: dict[str, str]) -> dict[str, str]:
+    environment = {**os.environ, **pc.start_environment(project), **own}
+    folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]
+    environment["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
+    return environment
+
+
 def main(arguments: list[str]) -> int:
     if not arguments:
         print(__doc__)
@@ -89,22 +97,33 @@ def main(arguments: list[str]) -> int:
         if project.isolated:
             say("격리가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
         check(project)
+        if project.local:
+            local_model.check(project.local)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])
+        if project.local:
+            say(f"로컬 전용입니다. 이 PC의 {project.local} 모델을 켜고 있습니다. 몇 분 걸릴 수 있습니다.")
+            length = local_model.load(project.local)
+            own |= local_model.environment()
+        environment = full_environment(project, own)
+        if project.local and project.agent == "opencode":
+            HOSTS["opencode"].check_local(project, program, environment)
     except pc.SetupError as error:
         print(f"오류: {error}", file=sys.stderr)
         if sys.stdin.isatty():
             input("Enter를 누르면 닫힙니다.")
         return 1
     if sys.stdin.isatty():
-        new_version.remind()
+        if not project.local:  # it looks on GitHub
+            new_version.remind()
+        elif 0 < length < local_model.FEWEST:
+            print(f"\n주의: Ollama가 한 번에 {length:,}토큰만 읽습니다. 룰과 내 지시의 앞부분이 잘려 AI가 엉뚱한 답을 합니다."
+                  f"\nOllama 설정에서 Context length를 64k로 늘린 뒤 다시 여세요(매뉴얼 11의 3절).")
+            input("이대로 열려면 Enter를 누르세요.")
         changed.ask(project)
     if project.agent == "codex" and (notice := HOSTS["codex"].notice(project)):
         say(notice)
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
-    environment = {**os.environ, **pc.start_environment(project), **own}
-    folders = [pc.PROGRAMS / "bin", pc.AGENT_PROGRAMS, *([pc.PROGRAMS / "pwsh"] if pc.WINDOWS else [])]
-    environment["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
     ended = subprocess.run([program, *command[1:], *arguments[1:]], cwd=project.repo, env=environment, check=False).returncode
     if sys.stdin.isatty():
         changed.ask(project)

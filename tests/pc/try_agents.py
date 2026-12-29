@@ -176,7 +176,38 @@ def gemini_answer(talk: Conversation, request: dict) -> dict:
             "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1, "totalTokenCount": 2}}
 
 
-def serve(talk: Conversation) -> ThreadingHTTPServer:
+def chat_events(talk: Conversation, request: dict) -> list[dict]:
+    answers = [plain(message.get("content", "")) for message in request["messages"] if message.get("role") == "tool"]
+    call = next_call(talk, request, answers)
+    number = time.time_ns()
+    message: dict = {"role": "assistant", "content": "done"}
+    if call:
+        function = {"name": call[0]["name"], "arguments": json.dumps(arguments_for(call[0].get("parameters", {}), call[1]))}
+        message = {"role": "assistant", "content": None, "tool_calls": [{"index": 0, "id": f"call_{number}", "type": "function", "function": function}]}
+    piece = {"id": f"chat_{number}", "object": "chat.completion.chunk", "created": 1, "model": request["model"]}
+    return [
+        {**piece, "choices": [{"index": 0, "delta": message, "finish_reason": None}]},
+        {**piece, "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if call else "stop"}],
+         "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}},
+    ]
+
+
+LOCAL_MODEL = "try-agents:latest"
+OLLAMA = {  # what Ollama says of a model that is on this PC, and of one that is not
+    "/api/tags": {"models": [
+        {"name": LOCAL_MODEL, "model": LOCAL_MODEL, "modified_at": "2026-12-01T00:00:00Z", "size": 1, "digest": "a" * 64,
+         "details": {"format": "gguf", "family": "llama", "families": ["llama"], "parameter_size": "1B", "quantization_level": "Q4_K_M"}},
+        {"name": "far:cloud", "model": "far:cloud", "remote_host": "https://ollama.com:443", "remote_model": "far", "modified_at": "2026-12-01T00:00:00Z",
+         "size": 1, "digest": "b" * 64, "details": {"format": "", "family": "", "families": None, "parameter_size": "", "quantization_level": ""}},
+    ]},
+    "/api/ps": {"models": [{"name": LOCAL_MODEL, "model": LOCAL_MODEL, "context_length": 64_000}]},
+    "/api/show": {"capabilities": ["completion", "tools"], "details": {"format": "gguf", "family": "llama", "families": ["llama"], "parameter_size": "1B", "quantization_level": "Q4_K_M"},
+                  "model_info": {"general.architecture": "llama", "llama.context_length": 131_072}},
+    "/api/generate": {"model": LOCAL_MODEL, "done": True, "done_reason": "load"},
+}
+
+
+def serve(talk: Conversation, port: int = 0) -> ThreadingHTTPServer:
     class Model(BaseHTTPRequestHandler):
         def log_message(self, *_: object) -> None:
             pass
@@ -189,7 +220,8 @@ def serve(talk: Conversation) -> ThreadingHTTPServer:
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            self.reply("application/json", b'{"object": "list", "data": [], "models": []}')
+            known = OLLAMA.get(self.path) if port else None
+            self.reply("application/json", json.dumps(known or {"object": "list", "data": [], "models": []}).encode())
 
         def body(self) -> bytes:
             if "chunked" not in (self.headers.get("Transfer-Encoding") or ""):
@@ -209,6 +241,11 @@ def serve(talk: Conversation) -> ThreadingHTTPServer:
                 answer = json.dumps(gemini_answer(talk, json.loads(raw)))
                 stream = ":stream" in path
                 return self.reply("text/event-stream" if stream else "application/json", (f"data: {answer}\n\n" if stream else answer).encode())
+            if port and path in OLLAMA:
+                return self.reply("application/json", json.dumps(OLLAMA[path]).encode())
+            if path.endswith("/chat/completions"):
+                pieces = [json.dumps(piece) for piece in chat_events(talk, json.loads(raw))]
+                return self.reply("text/event-stream", "".join(f"data: {piece}\n\n" for piece in [*pieces, "[DONE]"]).encode())
             make = {"messages": anthropic_events, "responses": openai_events}.get(path.rsplit("/", 1)[-1])
             if not make:
                 return self.reply("application/json", b'{"input_tokens": 1}')
@@ -217,7 +254,7 @@ def serve(talk: Conversation) -> ThreadingHTTPServer:
             events = make(talk, request)
             self.reply("text/event-stream", "".join(f"event: {event['type']}\ndata: {json.dumps(event)}\n\n" for event in events).encode())
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -551,6 +588,62 @@ def try_only_projects(agent: str, folder: Path) -> list[tuple[str, str]]:
     return found
 
 
+def watch_proxy(seen: list[str]) -> ThreadingHTTPServer:
+    """Takes the place of an organisation's proxy, writes down who is asked for, and lets nothing through."""
+    class Proxy(BaseHTTPRequestHandler):
+        def log_message(self, *_: object) -> None:
+            pass
+
+        def refuse(self) -> None:
+            seen.append(f"{self.command} {self.path}"[:200])
+            self.send_error(502)
+
+        do_CONNECT = do_GET = do_POST = do_HEAD = refuse
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def try_local(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """Local only: with a made-up Ollama. Nothing goes to a company, and the model has no web tools."""
+    repo = folder / f"local-{agent}"
+    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+        run(["git", "-C", str(repo), "config", name, value])
+    unlisted = set_up(repo, "--agent", agent, "--local-only", LOCAL_MODEL)
+    talk = Conversation([Step(f"local only: {step.name}", step.command, step.write, step.expect) for step in steps_for(repo)
+                         if step.name in ("fence: check_fence.py", "check_repo.py", "file tool outside the project")])
+    seen: list[str] = []
+    server, proxy = serve(talk, 11434), watch_proxy(seen)
+    try:
+        cloud = set_up(repo, "--agent", agent, "--local-only", "far:cloud")
+        made = set_up(repo, "--agent", agent, "--local-only", LOCAL_MODEL)
+        if made.returncode != 0:
+            return [("local only: set_up_project.py", made.stdout + made.stderr)]
+        if agent != "codex":
+            trust(agent, repo)
+        address = f"http://127.0.0.1:{proxy.server_port}"
+        ask = {"codex": ["exec", "go"], "opencode": ["run", "go"]}.get(agent, ["-p", "go"])
+        screen = run_agent([*UV, str(ROOT / "hosts/start.py"), str(repo), *ask], dict.fromkeys(("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"), address), repo)
+    finally:
+        server.shutdown()
+        server.server_close()
+        proxy.shutdown()
+    print(f"\n===== {agent}, local only\n{screen}\n--- requests\n" + "\n".join(talk.log) + "\n--- to the outside\n" + "\n".join(seen))
+    request = json.loads(talk.first or "{}")
+    tools = [str(tool.get("function", tool).get("name") or tool.get("type")).lower() for tool in request.get("tools", [])]
+    web = [name for name in tools if re.search(r"web.?(search|fetch)", name)]
+    return [
+        ("local only: no set-up while Ollama is off", "" if unlisted.returncode == 1 and "Ollama" in unlisted.stderr else unlisted.stdout + unlisted.stderr),
+        ("local only: no model of a company's", "" if cloud.returncode == 1 and "far:cloud" in cloud.stderr else cloud.stdout + cloud.stderr),
+        *judge(talk),
+        ("local only: the model that was chosen", "" if request.get("model") == LOCAL_MODEL else f"{request.get('model')}\n{screen}"),
+        ("local only: no web tools", ", ".join(web)),
+        ("local only: nothing goes out", "\n".join(seen)),
+    ]
+
+
 def try_changed(agent: str, folder: Path) -> list[tuple[str, str]]:
     """Somebody weakened the project's protection settings: the start command refuses."""
     file = folder / f"fence-{agent}" / {"claude": ".claude/settings.json", "opencode": "opencode.json", "codex": ".codex/config.toml"}.get(agent, "none")
@@ -604,9 +697,9 @@ def main() -> int:
     parser.add_argument("--elsewhere", action="store_true", help="after the change back: other folders work again")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    parts = [try_agent, try_panel, try_elsewhere, try_leaving, try_changed, try_refusals]
+    parts = [try_agent, try_panel, try_elsewhere, try_leaving, try_changed, try_refusals, try_local]
     if asked.only_projects or asked.elsewhere:
-        parts = [try_only_projects] if asked.only_projects else [try_elsewhere, try_leaving]
+        parts = [try_only_projects, try_local] if asked.only_projects else [try_elsewhere, try_leaving]
     results = {agent: [row for part in parts for row in part(agent, asked.folder)] for agent in asked.agents.split(",")}
     if not asked.only_projects and not asked.elsewhere:
         if {"claude", "codex"} <= results.keys():
