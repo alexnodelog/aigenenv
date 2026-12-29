@@ -25,7 +25,14 @@ case "$(uname -s)" in
     [ ! -x /Library/Developer/CommandLineTools/usr/bin/xcrun ] || sudo xcode-select --switch /Library/Developer/CommandLineTools ;;
   *) system=linux script=linux.sh tools=pnpm,pyside,postgresql,age ;;
 esac
+# GitHub's PCs have these two already, and what is there the script leaves alone.
+if [ "$system" = darwin ]; then
+  vscode="/Applications/Visual Studio Code.app"; code="$vscode/Contents/Resources/app/bin/code"
+  brew uninstall --ignore-dependencies gh >/dev/null 2>&1; sudo rm -rf "$vscode"
+else code=code; for name in gh code; do sudo apt-get remove -y -qq "$name" >/dev/null 2>&1; done; fi
+hash -r
 say "## $(uname -sr)"
+check "before: neither gh nor VS Code" bash -c '! command -v gh && ! command -v "$0" && [ ! -e "$0" ]' "$code"
 mkdir -p "$folder" && git clone --quiet "$checkout" "$source" && [ -f "$source/install/$script" ] || { echo "::error::git clone failed"; exit 1; }
 
 scope=everywhere
@@ -36,7 +43,8 @@ for time in install "install again"; do
 done
 export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH"
 export UV_PYTHON_INSTALL_DIR=/opt/aigenenv/python UV_TOOL_DIR=/opt/aigenenv/uv-tools UV_TOOL_BIN_DIR=/opt/aigenenv/bin
-for name in claude opencode codex copilot uv pre-commit pnpm age; do check "$name" "$name" --version; done
+check "VS Code" "$code" --version
+for name in claude opencode codex copilot uv pre-commit pnpm age gh; do check "$name" "$name" --version; done
 [ "$system" = darwin ] || check pg_dump pg_dump --version
 
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
@@ -53,6 +61,10 @@ uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && 
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
 check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
+check "uninstall: my own settings" test -z "$(grep -ls 'permissions.elsewhere\|strictAllowlist\|only-projects\|failIfUnavailable\|AIGENENV_WORKTREES' "$HOME/.codex/config.toml" "$HOME/.claude/settings.json" "$HOME/.copilot/settings.json" "$HOME/.copilot/hooks/aigenenv.json")"
+check "uninstall: the projects' fence settings" test -z "$(ls "$folder"/*/.claude/settings.json "$folder"/*/.codex/config.toml 2>/dev/null)"
+check "uninstall: VS Code stays" "$code" --version
+[ "$system" = linux ] || check "uninstall: gh" test ! -e /opt/aigenenv/bin/gh
 check "uninstall: programs" test ! -e /opt/aigenenv
 check "uninstall: managed settings" test ! -e /etc/codex/requirements.toml
 

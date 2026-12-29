@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 로컬 모델 사용하기 — AIGenEnv 도구 매뉴얼</title>
+<style>
+/* ===== 기본값: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+:root{
+  --bg:#f7f8fa; --paper:#ffffff; --ink:#1d2330; --muted:#5b6475; --line:#dfe3ea;
+  --accent:#2457c5; --accent-soft:#e8eefb;
+  --ok:#1f7a45; --ok-soft:#e6f4ec; --warn:#9a5b00; --warn-soft:#fff3dc;
+  --bad:#b3261e; --bad-soft:#fde8e6; --code-bg:#0f1520; --code-ink:#e6edf3;
+  --win:#1a5fb4; --lin:#c2410c; --mac:#6b7280; --chat:#7c3aed; --web:#0f766e; --gui:#475569; --admin:#b3261e;
+  --radius:10px;
+  --font:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+  --mono:Consolas,"D2Coding","Cascadia Mono","Menlo","DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f131a; --paper:#161b24; --ink:#e4e8ef; --muted:#9aa4b5; --line:#2a3240;
+    --accent:#7aa2ff; --accent-soft:#1d2840; --ok:#5cc98a; --ok-soft:#14281d; --warn:#f0b357; --warn-soft:#2c2210;
+    --bad:#ff8a80; --bad-soft:#2e1614; --code-bg:#0a0d13; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--accent-soft);padding:.05em .35em;border-radius:4px}
+h1,h2,h3{line-height:1.35}
+h2{margin:0 0 .6em;font-size:1.45rem;display:flex;gap:.5em;align-items:baseline}
+h2 .num{color:var(--accent);font-size:1rem;font-weight:700;min-width:1.6em}
+h3{font-size:1.1rem;margin:1.8em 0 .5em}
+table{border-collapse:collapse;width:100%;margin:.8em 0;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:.5em .7em;text-align:left;vertical-align:top}
+th{background:var(--accent-soft)}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static!important;max-height:none!important}}
+
+/* 머리말 */
+.masthead{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px}
+.series{color:var(--muted);font-size:.9rem;margin:0}
+.masthead h1{margin:.15em 0 .3em;font-size:1.9rem}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.92rem;margin:0;padding:0;list-style:none}
+.meta b{color:var(--ink);font-weight:600}
+
+/* 목차 */
+.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;font-size:.93rem}
+.toc strong{display:block;margin-bottom:.4em}
+.toc ol{margin:0;padding-left:1.3em}
+.toc li{margin:.25em 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--accent)}
+.toc .progress{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted)}
+
+/* 이전·다음 */
+.pager{display:flex;justify-content:space-between;gap:12px;margin:0 0 22px}
+.pager a{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;text-decoration:none;color:var(--ink)}
+.pager a small{display:block;color:var(--muted)}
+.pager a.next{text-align:right}
+.pager a:hover{border-color:var(--accent)}
+
+/* 절 */
+section.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px;margin-bottom:22px;scroll-margin-top:16px}
+
+/* 실행 위치 배지 */
+.where{display:inline-flex;align-items:center;gap:.4em;font-size:.82rem;font-weight:700;color:#fff;border-radius:999px;padding:.15em .75em;margin:.2em 0;white-space:nowrap}
+.where::before{content:"▶";font-size:.7em}
+.w-ps{background:var(--win)} .w-admin{background:var(--admin)} .w-term{background:var(--lin)}
+.w-chat{background:var(--chat)} .w-web{background:var(--web)} .w-gui{background:var(--gui)} .w-mac{background:var(--mac)}
+
+/* 단계 */
+.step{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:18px 0}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:.3em}
+.step-head h4{margin:0;font-size:1.02rem}
+.step p{margin:.35em 0}
+
+/* 코드 블록과 복사 버튼 */
+.code{position:relative;margin:.5em 0}
+.code pre{margin:0;background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 84px 12px 14px;overflow:auto;font:14px/1.6 var(--mono);white-space:pre}
+.code button.copy{position:absolute;top:8px;right:8px;font:600 12px var(--font);border:1px solid #3a4456;background:#222b3a;color:#e6edf3;border-radius:6px;padding:4px 10px;cursor:pointer}
+.code button.copy.done{background:var(--ok);border-color:var(--ok)}
+.ph{color:#ffd479;font-style:italic}
+
+/* 기대 결과 상자 */
+.expect{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);border-radius:8px;padding:8px 12px;margin:.5em 0;font-size:.95rem}
+.expect::before{content:"기대 결과";display:block;font-weight:700;color:var(--ok);font-size:.82rem;margin-bottom:.15em}
+.expect pre{margin:.2em 0;font:13.5px/1.55 var(--mono);white-space:pre-wrap}
+
+/* 알림 상자 */
+.note,.warn,.stop{border-radius:8px;padding:10px 14px;margin:.8em 0;font-size:.95rem}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.stop{background:var(--bad-soft);border-left:4px solid var(--bad)}
+.note>b:first-child,.warn>b:first-child,.stop>b:first-child{display:block}
+
+/* 메뉴 경로 */
+.menu{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.92rem}
+.menu span{background:var(--paper);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 .5em;white-space:nowrap}
+.menu i{font-style:normal;color:var(--muted)}
+
+/* 스크린샷 자리 */
+.shot{border:2px dashed var(--line);border-radius:8px;padding:18px;margin:.8em 0;text-align:center;color:var(--muted);font-size:.9rem;background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--line) 30%,transparent) 10px 20px)}
+.shot b{display:block;color:var(--ink)}
+
+/* 직접 그린 그림 */
+figure.draw{margin:1em 0;text-align:center}
+figure.draw svg{max-width:100%;height:auto}
+figure.draw figcaption{color:var(--muted);font-size:.88rem}
+
+/* 확인 체크 */
+label.check{display:inline-flex;align-items:center;gap:.45em;margin-top:.3em;font-size:.92rem;color:var(--muted);cursor:pointer;user-select:none}
+label.check input{width:1.1em;height:1.1em;accent-color:var(--ok)}
+label.check:has(input:checked){color:var(--ok);font-weight:600}
+
+/* OS 탭 */
+.tabs{border:1px solid var(--line);border-radius:var(--radius);margin:1em 0;overflow:hidden}
+.tab-bar{display:flex;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line)}
+.tab-bar button{flex:1;min-width:120px;font:600 .95rem var(--font);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
+.tab-bar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+.tab-bar button small{font-weight:400}
+.tab-panel{padding:6px 20px 14px}
+.tab-panel>h3:first-child{display:none}
+.js .tab-panel[hidden]{display:none}
+
+/* 명령어 사전 */
+.dict td:first-child{width:42%}
+.dict code{white-space:nowrap}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;border-radius:4px;padding:0 .4em;margin-left:.3em;vertical-align:middle}
+.tag-safe{background:var(--ok-soft);color:var(--ok)} .tag-care{background:var(--warn-soft);color:var(--warn)} .tag-no{background:var(--bad-soft);color:var(--bad)}
+
+/* 작업 흐름 타임라인 */
+.timeline{list-style:none;margin:1em 0;padding:0;counter-reset:tl}
+.timeline>li{position:relative;padding:0 0 18px 46px;counter-increment:tl}
+.timeline>li::before{content:counter(tl);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
+.timeline>li::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.timeline>li:last-child::after{display:none}
+.timeline .who{font-size:.8rem;font-weight:700;color:var(--muted)}
+.timeline .who.you{color:var(--bad)}
+
+/* 트러블슈팅 */
+details.trouble{border:1px solid var(--line);border-radius:8px;margin:.6em 0;background:var(--paper)}
+details.trouble summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style:none;display:flex;gap:.6em}
+details.trouble summary::-webkit-details-marker{display:none}
+details.trouble summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+details.trouble[open] summary::before{transform:rotate(90deg)}
+details.trouble .body{padding:0 16px 12px 34px}
+details.trouble dl{margin:0;display:grid;grid-template-columns:4.5em 1fr;gap:.35em .6em}
+details.trouble dt{font-weight:700;color:var(--muted)}
+details.trouble dd{margin:0}
+.os-chip{font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 .4em;color:var(--muted);margin-left:auto;white-space:nowrap;align-self:center}
+
+footer{color:var(--muted);font-size:.88rem;text-align:center;padding:10px 0 40px}
+
+@media print{
+  body{background:#fff;color:#000}
+  .toc,.pager,button.copy,label.check{display:none!important}
+  .layout{display:block;padding:0}
+  section.card,.masthead{border:0;padding:0;break-inside:auto}
+  .tab-bar{display:none}
+  .tab-panel{display:block!important}
+  .tab-panel>h3:first-child{display:block}
+  details.trouble .body{display:block}
+  .code pre{background:#f3f3f3;color:#000;white-space:pre-wrap}
+}
+/* ===== 기본값 끝 ===== */
+</style>
+<style>
+/* 밝은 바탕에서는 노란 자리 표시가 안 보여 진한 색으로 바꾼다 */
+.expect .ph,:not(pre)>code .ph{color:var(--warn)}
+/* 좁은 창에서 오른쪽이 잘리지 않게 한다 */
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+/* 문제 해결 칸 안의 긴 명령과 넓은 표가 화면 밖으로 나가지 않게 한다 */
+details.trouble dl{grid-template-columns:4.5em minmax(0,1fr)}
+.dict{table-layout:fixed}
+.w-auto{background:#8a4b08}
+.dict code{white-space:normal}
+@media (max-width:900px){.where{white-space:normal}.dict td:first-child{width:50%}section.card{padding:18px 14px}}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc" aria-label="목차">
+  <strong>목차</strong>
+  <ol>
+    <li><a href="#intro">도구 소개</a></li>
+    <li><a href="#why">도입 이유</a></li>
+    <li><a href="#install">OS별 설치</a></li>
+    <li><a href="#setup">초기 설정</a></li>
+    <li><a href="#commands">주요 명령어와 작업 흐름</a></li>
+    <li><a href="#trouble">트러블슈팅</a></li>
+    <li><a href="#remove">제거</a></li>
+  </ol>
+  <div class="progress" id="progress">확인 체크: 0 / 0</div>
+</nav>
+
+<main>
+<header class="masthead">
+  <p class="series">AIGenEnv 도구 매뉴얼 · 11</p>
+  <h1>로컬 모델 사용하기</h1>
+  <ul class="meta">
+    <li><b>필요한 사람</b> 내용을 밖으로 보내지 않고 AI로 개발하려는 사람</li>
+    <li><b>설치</b> 직접 (AIGenEnv 설치 스크립트에 없음)</li>
+    <li><b>비용</b> 무료. 대신 성능 좋은 PC가 필요</li>
+    <li><b>macOS</b> 시험하지 않음</li>
+  </ul>
+</header>
+
+<div class="pager">
+  <a class="prev" href="10-age.html"><small>← 이전</small>10 age (백업 암호화)</a>
+  <a class="next" href="12-deploy.html"><small>다음 →</small>12 배포 서비스</a>
+</div>
+
+<div class="note">
+  <b>이 매뉴얼을 읽는 법</b>
+  <a href="#pc">1절의 표</a>에서 내 PC로 되는지부터 봅니다. 된다면 <a href="#install">3절</a>에서 Ollama와 모델을 설치하고, <a href="#connect">4절</a>에서 <b>내 코딩 에이전트만</b> 골라 연결합니다. 밖으로 나가면 안 되는 자료를 다룬다면 <a href="#local-only">4절의 로컬 전용 설정</a>까지 합니다. 연결만 해서는 AI가 웹에 접속하는 것이 막히지 않습니다.
+</div>
+
+<div class="note">
+  <b>실행 위치 표시</b>
+  명령마다 어디서 실행하는지 색깔 표시가 붙어 있습니다. 처음 보는 곳이면 아래 방법으로 여세요.
+  <table>
+    <tr><th>표시</th><th>여는 방법</th></tr>
+    <tr><td><span class="where w-ps">PowerShell 일반 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>Windows PowerShell</span></span> 클릭. VS Code 안의 터미널(<span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>)도 PowerShell이므로 같은 곳으로 봅니다.</td></tr>
+    <tr><td><span class="where w-admin">PowerShell 관리자 창</span></td><td><span class="menu"><span>시작</span><i>→</i><span>"PowerShell" 입력</span><i>→</i><span>마우스 오른쪽</span><i>→</i><span>관리자 권한으로 실행</span></span>. <b>이 표시가 붙은 명령에만</b> 씁니다. 끝나면 창을 닫습니다.</td></tr>
+    <tr><td><span class="where w-term">터미널 (Linux·macOS)</span></td><td>Ubuntu: <span class="menu"><span>Ctrl</span><i>+</i><span>Alt</span><i>+</i><span>T</span></span>. macOS: <span class="menu"><span>⌘</span><i>+</i><span>Space</span><i>→</i><span>"터미널" 입력</span></span>.</td></tr>
+    <tr><td><span class="where w-chat">에이전트 채팅</span></td><td>코딩 에이전트(Claude Code, OpenCode, Codex CLI, Copilot CLI, Antigravity CLI 중 내가 고른 것)의 대화 화면. 아래 "PowerShell과 에이전트 채팅 구분하기"를 보세요. 여는 법과 에이전트별 화면은 매뉴얼 00. 에이전트가 스스로 하는 단계도 여기서 진행되고 보입니다. 앞에 <b>에이전트</b>라고 적힌 단계는 사람이 칠 것이 없습니다.</td></tr>
+    <tr><td><span class="where w-web">웹 화면</span></td><td>크롬·엣지 같은 웹 브라우저에서 하는 작업. 주소나 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-gui">Windows 화면</span></td><td>설정 앱, 파일 탐색기처럼 마우스로 하는 작업. 메뉴 경로를 따라갑니다.</td></tr>
+    <tr><td><span class="where w-auto">자동 실행</span></td><td>사람도 에이전트도 실행하지 않습니다. 앞 단계가 끝나면 저절로 실행됩니다. 내 PC에서 도는지, GitHub의 컴퓨터에서 도는지는 그 자리에 적습니다.</td></tr>
+  </table>
+  <h3 style="margin-top:1em">PowerShell과 에이전트 채팅 구분하기</h3>
+  <p>둘 다 글자를 치는 검은 창이라 헷갈리기 쉽습니다. <b>PowerShell·터미널</b>은 컴퓨터에 명령어를 직접 내리는 곳이고, <b>에이전트 채팅</b>은 코딩 에이전트에게 우리말로 일을 부탁하는 곳입니다. 에이전트 채팅은 VS Code 터미널이나 바로가기 아이콘에서 에이전트를 실행하면 같은 창 안에 열립니다. VS Code 옆 칸(패널)에 여는 에이전트 대화창도 에이전트 채팅입니다(OpenCode는 터미널에서만).</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 200" role="img" aria-label="왼쪽은 PS C:\projects\내프로젝트> 뒤에 명령어를 치는 PowerShell 창, 오른쪽은 에이전트의 답과 입력 칸이 있는 에이전트 채팅 창">
+      <style>.bx{fill:#0f1520;stroke:#5b6475;stroke-width:1.5}.hd{fill:#2a3240}.w{font:13px monospace;fill:#e6edf3}.y{font:13px monospace;fill:#ffd479}.g{font:12px sans-serif;fill:#9aa4b5}.cap{font:bold 13px sans-serif;fill:#5b6475}.inp{fill:none;stroke:#7c3aed;stroke-width:1.5}</style>
+      <rect class="bx" x="10" y="10" width="300" height="150" rx="8"/><rect class="hd" x="10" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="22" y="27">PowerShell</text>
+      <text class="w" x="22" y="62">PS C:\projects\내프로젝트&gt;</text>
+      <text class="y" x="22" y="84">git status</text>
+      <text class="w" x="22" y="108">On branch main</text>
+      <text class="g" x="22" y="146">맨 앞에 PS 와 폴더 경로가 보임</text>
+      <rect class="bx" x="330" y="10" width="300" height="150" rx="8"/><rect class="hd" x="330" y="10" width="300" height="24" rx="8"/>
+      <text class="g" x="342" y="27">코딩 에이전트</text>
+      <text class="w" x="342" y="60">● 작업 3을 검토했습니다. 승인입니다.</text>
+      <text class="w" x="342" y="80">  병합 명령: git merge --no-ff …</text>
+      <rect class="inp" x="342" y="96" width="276" height="28" rx="6"/>
+      <text class="y" x="352" y="115">&gt; 병합했어</text>
+      <text class="g" x="342" y="146">에이전트의 답과 입력 칸(테두리)이 보임</text>
+      <text class="cap" x="100" y="190">명령어를 치는 곳</text><text class="cap" x="400" y="190">우리말로 부탁하는 곳</text>
+    </svg>
+    <figcaption>직접 그린 단순 그림입니다. 실제 화면 모양은 에이전트마다 다릅니다.</figcaption>
+  </figure>
+  <ul>
+    <li>에이전트 채팅에서 나가 PowerShell로 돌아가려면 에이전트를 끕니다(끄는 법은 매뉴얼 00). 둘을 동시에 쓰려면 VS Code에서 <span class="menu"><span>터미널</span><i>→</i><span>새 터미널</span></span>로 창을 하나 더 엽니다.</li>
+    <li>에이전트가 "이 명령을 실행해 주세요"라고 보여 준 명령은 <b>PowerShell·터미널</b>에 붙여 넣습니다. 채팅에 붙여 넣으면 에이전트에게 보낸 글이 될 뿐 실행되지 않습니다.</li>
+    <li>에이전트가 프로젝트 밖으로 나가거나 되돌릴 수 없는 일(파일 삭제, 배포 등)을 하려 할 때는 채팅 안에서 승인을 묻습니다. 가벼운 설치에서는 내가 쓰던 에이전트 설정대로 묻습니다. 무엇을 하는지 읽고 답합니다.</li>
+  </ul>
+  명령 안의 <code>&lt;기울어진 노란 글씨&gt;</code>는 내 값으로 바꿔 넣는 자리입니다. 꺾쇠 <code>&lt; &gt;</code>까지 지우고 넣습니다.
+</div>
+
+<!-- ===== 1. 도구 소개 ===== -->
+<section class="card" id="intro">
+  <h2><span class="num">1</span>도구 소개</h2>
+  <p><b>로컬 모델</b>은 인터넷 너머의 회사 컴퓨터가 아니라 <b>내 PC에서 돌아가는 AI</b>입니다. 누구나 받을 수 있게 공개된 모델(오픈 모델) 파일을 내려받아 씁니다. <b>Ollama</b>(올라마)는 그 파일을 받아 실행하고, 코딩 에이전트가 말을 걸 수 있게 해 주는 무료 프로그램입니다.</p>
+  <p>코딩 에이전트는 그대로 쓰고 <b>답하는 AI만 바꾸는 것</b>입니다. AIGenEnv의 룰, 스킬, 격리도 그대로 적용됩니다.</p>
+  <figure class="draw">
+    <svg viewBox="0 0 640 262" role="img" aria-label="질문과 코드는 내 PC 안의 Ollama로 가지만, 웹 페이지 열기와 웹 검색, 사용 기록, 업데이트 확인은 인터넷으로 나가는 그림">
+      <style>.gb{fill:none;stroke:#7a8699;stroke-width:2}.gi{fill:none;stroke:#2457c5;stroke-width:2.5}.ga{stroke:#2457c5;stroke-width:3;fill:none}.gr{stroke:#b4432f;stroke-width:3;fill:none;stroke-dasharray:7 5}.gh{font:bold 14px sans-serif;fill:#2457c5}.gw{font:bold 14px sans-serif;fill:#b4432f}.gt{font:13px sans-serif;fill:#7a8699}</style>
+      <rect class="gb" x="8" y="10" width="400" height="242" rx="10"/><text class="gt" x="22" y="34">내 PC</text>
+      <rect class="gi" x="24" y="50" width="150" height="84" rx="8"/><text class="gh" x="38" y="80">코딩 에이전트</text><text class="gt" x="38" y="104">OpenCode 등</text>
+      <rect class="gi" x="24" y="174" width="364" height="62" rx="8"/><text class="gh" x="38" y="200">Ollama + 모델 파일</text><text class="gt" x="38" y="222">답을 만드는 AI. 내 PC에서만 돌아감</text>
+      <path class="ga" d="M98 138 V168"/><path class="ga" d="M91 159 L98 170 L105 159"/><text class="gh" x="116" y="159">질문, 코드, 답</text>
+      <rect class="gb" x="478" y="50" width="152" height="84" rx="8"/><text class="gt" x="492" y="80">인터넷</text><text class="gt" x="492" y="104">웹 사이트, 회사 서버</text>
+      <path class="gr" d="M178 92 H468"/><path class="gr" style="stroke-dasharray:none" d="M459 85 L470 92 L459 99"/><text class="gw" x="190" y="76">웹 열기, 웹 검색, 사용 기록,</text><text class="gw" x="190" y="116">업데이트 확인</text>
+    </svg>
+    <figcaption>질문과 코드는 파란 길로만 갑니다. 붉은 길은 로컬 모델을 써도 남아 있고, <a href="#local-only">로컬 전용 설정</a>이 이 길을 막습니다.</figcaption>
+  </figure>
+
+  <h3 id="pc">내 PC로 되는지</h3>
+  <p>코딩 에이전트는 채팅보다 훨씬 많은 글을 AI에게 보냅니다. AIGenEnv 프로젝트에서는 내가 "안녕"이라고만 해도 룰과 도구 설명이 함께 가서 <b>3만~4만 토큰</b>(토큰은 AI가 글을 세는 단위)이 됩니다. 그래서 채팅이 되던 PC도 코딩에는 느릴 수 있습니다.</p>
+  <table>
+    <tr><th>내 PC</th><th>권하는 것</th></tr>
+    <tr><td><b>그래픽카드 메모리 24GB 이상</b>(또는 메모리 32GB 이상인 애플 칩 Mac)</td><td>해 볼 만합니다. <code>qwen3-coder:30b</code>(19GB)나 <code>qwen3.8:27b</code>(18GB)부터 해 봅니다.</td></tr>
+    <tr><td><b>그래픽카드 메모리 16GB</b></td><td>작은 일에 해 볼 수 있습니다. <code>gpt-oss:20b</code>(14GB)부터 해 봅니다. 긴 내용은 일부가 일반 메모리로 넘어가 느려집니다.</td></tr>
+    <tr><td><b>그래픽카드가 없거나 내장 그래픽인 PC</b>(업무 PC 대부분)</td><td><b>권하지 않습니다.</b> 그래픽카드가 없는 컴퓨터에서 아주 작은 모델로 시험했을 때도 답 하나에 5분이 넘게 걸렸습니다.</td></tr>
+  </table>
+  <p>모델은 계속 새로 나오므로 이름은 예시입니다. <a href="https://ollama.com/search?c=tools">ollama.com의 모델 목록</a>에서 <b>tools</b> 표시가 있는 것만 고릅니다. 이 표시가 없으면 파일을 고치거나 명령을 실행하지 못합니다. 업무에 쓸 때는 그 모델 페이지의 라이선스가 업무 이용을 허락하는지도 봅니다.</p>
+
+  <h3 id="which">어느 코딩 에이전트에서 되나</h3>
+  <table>
+    <tr><th>코딩 에이전트</th><th>로컬 모델</th><th>연결하는 법</th><th>로그인</th></tr>
+    <tr><td><b>OpenCode</b><br><span class="tag tag-safe">추천</span></td><td>됨</td><td>목록에서 고르기만 하면 됨</td><td>필요 없음</td></tr>
+    <tr><td><b>Copilot CLI</b></td><td>됨</td><td>환경 변수 몇 개</td><td>필요 없음</td></tr>
+    <tr><td><b>Codex CLI</b></td><td>됨</td><td>설정 파일에 몇 줄</td><td>필요 없음</td></tr>
+    <tr><td><b>Claude Code</b></td><td>되지만 Anthropic이 지원하지 않음</td><td>설정 파일에 몇 줄</td><td>필요 없음</td></tr>
+    <tr><td><b>Antigravity CLI</b></td><td><b>안 됨</b></td><td>공식 방법이 없음</td><td></td></tr>
+  </table>
+  <p>Antigravity에 다른 모델을 끼워 넣는 개인 제작 프로그램이 있지만 권하지 않습니다. 내 대화와 로그인 정보가 그 프로그램을 거치게 됩니다.</p>
+  <div class="warn"><b>확인한 범위</b>
+    네 에이전트 모두 Ubuntu에서, 전체 설치한 AIGenEnv 프로젝트를 <b>흉내 낸 모델</b>에 연결해 확인했습니다. 연결과 밖으로 나가는 접속은 이 방법으로 알 수 있지만, 진짜 모델의 속도와 결과물의 질은 확인하지 않았습니다. Windows와 VS Code 안의 채팅 칸에서도 아직 확인하지 않았습니다.</div>
+  <p>공식 문서(영문): <a href="https://docs.ollama.com">docs.ollama.com</a></p>
+</section>
+
+<!-- ===== 2. 도입 이유 ===== -->
+<section class="card" id="why">
+  <h2><span class="num">2</span>도입 이유</h2>
+  <table>
+    <tr><th></th><th>회사의 AI (Claude, GPT 등)</th><th>로컬 모델</th></tr>
+    <tr><td>질문과 코드가 가는 곳</td><td>그 회사의 서버</td><td><b>내 PC 안</b></td></tr>
+    <tr><td>결과물의 질</td><td>높음</td><td>대체로 낮음. 실수가 잦아 확인을 더 해야 함</td></tr>
+    <tr><td>비용</td><td>요금제나 사용량 제한</td><td>무료. 사용량 제한 없음</td></tr>
+    <tr><td>필요한 PC</td><td>보통 PC</td><td>메모리가 큰 그래픽카드</td></tr>
+  </table>
+  <p>밖으로 보내면 안 되는 자료를 다루지 않는다면 회사의 AI가 편하고 결과도 낫습니다. 로컬 모델은 <b>자료를 밖으로 보낼 수 없을 때</b> 씁니다.</p>
+  <div class="stop"><b>로컬 모델이면 무조건 안전한 것은 아닙니다</b>
+    AI가 웹 페이지를 열면 그 주소에 적힌 내용이 그 사이트로 갑니다. GitHub에 올린 코드도 밖에 저장됩니다. 업무 자료라면 로컬 모델을 써도 되는지 <b>기관의 보안 담당 부서에 먼저</b> 확인합니다.</div>
+</section>
+
+<!-- ===== 3. OS별 설치 ===== -->
+<section class="card" id="install">
+  <h2><span class="num">3</span>OS별 설치</h2>
+  <p>순서는 <b>Ollama 설치 → 읽을 수 있는 길이 늘리기 → 모델 받기 → 확인</b>입니다. 코딩 에이전트와 AIGenEnv는 <a href="00-start.html">매뉴얼 00</a>대로 이미 설치돼 있어야 합니다.</p>
+  <div class="warn" id="context"><b>길이 늘리기를 건너뛰지 마세요</b>
+    Ollama는 그래픽카드 메모리가 24GB보다 작으면 한 번에 약 4,000토큰만 읽습니다. 에이전트가 보내는 3만~4만 토큰이 들어가지 않아 <b>앞부분의 룰과 내 지시가 잘려 나가고</b>, AI가 엉뚱한 답을 하거나 도구를 쓰지 못합니다. 64,000으로 늘립니다. 그만큼 메모리를 더 씁니다.</div>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <!-- Windows -->
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>① Ollama 설치</h4><span class="where w-web">웹 화면</span></div>
+        <p><a href="https://ollama.com/download/windows">ollama.com/download/windows</a>에서 받은 <code>OllamaSetup.exe</code>를 실행합니다. 관리자 권한은 필요 없고 내 계정에만 설치됩니다.</p>
+        <div class="expect">작업 표시줄 오른쪽 끝(시계 옆)에 라마 모양 아이콘이 생깁니다. 이 아이콘이 있어야 로컬 모델이 돌아갑니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 읽을 수 있는 길이를 64,000으로</h4><span class="where w-gui">Windows 화면</span></div>
+        <p>라마 아이콘을 눌러 Ollama 창을 열고 <span class="menu"><span>Settings</span><i>→</i><span>Context length</span></span>를 <b>64k</b>로 옮깁니다.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 모델 받기</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <p><a href="#pc">1절의 표</a>에서 고른 이름을 씁니다. 아래는 예시입니다.</p>
+        <div class="code"><pre>ollama pull gpt-oss:20b</pre></div>
+        <div class="expect">진행 막대가 끝나고 <code>success</code>가 나옵니다. 10GB가 넘으므로 오래 걸립니다. "인식되지 않습니다"가 나오면 창을 새로 엽니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>④ 확인</h4><span class="where w-ps">PowerShell 일반 창</span></div>
+        <div class="code"><pre>ollama run gpt-oss:20b "한 문장으로 인사해 줘"</pre></div>
+        <div class="code"><pre>ollama ps</pre></div>
+        <div class="expect">첫 줄에 인사가 나옵니다. 둘째 줄의 <code>CONTEXT</code>가 <b>64000 안팎</b>이고 <code>PROCESSOR</code>가 <b>100% GPU</b>이면 좋습니다. <code>CPU</code>가 섞이면 그만큼 느립니다. 더 작은 모델을 고릅니다.</div>
+        <label class="check"><input type="checkbox" data-check="win-verify"> 답이 나오고 CONTEXT가 64000 안팎이다</label>
+      </div>
+    </div>
+
+    <!-- Linux -->
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>① Ollama 설치</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>Ollama의 공식 설치 명령입니다. 관리자 비밀번호를 묻고, PC를 켤 때 자동으로 켜지게 등록합니다.</p>
+        <div class="code"><pre>curl -fsSL https://ollama.com/install.sh | sh</pre></div>
+        <div class="code"><pre>ollama --version</pre></div>
+        <div class="expect">버전이 나오면 됩니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>② 읽을 수 있는 길이를 64,000으로</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <div class="code"><pre>sudo systemctl edit ollama.service</pre></div>
+        <p>열린 편집기에서 "여기에 적으라"고 안내하는 빈 곳에 두 줄을 넣고 저장합니다(<kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>).</p>
+        <div class="code"><pre>[Service]
+Environment="OLLAMA_CONTEXT_LENGTH=64000"</pre></div>
+        <div class="code"><pre>sudo systemctl restart ollama</pre></div>
+        <div class="expect">아무것도 나오지 않으면 성공입니다.</div>
+      </div>
+      <div class="step">
+        <div class="step-head"><h4>③ 모델 받기와 확인</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p><a href="#pc">1절의 표</a>에서 고른 이름을 씁니다. 아래는 예시입니다.</p>
+        <div class="code"><pre>ollama pull gpt-oss:20b</pre></div>
+        <div class="code"><pre>ollama run gpt-oss:20b "한 문장으로 인사해 줘"</pre></div>
+        <div class="code"><pre>ollama ps</pre></div>
+        <div class="expect">인사가 나오고, 마지막 줄의 <code>CONTEXT</code>가 <b>64000 안팎</b>, <code>PROCESSOR</code>가 <b>100% GPU</b>이면 좋습니다. <code>CPU</code>가 섞이면 그만큼 느립니다.</div>
+        <label class="check"><input type="checkbox" data-check="lin-verify"> 답이 나오고 CONTEXT가 64000 안팎이다</label>
+      </div>
+    </div>
+
+    <!-- macOS -->
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="warn"><b>시험하지 않은 OS입니다</b>
+        따라 하다 다른 결과가 나오면 AIGenEnv GitHub Issues에 알려 주세요.</div>
+      <div class="step">
+        <div class="step-head"><h4>설치와 확인</h4><span class="where w-web">웹 화면</span> <span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p><span class="where w-web">웹 화면</span> <a href="https://ollama.com/download/mac">ollama.com/download/mac</a>에서 받아 설치하고, 메뉴 막대의 라마 아이콘에서 <span class="menu"><span>Settings</span><i>→</i><span>Context length</span></span>를 64k로 옮깁니다. 나머지는 Linux 탭의 ③과 같습니다. 애플 칩은 <code>PROCESSOR</code>에 GPU로 나옵니다.</p>
+        <div class="code"><pre>ollama pull gpt-oss:20b</pre></div>
+        <div class="code"><pre>ollama ps</pre></div>
+        <label class="check"><input type="checkbox" data-check="mac-verify"> 답이 나오고 CONTEXT가 64000 안팎이다</label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 초기 설정 ===== -->
+<section class="card" id="setup">
+  <h2><span class="num">4</span>초기 설정: 코딩 에이전트에 연결하기</h2>
+  <p>내가 쓰는 에이전트 <b>하나만</b> 읽습니다. 모델 이름은 모두 <code>gpt-oss:20b</code>로 적었습니다. 다른 모델을 받았으면 <code>ollama list</code>에 나오는 이름으로 바꿉니다. 설정 파일은 <b>사람이</b> VS Code나 메모장으로 고칩니다. 에이전트는 이 파일들을 고칠 수 없게 막혀 있습니다. 고치기 전에 에이전트를 닫습니다.</p>
+
+  <h3 id="connect">연결하기</h3>
+
+  <div class="step" id="opencode">
+    <div class="step-head"><h4>OpenCode</h4><span class="where w-chat">에이전트 채팅</span></div>
+    <ol>
+      <li>Ollama가 켜져 있는지 봅니다. OpenCode가 스스로 찾으므로 주소를 적을 필요가 없습니다.</li>
+      <li>프로젝트 아이콘으로 OpenCode를 열고 <code>/models</code>를 입력합니다.</li>
+      <li><b>Ollama</b> 아래의 내 모델을 고릅니다.</li>
+      <li>입력 칸 아래에 <code>gpt-oss:20b Ollama</code>처럼 모델 이름과 <b>Ollama</b>가 보이는지 확인합니다.</li>
+    </ol>
+    <figure class="draw">
+      <svg viewBox="0 0 640 196" role="img" aria-label="OpenCode의 모델 목록에서 Ollama 아래의 모델을 고르는 화면 그림">
+        <style>.gb{fill:none;stroke:#7a8699;stroke-width:2}.gi{fill:none;stroke:#2457c5;stroke-width:2.5}.gh{font:bold 14px sans-serif;fill:#2457c5}.gw{font:bold 13px sans-serif;fill:#b4432f}.gt{font:13px sans-serif;fill:#7a8699}</style>
+        <rect class="gb" x="8" y="8" width="380" height="180" rx="8"/><text class="gt" x="24" y="34">Search models</text>
+        <text class="gt" x="24" y="64">Ollama</text><rect class="gi" x="18" y="72" width="358" height="28" rx="5"/><text class="gh" x="30" y="91">gpt-oss:20b</text>
+        <text class="gt" x="24" y="126">Free</text><text class="gt" x="30" y="148">DeepSeek … Free</text><text class="gt" x="30" y="170">Nemotron … Free</text>
+        <text class="gh" x="404" y="91">내 PC의 모델. 이것을 고릅니다</text><text class="gw" x="404" y="148">회사 서버의 모델.</text><text class="gw" x="404" y="168">질문이 밖으로 나갑니다</text>
+      </svg>
+      <figcaption>직접 그린 그림입니다. 무료 모델의 이름은 때에 따라 다릅니다.</figcaption>
+    </figure>
+    <div class="stop"><b>처음에는 회사 서버의 무료 모델이 골라져 있습니다</b>
+      Ollama가 켜져 있어도 그렇습니다. 모델을 고르기 전에 질문을 보내면 <b>그 내용이 밖으로 나갑니다</b>. 밖으로 보내면 안 되는 자료를 다루면 먼저 아래의 <a href="#local-only">로컬 전용 설정</a>을 합니다. 그러면 회사 모델이 목록에서 사라집니다.</div>
+  </div>
+
+  <div class="step" id="copilot">
+    <div class="step-head"><h4>Copilot CLI</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>환경 변수(프로그램이 켜질 때 읽는 이름표)를 등록합니다. GitHub에 로그인하지 않아도 됩니다.</p>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>setx COPILOT_PROVIDER_BASE_URL "http://127.0.0.1:11434/v1"
+setx COPILOT_PROVIDER_WIRE_API "responses"
+setx COPILOT_MODEL "gpt-oss:20b"
+setx COPILOT_PROVIDER_MAX_PROMPT_TOKENS "56000"
+setx COPILOT_PROVIDER_MAX_OUTPUT_TOKENS "8000"</pre></div>
+    <p>Linux <span class="where w-term">터미널 (Linux·macOS)</span> <code>~/.profile</code> 파일의 맨 끝에 아래 줄을 넣고, 로그아웃했다가 다시 로그인합니다.</p>
+    <div class="code"><pre>export COPILOT_PROVIDER_BASE_URL="http://127.0.0.1:11434/v1"
+export COPILOT_PROVIDER_WIRE_API="responses"
+export COPILOT_MODEL="gpt-oss:20b"
+export COPILOT_PROVIDER_MAX_PROMPT_TOKENS="56000"
+export COPILOT_PROVIDER_MAX_OUTPUT_TOKENS="8000"</pre></div>
+    <div class="expect">프로젝트 아이콘으로 Copilot을 열면 입력 칸 아래 오른쪽에 모델 이름이 보입니다. <span class="where w-chat">에이전트 채팅</span> <code>/context</code>를 입력하면 <code>…/56k tokens</code>가 나옵니다.</div>
+    <p>GitHub은 128,000토큰 이상을 읽는 모델을 권합니다. 메모리가 충분하면 Ollama의 길이와 위의 숫자를 함께 늘립니다. 이 설정은 <b>이 PC의 모든 Copilot CLI</b>에 적용됩니다.</p>
+  </div>
+
+  <div class="step" id="codex">
+    <div class="step-head"><h4>Codex CLI</h4><span class="where w-gui">Windows 화면</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>내 사용자 폴더의 <code>.codex/config.toml</code>(Windows는 <code>C:\Users\<span class="ph">&lt;내 이름&gt;</span>\.codex\config.toml</code>)을 열어 <b>맨 위에</b> 붙여 넣습니다. 프로젝트 안의 설정 파일에 넣으면 Codex가 무시합니다.</p>
+    <div class="code"><pre>model_provider = "ollama"
+model = "gpt-oss:20b"
+model_context_window = 64000</pre></div>
+    <div class="expect">Codex를 열면 입력 칸 아래에 모델 이름이 보입니다. <code>Model metadata … not found</code>라는 경고는 Codex가 모르는 모델이라는 뜻이고, 그대로 써도 됩니다.</div>
+    <p>이 설정은 <b>이 PC의 모든 Codex</b>에 적용됩니다.</p>
+  </div>
+
+  <div class="step" id="claude">
+    <div class="step-head"><h4>Claude Code</h4><span class="where w-gui">Windows 화면</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>Anthropic은 Claude가 아닌 모델을 연결하는 것을 <b>지원하지 않습니다</b>. 될 수는 있지만 업데이트 뒤에 안 될 수 있습니다. 새로 시작한다면 OpenCode를 권합니다.</p>
+    <p>프로젝트 폴더의 <code>.claude/settings.local.json</code>을 열어 <b>맨 처음 <code>{</code> 바로 다음 줄에</b> 붙여 넣습니다. 마지막 쉼표까지 넣습니다. 이 파일은 이 PC에만 있고 GitHub에 올라가지 않습니다.</p>
+    <div class="code"><pre>  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:11434",
+    "ANTHROPIC_AUTH_TOKEN": "ollama",
+    "ANTHROPIC_MODEL": "gpt-oss:20b",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "gpt-oss:20b",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "gpt-oss:20b",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "gpt-oss:20b",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "64000"
+  },</pre></div>
+    <div class="expect">Claude Code를 열면 맨 위에 <code>gpt-oss:20b</code>가 보입니다. 가벼운 설치라면 파일에 <code>"env"</code>가 이미 있습니다. 그때는 안쪽의 일곱 줄만 그 안에 넣습니다.</div>
+    <p>모델 이름을 네 번 쓰는 이유는, AIGenEnv가 일을 나눠 맡길 때 opus·sonnet·haiku라는 이름으로 부르기 때문입니다. 빠뜨리면 "모델을 찾을 수 없다"며 멈춥니다.</p>
+    <p><b>Claude Code에 한 번도 로그인한 적이 없는 PC</b>에서는 프로젝트의 설정을 읽기 전에 로그인 화면이 나옵니다. 그때는 같은 내용을 내 사용자 폴더의 <code>.claude/settings.json</code>에 넣습니다. 로그인 없이 시작되지만, 이 PC의 모든 Claude Code가 로컬 모델을 쓰게 됩니다.</p>
+  </div>
+
+  <h3 id="local-only">로컬 전용: 밖으로 나가는 길 막기</h3>
+  <p>연결만 했을 때 밖으로 나간 접속을 재어 보았습니다. <b>내가 입력한 글과 코드는 네 에이전트 모두 Ollama로만 갔습니다.</b> 하지만 다른 길이 남아 있었습니다.</p>
+  <table>
+    <tr><th>에이전트</th><th>AI가 웹 페이지를 열 때</th><th>저절로 나가는 접속</th><th>아래 설정 뒤</th></tr>
+    <tr><td style="white-space:nowrap">OpenCode</td><td><b>묻지 않고 엶.</b> 웹 검색은 처음에 물음</td><td>모델 목록, 업데이트 확인</td><td>없음</td></tr>
+    <tr><td style="white-space:nowrap">Copilot CLI</td><td>먼저 물음</td><td>업데이트 확인</td><td>없음</td></tr>
+    <tr><td style="white-space:nowrap">Codex CLI</td><td>웹 검색을 Ollama에 맡김. Ollama에 로그인했으면 밖으로 나갈 수 있음</td><td>사용 기록, 플러그인 목록, 업데이트 확인</td><td>공지 파일 받기 한 번</td></tr>
+    <tr><td style="white-space:nowrap">Claude Code</td><td>먼저 물음</td><td>사용 기록, 플러그인 목록, 변경 내역</td><td>없음</td></tr>
+  </table>
+  <p>사용 기록 등에 내가 입력한 글이 들어 있지는 않았습니다. Codex의 공지 파일 받기도 받기만 할 뿐 보내는 내용이 없습니다.</p>
+
+  <div class="step">
+    <div class="step-head"><h4>① Ollama (모두)</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>Ollama에도 회사 서버에서 도는 모델(이름에 <code>cloud</code>가 붙음)과 웹 검색이 있습니다. 끕니다.</p>
+    <p>Windows <span class="where w-ps">PowerShell 일반 창</span> 실행한 뒤 라마 아이콘을 오른쪽 단추로 눌러 끄고 다시 켭니다.</p>
+    <div class="code"><pre>setx OLLAMA_NO_CLOUD "1"</pre></div>
+    <p>Linux <span class="where w-term">터미널 (Linux·macOS)</span> <a href="#install">3절</a>의 ②처럼 <code>sudo systemctl edit ollama.service</code>로 열어 한 줄을 더하고 다시 시작합니다.</p>
+    <div class="code"><pre>Environment="OLLAMA_NO_CLOUD=1"</pre></div>
+    <div class="code"><pre>sudo systemctl restart ollama</pre></div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>② OpenCode</h4><span class="where w-gui">Windows 화면</span> <span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>내 사용자 폴더의 <code>.config/opencode/opencode.json</code>에 넣습니다. 폴더나 파일이 없으면 만듭니다. <b>프로젝트 폴더의 <code>opencode.json</code>은 고치지 않습니다.</b> AIGenEnv가 만든 내용과 다르면 시작되지 않습니다.</p>
+    <div class="code"><pre>{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/gpt-oss:20b",
+  "enabled_providers": ["ollama"],
+  "providers": {
+    "ollama": { "models": {
+      "gpt-oss:20b": { "limit": { "context": 64000, "output": 8000 } }
+    } }
+  },
+  "share": "disabled",
+  "update": "disable",
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" }
+  ]
+}</pre></div>
+    <p>켤 때 모델 목록을 받는 것도 끕니다. Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>setx OPENCODE_DISABLE_MODELS_FETCH "1"</pre></div>
+    <p>Linux <span class="where w-term">터미널 (Linux·macOS)</span> <code>~/.profile</code>의 맨 끝에 넣고 다시 로그인합니다.</p>
+    <div class="code"><pre>export OPENCODE_DISABLE_MODELS_FETCH="1"</pre></div>
+    <div class="expect"><span class="where w-chat">에이전트 채팅</span> <code>/models</code>에 <b>Ollama의 모델만</b> 나옵니다. 회사 모델이 보이면 설정이 적용되지 않은 것이니 쓰지 않습니다.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>③ Copilot CLI</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>GitHub이 만들어 둔 오프라인 방식입니다. 한 줄로 로그인, 사용 기록, 웹 도구, 업데이트가 모두 꺼집니다. Windows <span class="where w-ps">PowerShell 일반 창</span></p>
+    <div class="code"><pre>setx COPILOT_OFFLINE "true"</pre></div>
+    <p>Linux <span class="where w-term">터미널 (Linux·macOS)</span> <code>~/.profile</code>의 맨 끝에 넣고 다시 로그인합니다.</p>
+    <div class="code"><pre>export COPILOT_OFFLINE="true"</pre></div>
+    <div class="expect"><span class="where w-chat">에이전트 채팅</span> "example.com을 열어 봐"라고 했을 때 열 도구가 없다고 하면 됩니다.</div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>④ Codex CLI</h4><span class="where w-gui">Windows 화면</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>같은 <code>config.toml</code>의 <b>맨 위에</b> 두 줄을 더합니다.</p>
+    <div class="code"><pre>web_search = "disabled"
+check_for_update_on_startup = false</pre></div>
+    <p><b>맨 아래에는</b> 이것을 더합니다. 같은 <code>[이름]</code>이 이미 파일에 있으면 새로 만들지 말고 그 아래에 줄만 넣습니다. 같은 이름이 두 번 나오면 Codex가 시작되지 않습니다.</p>
+    <div class="code"><pre>[analytics]
+enabled = false
+
+[feedback]
+enabled = false
+
+[features]
+plugins = false
+apps = false</pre></div>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><h4>⑤ Claude Code</h4><span class="where w-gui">Windows 화면</span> <span class="where w-term">터미널 (Linux·macOS)</span></div>
+    <p>연결할 때 고친 파일의 <code>"env": {</code> 바로 다음 줄에 두 줄을 더합니다.</p>
+    <div class="code"><pre>    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",</pre></div>
+    <p>그리고 <code>"permissions": {</code> 바로 다음 줄에 한 줄을 더합니다. 가벼운 설치라면 <code>"deny"</code>가 이미 있으니 그 목록 안에 두 이름만 넣습니다.</p>
+    <div class="code"><pre>    "deny": ["WebFetch", "WebSearch"],</pre></div>
+  </div>
+
+  <div class="warn" id="remains"><b>로컬 전용으로 해도 막지 않는 것</b>
+    <ul>
+      <li><b>GitHub에 올리기.</b> 푸시한 코드는 GitHub에 저장됩니다. 밖에 두면 안 되는 자료는 커밋하지 않습니다.</li>
+      <li><b>명령으로 하는 접속.</b> 전체 설치에서는 부품을 받는 곳(PyPI, npm 등) 밖의 접속이 막힙니다. <b>가벼운 설치에서는 막히지 않아</b> AI가 명령으로 어느 사이트에나 접속할 수 있습니다. 민감한 자료는 전체 설치에서 다룹니다.</li>
+      <li><b>내가 따로 더한 것.</b> MCP 서버나 플러그인은 스스로 밖에 접속할 수 있습니다.</li>
+      <li><b>내 PC에 남는 기록.</b> 대화는 내 사용자 폴더에 저장됩니다. PC를 넘기기 전에 지웁니다.</li>
+    </ul></div>
+
+  <h3>.gitignore에 넣을 것</h3>
+  <p>새로 넣을 것은 없습니다. 모델 파일과 위의 설정 파일은 대부분 프로젝트 밖에 있고, 프로젝트 안에 있는 <code>.claude/settings.local.json</code>은 AIGenEnv가 이미 제외합니다. 원리는 <a href="01-git.html#gitignore">매뉴얼 01</a>에 있습니다.</p>
+</section>
+
+<!-- ===== 5. 주요 명령어 + 작업 흐름 ===== -->
+<section class="card" id="commands">
+  <h2><span class="num">5</span>주요 명령어와 작업 흐름</h2>
+
+  <h3>명령어 사전</h3>
+  <p>실행 위치는 모두 <span class="where w-ps">PowerShell 일반 창</span> / <span class="where w-term">터미널 (Linux·macOS)</span>이고, 모든 OS에서 같습니다.</p>
+  <table class="dict">
+    <tr><th colspan="2">모델</th></tr>
+    <tr><td><code>ollama list</code></td><td><span class="tag tag-safe">안전</span> 받아 둔 모델의 이름과 크기를 봅니다.</td></tr>
+    <tr><td><code>ollama pull <span class="ph">&lt;모델 이름&gt;</span></code></td><td><span class="tag tag-safe">안전</span> 모델을 받거나 새 판으로 바꿉니다. 10GB가 넘는 것이 많습니다.</td></tr>
+    <tr><td><code>ollama ps</code></td><td><span class="tag tag-safe">안전</span> 지금 돌고 있는 모델, 읽을 수 있는 길이, 그래픽카드 사용 여부를 봅니다.</td></tr>
+    <tr><td><code>ollama stop <span class="ph">&lt;모델 이름&gt;</span></code></td><td><span class="tag tag-safe">안전</span> 모델을 메모리에서 내립니다. PC가 느릴 때 씁니다. 쓰지 않으면 5분 뒤 저절로 내려갑니다.</td></tr>
+    <tr><td><code>ollama rm <span class="ph">&lt;모델 이름&gt;</span></code></td><td><span class="tag tag-care">주의</span> 모델 파일을 지웁니다. 다시 쓰려면 또 받아야 합니다.</td></tr>
+    <tr><th colspan="2">하지 않을 것 <span class="tag tag-no">위험</span></th></tr>
+    <tr><td><code>OLLAMA_HOST</code>를 <code>0.0.0.0</code>으로 바꾸기</td><td>같은 네트워크의 다른 사람도 비밀번호 없이 내 모델을 쓸 수 있게 됩니다.</td></tr>
+    <tr><td>이름에 <code>cloud</code>가 붙은 모델</td><td>로컬 모델이 아닙니다. 질문이 회사 서버로 갑니다.</td></tr>
+  </table>
+
+  <h3 id="daily">작업 흐름: 로컬 모델로 개발하기</h3>
+  <ol class="timeline">
+    <li><span class="who you">사람</span> <span class="where w-gui">Windows 화면</span> / <span class="where w-term">터미널 (Linux·macOS)</span><br>Ollama가 켜져 있는지 봅니다. Windows·macOS는 라마 아이콘이 보이면 켜진 것이고, Linux는 저절로 켜집니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-gui">Windows 화면</span><br>프로젝트 아이콘으로 코딩 에이전트를 엽니다. <b>질문을 보내기 전에</b> 화면에 내 로컬 모델 이름이 보이는지 확인합니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>일을 작게 나눠 시킵니다. "로그인 화면을 만들어 줘"보다 "이 함수가 빈 칸을 받으면 오류를 내게 고치고 테스트를 돌려 줘"가 잘 됩니다.</li>
+    <li><span class="who">에이전트</span> <span class="where w-chat">에이전트 채팅</span><br>코드를 고치고 테스트를 돌립니다. 첫 답은 룰을 모두 읽느라 오래 걸립니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>끝났다고 하면 테스트 결과를 보여 달라고 합니다. 로컬 모델은 하지 않은 일을 했다고 하는 경우가 더 많습니다.</li>
+    <li><span class="who you">사람</span> <span class="where w-chat">에이전트 채팅</span><br>한 가지 일이 끝나면 새 대화를 엽니다. 대화가 길어지면 앞의 내용을 줄이느라 느려지고 지시를 잊습니다.</li>
+  </ol>
+
+  <h3 id="back">회사의 AI로 되돌리기</h3>
+  <table>
+    <tr><th>에이전트</th><th>되돌리는 법</th></tr>
+    <tr><td style="white-space:nowrap">OpenCode</td><td><span class="where w-chat">에이전트 채팅</span> <code>/models</code>에서 다른 모델을 고릅니다. 로컬 전용 설정을 했으면 넣은 파일의 이름을 <code>opencode.json.off</code>로 바꾸고, 아래 Copilot CLI와 같은 방법으로 <code>OPENCODE_DISABLE_MODELS_FETCH</code> 줄도 지웁니다.</td></tr>
+    <tr><td style="white-space:nowrap">Copilot CLI</td><td>Windows는 <span class="where w-gui">Windows 화면</span> <span class="menu"><span>시작</span><i>→</i><span>"환경 변수" 입력</span><i>→</i><span>계정의 환경 변수 편집</span></span>에서 <code>COPILOT_</code>으로 시작하는 줄을 지웁니다. Linux는 <code>~/.profile</code>에 넣은 줄을 지우고 다시 로그인합니다.</td></tr>
+    <tr><td style="white-space:nowrap">Codex CLI</td><td><code>config.toml</code>에 넣은 줄을 지웁니다.</td></tr>
+    <tr><td style="white-space:nowrap">Claude Code</td><td>설정 파일에 넣은 줄을 지웁니다.</td></tr>
+  </table>
+  <p>되돌린 뒤에는 질문과 코드가 다시 밖으로 나갑니다. 로컬 모델로 하던 대화를 이어서 열면 <b>그 대화의 내용도 함께</b> 나가므로 새 대화로 시작합니다.</p>
+
+  <h3 id="app">로컬 모델 앱 (만들 예정)</h3>
+  <p>모델을 골라 받고, 켜고, 코딩 에이전트에 연결하는 일을 화면에서 하는 앱을 만들 계획입니다. 앱이 나오면 이 매뉴얼에 설치와 연결 방법을 더합니다. 그때까지는 Ollama를 씁니다.</p>
+</section>
+
+<!-- ===== 6. 트러블슈팅 ===== -->
+<section class="card" id="trouble">
+  <h2><span class="num">6</span>트러블슈팅</h2>
+  <p>실행 위치가 따로 적혀 있지 않은 명령은 <span class="where w-ps">PowerShell 일반 창</span> 또는 <span class="where w-term">터미널 (Linux·macOS)</span>에서 실행합니다.</p>
+
+  <h3>먼저 확인할 것</h3>
+  <table>
+    <tr><th>무엇을</th><th>명령</th><th>좋은 결과</th></tr>
+    <tr><td>Ollama 버전</td><td><code>ollama --version</code></td><td>버전이 나옴</td></tr>
+    <tr><td>모델을 받았는지</td><td><code>ollama list</code></td><td>설정에 적은 이름과 글자까지 같음</td></tr>
+    <tr><td>길이와 그래픽카드</td><td>에이전트를 쓰는 중에 <code>ollama ps</code></td><td><code>CONTEXT</code> 64000 안팎, <code>100% GPU</code></td></tr>
+  </table>
+
+  <h3>연결</h3>
+
+  <details class="trouble"><summary>OpenCode의 /models에 내 모델이 없다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Ollama가 꺼져 있거나, OpenCode를 먼저 켰거나, 모델을 받지 않았습니다.</dd>
+    <dt>해결</dt><dd><code>ollama list</code>에 모델이 나오는지 보고, OpenCode를 닫았다가 다시 엽니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>model '…' not found</summary><div class="body"><dl>
+    <dt>원인</dt><dd>설정에 적은 이름과 받은 모델의 이름이 다릅니다. Claude Code라면 opus·sonnet·haiku 줄을 빠뜨렸을 수 있습니다.</dd>
+    <dt>해결</dt><dd><code>ollama list</code>에 나오는 이름을 <code>:</code> 뒤까지 그대로 복사해 넣습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>Connection refused / Unable to connect</summary><div class="body"><dl>
+    <dt>원인</dt><dd>Ollama가 켜져 있지 않습니다.</dd>
+    <dt>해결</dt><dd>Windows·macOS는 Ollama 앱을 켭니다. Linux는 <code>sudo systemctl start ollama</code>를 실행합니다. <span class="where w-term">터미널 (Linux·macOS)</span></dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>You must be signed in to select a model<span class="os-chip">Copilot CLI</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>환경 변수가 전달되지 않아 GitHub의 모델을 쓰려고 합니다.</dd>
+    <dt>해결</dt><dd>Windows는 Copilot을 닫고 아이콘으로 다시 엽니다. 그래도 같으면 로그아웃했다가 다시 로그인합니다. Linux는 다시 로그인해야 적용됩니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>Codex 설정 파일을 읽을 수 없습니다<span class="os-chip">Codex CLI</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>같은 <code>[이름]</code>이 파일에 두 번 있거나 따옴표가 빠졌습니다.</dd>
+    <dt>해결</dt><dd>오류 끝의 줄 번호를 보고, 두 번 나온 이름은 하나로 합칩니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>로그인 화면이 나온다<span class="os-chip">Claude Code</span></summary><div class="body"><dl>
+    <dt>원인</dt><dd>이 PC에서 Claude Code를 처음 켰습니다. 프로젝트의 설정보다 로그인이 먼저입니다.</dd>
+    <dt>해결</dt><dd>창을 닫고 <a href="#claude">4절</a>의 마지막 단락대로 사용자 폴더의 설정 파일에 넣습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>보호 설정이 AIGenEnv가 만든 내용과 달라 시작하지 않았습니다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>프로젝트 폴더의 <code>opencode.json</code>이나 <code>.claude/settings.json</code>을 고쳤습니다. AIGenEnv가 지키는 파일입니다.</dd>
+    <dt>해결</dt><dd>화면에 나온 명령으로 되돌리고, <a href="#setup">4절</a>에 적힌 다른 파일에 넣습니다.</dd>
+  </dl></div></details>
+
+  <h3>답이 이상하거나 느릴 때</h3>
+
+  <details class="trouble"><summary>지시를 무시하거나 엉뚱한 답을 한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>대부분 읽을 수 있는 길이가 짧아 앞부분이 잘린 것입니다. Ollama는 잘렸다고 알려 주지 않습니다.</dd>
+    <dt>해결</dt><dd>쓰는 중에 <code>ollama ps</code>의 <code>CONTEXT</code>를 봅니다. 4096처럼 작으면 <a href="#install">3절</a>의 ②를 다시 합니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>파일을 고치지 않고 코드만 채팅에 적는다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>도구를 쓰지 못하는 모델이거나, 길이가 짧아 도구 설명이 잘렸습니다.</dd>
+    <dt>해결</dt><dd>길이를 먼저 확인하고, <a href="https://ollama.com/search?c=tools">tools 표시가 있는 모델</a>로 바꿉니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>답이 몇 분씩 걸린다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>모델이 그래픽카드 메모리에 다 들어가지 않아 일부를 CPU가 처리합니다.</dd>
+    <dt>해결</dt><dd><code>ollama ps</code>에 <code>CPU</code>가 보이면 더 작은 모델을 고릅니다. 길이는 줄이지 않습니다.</dd>
+  </dl></div></details>
+
+  <details class="trouble"><summary>기관 PC에서 모델을 받지 못한다</summary><div class="body"><dl>
+    <dt>원인</dt><dd>기관의 네트워크가 <code>ollama.com</code>을 막았습니다.</dd>
+    <dt>해결</dt><dd>우회하지 말고 전산·보안 담당에게 문의합니다.</dd>
+  </dl></div></details>
+</section>
+
+<!-- ===== 7. 제거 ===== -->
+<section class="card" id="remove">
+  <h2><span class="num">7</span>제거</h2>
+  <p>먼저 <a href="#back">5절의 되돌리기</a>를 합니다. 건너뛰면 코딩 에이전트가 없는 Ollama를 계속 찾습니다. 모델 파일이 가장 큰 공간을 차지합니다.</p>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-bar" role="tablist"></div>
+
+    <div class="tab-panel" data-os="windows" data-label="Windows">
+      <h3>Windows</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-ps">PowerShell 일반 창</span> <span class="where w-gui">Windows 화면</span></div>
+        <p><span class="where w-ps">PowerShell 일반 창</span> 받은 모델을 지웁니다. <code>ollama list</code>에 나오는 것마다 한 번씩 합니다.</p>
+        <div class="code"><pre>ollama rm gpt-oss:20b</pre></div>
+        <p><span class="where w-gui">Windows 화면</span> <span class="menu"><span>설정</span><i>→</i><span>앱</span><i>→</i><span>설치된 앱</span><i>→</i><span>Ollama</span><i>→</i><span>제거</span></span>를 누르고, 내 사용자 폴더에 <code>.ollama</code> 폴더가 남아 있으면 지웁니다. 환경 변수에서 <code>OLLAMA_</code>로 시작하는 줄도 지웁니다.</p>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="linux" data-label="Linux (Ubuntu)">
+      <h3>Linux (Ubuntu)</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-term">터미널 (Linux·macOS)</span></div>
+        <p>자동으로 켜지는 것을 끄고, 프로그램과 모델을 지웁니다.</p>
+        <div class="code"><pre>sudo systemctl disable --now ollama</pre></div>
+        <div class="code"><pre>sudo rm -r /etc/systemd/system/ollama.service /etc/systemd/system/ollama.service.d</pre></div>
+        <div class="code"><pre>sudo rm -r /usr/local/bin/ollama /usr/local/lib/ollama /usr/share/ollama</pre></div>
+        <div class="code"><pre>sudo userdel ollama</pre></div>
+        <div class="expect">새 터미널에서 <code>ollama --version</code>이 <code>command not found</code>면 끝입니다. "그런 파일이 없다"는 줄은 넘어가도 됩니다. <code>which ollama</code>가 다른 폴더를 가리켰다면 그 폴더의 것을 지웁니다.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-os="macos" data-label="macOS" data-sub="시험하지 않음">
+      <h3>macOS (시험하지 않음)</h3>
+      <div class="step">
+        <div class="step-head"><h4>제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>응용 프로그램 폴더의 Ollama를 휴지통에 넣고, 모델이 든 폴더를 지웁니다.</p>
+        <div class="code"><pre>rm -r ~/.ollama</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pager">
+  <a class="prev" href="10-age.html"><small>← 이전</small>10 age (백업 암호화)</a>
+  <a class="next" href="12-deploy.html"><small>다음 →</small>12 배포 서비스</a>
+</div>
+<footer>AIGenEnv 도구 매뉴얼 · <a href="guide.html">사용법 매뉴얼로</a></footer>
+</main>
+</div>
+
+<script>
+/* ===== 기본 동작: 이 블록은 모든 매뉴얼에서 그대로 복사해 쓴다 ===== */
+(function(){
+  document.documentElement.classList.add('js');
+  var PAGE = 'aigenenv-' + (location.pathname.split('/').pop() || 'manual');
+  function load(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }
+  function save(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* OS 탭: 한 곳에서 고르면 페이지의 모든 탭이 같이 바뀌고, 다음에 열 때도 기억한다 */
+  var guess = /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux';
+  var current = load('aigenenv-os', guess);
+  var groups = document.querySelectorAll('[data-tabs]');
+  function show(os){
+    current = os; save('aigenenv-os', os);
+    groups.forEach(function(g){
+      var panels = g.querySelectorAll('.tab-panel');
+      var has = Array.prototype.some.call(panels, function(p){ return p.dataset.os===os; });
+      var pick = has ? os : panels[0].dataset.os;
+      panels.forEach(function(p){ p.hidden = p.dataset.os!==pick; });
+      g.querySelectorAll('.tab-bar button').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.os===pick)); });
+    });
+  }
+  groups.forEach(function(g){
+    var bar = g.querySelector('.tab-bar');
+    g.querySelectorAll('.tab-panel').forEach(function(p){
+      var b = document.createElement('button');
+      b.type='button'; b.setAttribute('role','tab'); b.dataset.os=p.dataset.os;
+      b.textContent = p.dataset.label;
+      if(p.dataset.sub){ var s=document.createElement('small'); s.textContent=' ('+p.dataset.sub+')'; b.appendChild(s); }
+      b.addEventListener('click', function(){ show(p.dataset.os); });
+      bar.appendChild(b);
+    });
+  });
+  show(current);
+
+  /* 복사 버튼: 꺾쇠 자리 표시까지 그대로 복사한다 */
+  document.querySelectorAll('.code').forEach(function(box){
+    var pre = box.querySelector('pre');
+    var btn = document.createElement('button');
+    btn.type='button'; btn.className='copy'; btn.textContent='복사';
+    btn.addEventListener('click', function(){
+      var text = pre.innerText.replace(/\s+$/,'');
+      function done(){ btn.textContent='복사됨'; btn.classList.add('done'); setTimeout(function(){ btn.textContent='복사'; btn.classList.remove('done'); },1500); }
+      function fallback(){ var t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} document.body.removeChild(t); }
+      if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* 확인 체크: 이 PC의 브라우저에 기억하고, 목차 아래에 개수를 보인다 */
+  var checks = document.querySelectorAll('input[data-check]');
+  var progress = document.getElementById('progress');
+  function count(){
+    var n=0; checks.forEach(function(c){ if(c.checked) n++; });
+    if(progress) progress.textContent = '확인 체크: '+n+' / '+checks.length;
+  }
+  checks.forEach(function(c){
+    c.checked = load(PAGE+':'+c.dataset.check,'0')==='1';
+    c.addEventListener('change', function(){ save(PAGE+':'+c.dataset.check, c.checked?'1':'0'); count(); });
+  });
+  count();
+
+  /* 주소의 #으로 들어오면 접힌 트러블슈팅을 펼친다 */
+  function openHash(){ var el = location.hash && document.getElementById(location.hash.slice(1)); if(el && el.tagName==='DETAILS'){ el.open=true; } }
+  window.addEventListener('hashchange', openHash); openHash();
+  /* 인쇄할 때는 접힌 트러블슈팅을 모두 펼친다 */
+  window.addEventListener('beforeprint', function(){ document.querySelectorAll('details').forEach(function(d){ d.open=true; }); });
+  document.querySelectorAll('a[href^="#t-"]').forEach(function(a){ a.addEventListener('click', function(){ var el=document.getElementById(a.getAttribute('href').slice(1)); if(el) el.open=true; }); });
+})();
+</script>
+</body>
+</html>

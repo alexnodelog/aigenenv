@@ -475,7 +475,7 @@ try {
         $process = Start-Process -FilePath $powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-EncodedCommand', $encoded
         if ($process.ExitCode -ne 0) { throw "관리자 창이 오류로 끝났습니다(종료 코드 $($process.ExitCode))." }
     }
-    catch [InvalidOperationException] { throw '관리자 승인을 받지 못해 설치하지 않았습니다.' }
+    catch [InvalidOperationException] { throw '관리자 승인을 받지 못해 아무것도 설치하거나 지우지 않았습니다.' }
     finally { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
     if ($Step -eq 'uninstall') { return @() }
     $outcome = [IO.File]::ReadAllText($Outcome) | ConvertFrom-Json
@@ -710,18 +710,27 @@ function Start-Uninstall {
     Write-Host '지울 것' -ForegroundColor Cyan
     Write-Host "- $Programs (코딩 에이전트, uv, Python, 셸 감싸기 프로그램)"
     Write-Host '- 격리 장치의 Windows 계정 srt-sandbox와 방화벽 규칙, 관리 설정 파일, PC 전체 환경 변수'
+    Write-Host '되돌릴 것' -ForegroundColor Cyan
+    Write-Host '- 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것. 직접 정한 설정은 그대로 둡니다.'
     Write-Host '남겨 둘 것' -ForegroundColor Cyan
-    Write-Host '- 프로젝트 폴더, AIGenEnv 폴더, 내 계정의 에이전트 설정과 로그인'
+    Write-Host '- 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인'
     if ($left) { Write-Host "- winget으로 설치한 프로그램: $($left -join ', ')" }
     if (-not $Yes -and (Read-Host "`n지울까요? (y/n)") -ne 'y') { return }
-    Start-Elevated 'uninstall' @() @() | Out-Null
+    $hosts = Join-Path $(if ($Source) { $Source } else { Join-Path $Folder 'AIGenEnv' }) 'hosts'
+    $env:UV_PYTHON_INSTALL_DIR = "$Programs\python"
+    # Needs the Python that goes next.
+    $returned = try { Invoke-Native "$Bin\uv.exe" @('run', '--no-project', "$hosts\give_back.py"); $true } catch { $false }
+    try { Start-Elevated 'uninstall' @() @() | Out-Null }
+    catch {
+        # Nothing was removed, so the projects get their fence again.
+        try { Invoke-Native "$Bin\uv.exe" @('run', '--no-project', "$hosts\scope.py") } catch { Write-Host $_.Exception.Message }
+        throw
+    }
     $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk'
     if (Test-Path -LiteralPath $icon) { Remove-Item -LiteralPath $icon }
-    Write-Host '지웠습니다. 에이전트 설정을 되돌리려면 이름 끝이 .before-aigenenv인 파일을 원래 이름으로 바꾸세요.'
-    if (Test-Path "$env:USERPROFILE\.claude\settings.json") {
-        Write-Host '특히 Claude Code는 설정을 되돌리기 전까지 명령을 실행하지 못합니다: ' -NoNewline
-        Write-Host "$env:USERPROFILE\.claude\settings.json"
-    }
+    Write-Host '지웠습니다.'
+    if ($returned) { Write-Host '에이전트 설정도 되돌렸습니다. 남은 프로젝트를 에이전트로 열면 격리 없이 그 에이전트의 평소 설정으로 열립니다.' }
+    else { Write-Host '에이전트 설정은 되돌리지 못했습니다. Claude Code는 되돌리기 전까지 명령을 실행하지 못합니다. AIGenEnv를 다시 설치한 뒤 다시 지우면 되돌립니다.' -ForegroundColor Red }
 }
 
 if ($Elevated) {

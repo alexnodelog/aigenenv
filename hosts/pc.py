@@ -32,6 +32,8 @@ PRIVATE = HOME / ".aigenenv"
 COMMAND_LOG = PRIVATE / "logs"
 # What was added to this person's own settings only because the agents work only in projects. hosts/scope.py takes it out.
 ADDED = PRIVATE / "only-projects.json"
+# Everything that was ever added to their settings. hosts/give_back.py takes it out when AIGenEnv is removed.
+GIVEN = PRIVATE / "added-settings.json"
 
 
 def only_projects() -> bool:

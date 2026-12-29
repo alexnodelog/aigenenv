@@ -14,17 +14,11 @@
 코딩 에이전트는 Claude Code나 Codex처럼 PC에서 직접 파일을 만들고 명령을 실행하는 AI입니다.
 
 > [!WARNING]
-> **⚠️ 경고: 상용 AI에 넣은 내용은 외부로 전송됩니다**
+> **⚠️ 개발할 때 개인정보, 비공개 업무 자료, 비밀번호를 사용하지 마세요.** AI, GitHub 등 외부로 전송될 수 있습니다. 필요하면 가상 데이터를 사용하세요.
 >
 > AIGenEnv가 지키는 것은 두 가지입니다. 개발하는 동안에는 **내 PC의 다른 파일이 지워지거나 바뀌지 않게** 보호하고(전체 설치), **만드는 앱에는 시큐어코딩 기준과 보안 점검을 적용합니다.**
->
-> **AI에게 무엇을 보낼지는 이와 별개이고, 사용자가 정합니다.** Claude, ChatGPT 같은 상용 AI는 입력한 글과 AI가 읽은 파일을 그 회사의 서버로 보내 처리합니다. 보낸 데이터의 보관과 이용은 그 회사의 약관을 따르며, AIGenEnv의 책임 범위가 아닙니다. 개인정보, 비공개 업무 자료, 비밀번호는 넣지 마세요.
->
-> 밖으로 보내면 안 되는 자료를 다룬다면, OpenCode에 내 PC에서 돌아가는 오픈소스 AI(로컬 모델)를 연결해 쓰는 것을 권합니다. 성능이 좋은 PC가 필요하고, 상용 AI보다 결과가 떨어질 수 있습니다. 로컬 모델을 쉽게 쓰게 해 주는 앱은 만들 계획입니다.
 
 > **시험판입니다.** 먼저 써 보고 의견을 주실 분을 찾습니다. 중요한 업무나 실제 개인정보에는 아직 쓰지 마세요. 막힌 곳은 [Issues](https://github.com/alexnodelog/aigenenv/issues)에 적어 주세요.
->
-> **설치는 아직 열지 않았습니다.** 이 문서의 설치 명령은 v0.1.0 시험판을 올린 뒤부터 됩니다. AIGenEnv 메뉴와 가벼운 설치도 그때 함께 들어갑니다.
 
 ## 왜 AIGenEnv인가
 
@@ -180,13 +174,13 @@ AIGenEnv는 Windows에서는 `C:\projects\AIGenEnv`, Linux와 macOS에서는 `~/
 
 ### 지우기
 
-에이전트 채팅에서 `/logout`을 한 뒤 실행합니다. 프로젝트 폴더와 AIGenEnv 폴더는 남습니다.
+에이전트 채팅에서 `/logout`을 한 뒤 실행합니다. OpenCode는 채팅을 끄고 PowerShell이나 터미널에서 `opencode auth logout`을 실행합니다. 프로젝트 폴더와 AIGenEnv 폴더는 남습니다.
 
 - Windows(PowerShell): `$s = 'C:\projects\AIGenEnv'; & ([scriptblock]::Create([IO.File]::ReadAllText("$s\install\windows.ps1"))) -Source $s -Uninstall`
 - Ubuntu(터미널): `bash ~/projects/AIGenEnv/install/linux.sh --uninstall --source ~/projects/AIGenEnv`
 - macOS(터미널): `bash ~/projects/AIGenEnv/install/macos.sh --uninstall --source ~/projects/AIGenEnv`
 
-에이전트의 원래 설정은 이름 끝이 `.before-aigenenv`인 파일에 있습니다. 원래 이름으로 바꾸면 돌아옵니다. Claude Code는 이것을 되돌려야 명령을 다시 실행합니다.
+에이전트 설정은 AIGenEnv가 더한 것만 빠지고 저절로 돌아옵니다. 직접 정한 설정은 그대로입니다. 남은 프로젝트를 에이전트로 열면 격리 없이 열립니다.
 
 ## 지원하는 코딩 에이전트
 
@@ -275,6 +269,49 @@ AIGenEnv가 따로 있는 이유는 그 앞뒤까지 맡기 때문입니다.
 
 ## 들어 있는 것
 
+AIGenEnv는 세 가지로 이루어집니다. 이름을 외우거나 직접 부르지 않아도 됩니다. 에이전트가 지금 할 일에 맞는 것을 찾아 씁니다.
+
+| | 무엇인가 | 개수 |
+|---|---|---|
+| **룰** | 항상 지키는 기준. 어떤 기술을 쓰고, 무엇을 하면 안 되는지 | 공통 1개, 앱 종류 8개, 추가 기능 7개 |
+| **스킬** | 일하는 순서. 기획, 오류 찾기, 배포처럼 그 일을 할 때만 읽음 | 25개 |
+| **역할(서브에이전트)** | 일을 나눠 맡는 AI. 만든 AI가 자기 것을 검토하지 않게 함 | 3개 |
+
+<details>
+<summary>역할 3개</summary>
+
+- **planner(계획)**: 승인된 기획서를 작은 작업으로 나눕니다.
+- **builder(개발)**: 작업 하나를 맡아 시험을 먼저 쓰고 코드를 만듭니다.
+- **reviewer(검토)**: 만든 AI와 따로, 결과가 맞고 안전한지 확인합니다.
+
+</details>
+
+<details>
+<summary>스킬 25개</summary>
+
+| 언제 | 스킬 |
+|---|---|
+| 시작과 기획 | `project-setup` 프로젝트 준비, `discover` 질문하며 기획서 쓰기, `adr` 기술 결정과 이유 기록 |
+| 개발 | `orchestrate` 계획·개발·검토 진행, `diagnose` 오류 원인 찾기, `lockfile-conflict` 부품 목록 충돌 풀기, `handoff` 다음에 이어서 하도록 기록 |
+| 확인과 자동 검사 | `try-it` 내보내기 전에 직접 써 보기, `ci-setup` GitHub 자동 검사와 배포 준비 |
+| 앱 종류별 만들기와 배포 | `pyside-release`·`electron-release` PC 앱, `static-site-release`·`python-web-release`·`next-web-release`·`web-api-release` 웹, `expo-android-release` 모바일 앱, `agent-plugin-release` 에이전트 플러그인 |
+| 문서 검색(RAG) | `rag-setup` 검색 넣기, `rag-documents` 한글·PDF 등 문서 읽기, `rag-eval` 품질 재기, `rag-techniques` 고급 검색 |
+| 문서 생성 | `docgen-setup` 문서 만들기 넣기, `docgen-writing` AI로 글쓰기, `docgen-eval` 품질 재기 |
+| 기관 도입(시험판) | `institution-prep` 점검, 산출물, 설치 묶음 |
+
+</details>
+
+<details>
+<summary>룰 16개</summary>
+
+- **공통**: `GLOBAL_RULES.md`
+- **앱 종류**: PC 앱 `pc-app-python`·`pc-app-electron`, 웹 `web-static`·`web-python`·`web-ts`·`web-api`, 모바일 `mobile`, 에이전트 플러그인 `agent-plugin`
+- **추가 기능**: AI 연결 `module-ai-api`, 로컬 모델 `module-ai-local`·`module-model-fetch`, 문서 검색 `module-rag`, 문서 생성 `module-docgen`, 배포 `module-deployment`, 기관 도입 `module-institution`
+
+</details>
+
+폴더는 이렇게 나뉩니다.
+
 ```text
 AIGenEnv/
 ├─ GLOBAL_RULES.md        모든 프로젝트가 지키는 룰
@@ -298,8 +335,8 @@ AIGenEnv/
 **새 판 받기.** 새 판이 나오면 아이콘으로 열 때 알려 줍니다. 받으려면 바탕 화면의 AIGenEnv 아이콘을 열어 `새 AIGenEnv 판 받기`를 고르세요. 무엇이 바뀌는지 먼저 보여 주고, 묻지 않고 바꾸지 않습니다. 받지 않고 쓰던 판을 계속 써도 됩니다.
 
 **매뉴얼.** GitHub에서 누르면 화면이 아니라 코드가 보입니다. 설치한 뒤 AIGenEnv 폴더의 `manuals`에서 파일을 두 번 눌러 여세요.
-지금 있는 것: 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm·Node.js, 06 빌드 도구, 08 Docker·Podman, 09 PostgreSQL, 10 age(백업 잠그기), 12 배포 서비스.
-아직 없는 것: 00 시작하기, 07 Android 개발 도구, 11 로컬 모델 앱, 13 정리와 제거, 사용법 안내.
+지금 있는 것: 00 시작하기, 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm·Node.js, 06 빌드 도구, 08 Docker·Podman, 09 PostgreSQL, 10 age(백업 잠그기), 12 배포 서비스, 14 기관 도입과 산출물.
+아직 없는 것: 07 Android 개발 도구, 11 로컬 모델 앱, 13 정리와 제거, 사용법 안내.
 
 ## 가벼운 설치 (내 PC 보호 없음)
 
@@ -314,7 +351,7 @@ AIGenEnv/
 
 **명령을 승인받을지, 무엇을 막을지는 쓰던 에이전트의 설정을 그대로 따릅니다.** AIGenEnv가 바꾸지 않으니, 에이전트가 실행한 명령의 결과는 사용자가 책임집니다. 특히 OpenCode는 처음 설치한 상태에서 묻지 않고 명령을 실행하니, 쓰기 전에 승인 설정을 확인하세요.
 
-**AIGenEnv가 하나만 막습니다.** 에이전트가 AIGenEnv의 룰과 스킬을 고치려 하면 거절하고, 그래도 바뀐 것이 있으면 프로젝트를 열 때 되돌릴지 묻습니다. 완벽한 차단은 아닙니다. 이 기능이 켜지려면 처음 열 때 폴더를 신뢰한다고 답하고, Codex에서는 "Hooks need review"가 나오면 "Trust all and continue"를 고르세요. 가벼운 설치는 macOS에서는 아직 시험하지 않았습니다.
+**AIGenEnv가 하나만 막습니다.** 에이전트가 AIGenEnv의 룰과 스킬을 고치려 하면 거절하고, 그래도 바뀐 것이 있으면 프로젝트를 열 때 되돌릴지 묻습니다. 완벽한 차단은 아닙니다. 이 기능이 켜지려면 처음 열 때 폴더를 신뢰한다고 답하고, Codex에서는 "Hooks need review"가 나오면 "Trust all and continue"를 고르세요.
 
 **준비.** [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/), 쓸 코딩 에이전트를 직접 설치합니다. 그다음 **아래 두 방법 중 하나만** 고르세요. 결과는 같습니다.
 
@@ -356,7 +393,7 @@ AIGenEnv/
 
 ## 기관에 낼 수 있는 산출물 (시험판)
 
-만든 앱을 기관에 도입할 때 낼 문서를 자동으로 만듭니다. 앱을 한 번 릴리스한 뒤 에이전트에게 `기관 도입 준비`라고 말하면 시작합니다.
+만든 앱을 기관에 도입할 때 낼 문서를 자동으로 만듭니다. 앱을 한 번 릴리스한 뒤 에이전트에게 `기관 도입 준비`라고 말하면 시작합니다. 자세한 순서는 매뉴얼 14에 있습니다.
 
 **아직 시험판입니다.** Linux에서 견본 앱으로만 확인했고, Windows와 macOS, 실제 코딩 에이전트로 처음부터 끝까지 해 보는 것은 아직입니다. DB 문서와 기관 서버용 설치 묶음은 파이썬으로 만든 앱만 됩니다. 내기 전에 내용을 꼭 읽고 확인하세요.
 

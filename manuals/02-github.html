@@ -418,7 +418,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
       </div>
 
       <div class="step">
-        <div class="step-head"><h4>③ 직접 설치</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <div class="step-head"><h4>③ 직접 설치 (스크립트가 실패했을 때만)</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
         <p>macOS용 설치 도구 <a href="https://brew.sh/ko/">Homebrew</a>가 있으면 한 줄입니다.</p>
         <div class="code"><pre>brew install gh</pre></div>
         <div class="expect">오류 없이 끝나고, ①이 버전을 보여 줍니다.</div>
@@ -876,6 +876,7 @@ https://github.com/cli/cli/releases/tag/v2.xx.x</pre>숫자는 달라도 됩니�
       <h3>macOS (시험하지 않음)</h3>
       <div class="step">
         <div class="step-head"><h4>프로그램 제거</h4><span class="where w-mac">터미널 (Linux·macOS)</span></div>
+        <p>설치 스크립트로 설치한 gh는 AIGenEnv를 지울 때 함께 지워집니다(매뉴얼 00). Homebrew로 직접 설치했을 때만 실행합니다.</p>
         <div class="code"><pre>brew uninstall gh</pre></div>
         <div class="expect">오류 없이 끝납니다. gh 설정까지 지우려면 <code>rm -r ~/.config/gh</code>를 실행합니다.</div>
       </div>

@@ -16,17 +16,11 @@ A set of rules, skills and install scripts that lets people who never learned to
 A coding agent is an AI, such as Claude Code or Codex, that creates files and runs commands on your own PC.
 
 > [!WARNING]
-> **⚠️ Warning: what you put into a commercial AI is sent outside your PC**
+> **⚠️ Do not use personal data, non-public work material or passwords while developing.** They can be sent outside, for example to AI services and GitHub. If you need data, use made-up data.
 >
 > AIGenEnv protects two things. While you develop, it **keeps the other files on your PC from being deleted or changed** (full install), and **it applies secure coding criteria and security checks to the app you build.**
->
-> **What you send to the AI is a separate matter, and you decide it.** A commercial AI such as Claude or ChatGPT sends what you type and the files the AI reads to that company's servers for processing. How that data is kept and used follows the company's terms and is outside AIGenEnv's responsibility. Do not put in personal data, non-public work material or passwords.
->
-> If you work with material that must not leave your PC, we recommend connecting OpenCode to an open-source AI that runs on your own PC (a local model). It needs a powerful PC, and the results may not be as good as with a commercial AI. We plan to make an app that makes local models easy to use.
 
 > **This is a test release.** We are looking for people to try it early and tell us what they think. Do not use it yet for important work or real personal data. If you get stuck, please write it in [Issues](https://github.com/alexnodelog/aigenenv/issues).
->
-> **Installation is not open yet.** The install commands in this document will work once the v0.1.0 test release is published. The AIGenEnv menu and the light install will arrive with it.
 
 ## Why AIGenEnv
 
@@ -182,13 +176,13 @@ A record of what was installed is kept as `install-<date>.log` in `.aigenenv` in
 
 ### Uninstall
 
-Use `/logout` in the agent's chat first, then run the line below. Your project folders and the AIGenEnv folder stay.
+Use `/logout` in the agent's chat first, then run the line below. For OpenCode, close the chat and run `opencode auth logout` in PowerShell or a terminal instead. Your project folders and the AIGenEnv folder stay.
 
 - Windows (PowerShell): `$s = 'C:\projects\AIGenEnv'; & ([scriptblock]::Create([IO.File]::ReadAllText("$s\install\windows.ps1"))) -Source $s -Uninstall`
 - Ubuntu (terminal): `bash ~/projects/AIGenEnv/install/linux.sh --uninstall --source ~/projects/AIGenEnv`
 - macOS (terminal): `bash ~/projects/AIGenEnv/install/macos.sh --uninstall --source ~/projects/AIGenEnv`
 
-The agents' original settings are in files whose names end in `.before-aigenenv`. Rename them back to restore them. Claude Code runs no commands until you do.
+Your agent settings come back by themselves: only what AIGenEnv added is taken out, and settings you made yourself stay. If you open a remaining project with an agent, it opens without isolation.
 
 ## Supported coding agents
 
@@ -277,6 +271,49 @@ This comparison is based on the public descriptions of a few widely used bundles
 
 ## What is inside
 
+AIGenEnv is made of three things. You do not have to remember their names or call them yourself. The agent finds and uses what fits the work at hand.
+
+| | What it is | How many |
+|---|---|---|
+| **Rules** | Standards that always apply: which technology to use and what must not be done | 1 common, 8 app types, 7 added features |
+| **Skills** | The steps of a job, such as planning, finding a bug or deploying. Read only when that job is done | 25 |
+| **Roles (subagents)** | AIs that share the work, so that the AI that made something does not review it itself | 3 |
+
+<details>
+<summary>The 3 roles</summary>
+
+- **planner**: splits the approved plan document into small tasks.
+- **builder**: takes one task, writes the test first, then the code.
+- **reviewer**: separately from the AI that made it, checks that the result is correct and safe.
+
+</details>
+
+<details>
+<summary>The 25 skills</summary>
+
+| When | Skills |
+|---|---|
+| Starting and planning | `project-setup` prepare the project, `discover` ask questions and write the plan document, `adr` record technical decisions and their reasons |
+| Building | `orchestrate` run planning, building and review, `diagnose` find the cause of an error, `lockfile-conflict` resolve conflicts in the list of parts, `handoff` leave a record to continue from |
+| Checking and automatic checks | `try-it` try the app yourself before release, `ci-setup` prepare GitHub's automatic checks and deployment |
+| Building and releasing each app type | `pyside-release`, `electron-release` PC apps; `static-site-release`, `python-web-release`, `next-web-release`, `web-api-release` web; `expo-android-release` mobile apps; `agent-plugin-release` agent plugins |
+| Document search (RAG) | `rag-setup` add search, `rag-documents` read Hangul (HWP), PDF and other documents, `rag-eval` measure quality, `rag-techniques` advanced search |
+| Document writing | `docgen-setup` add document writing, `docgen-writing` write with AI, `docgen-eval` measure quality |
+| Hand-over to an institution (test version) | `institution-prep` checks, documents and the install package |
+
+</details>
+
+<details>
+<summary>The 16 rules</summary>
+
+- **Common**: `GLOBAL_RULES.md`
+- **App types**: PC apps `pc-app-python`, `pc-app-electron`; web `web-static`, `web-python`, `web-ts`, `web-api`; mobile `mobile`; agent plugins `agent-plugin`
+- **Added features**: connecting to AI `module-ai-api`, local models `module-ai-local`, `module-model-fetch`, document search `module-rag`, document writing `module-docgen`, deployment `module-deployment`, hand-over to an institution `module-institution`
+
+</details>
+
+The folders are laid out like this.
+
 ```text
 AIGenEnv/
 ├─ GLOBAL_RULES.md        Rules every project follows
@@ -300,8 +337,8 @@ A project gets a copy of only the rules, skills and check programs its app needs
 **Getting a new version.** When there is a new version, you are told when you open an icon. To take it, open the AIGenEnv icon on your desktop and choose `새 AIGenEnv 판 받기` (get the new AIGenEnv version). It first shows what will change, and changes nothing without asking. You can also keep using the version you have.
 
 **Manuals.** On GitHub, opening one shows its code instead of the page. After installing, open the files by double-clicking them in the `manuals` folder of AIGenEnv.
-Available now, in Korean: 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm and Node.js, 06 build tools, 08 Docker and Podman, 09 PostgreSQL, 10 age (locking backups), 12 deployment services.
-Not written yet: 00 Getting started, 07 Android tools, 11 local model app, 13 cleanup and removal, and the user guide.
+Available now, in Korean: 00 getting started, 01 Git, 02 GitHub, 03 VS Code, 04 uv, 05 pnpm and Node.js, 06 build tools, 08 Docker and Podman, 09 PostgreSQL, 10 age (locking backups), 12 deployment services, 14 hand-over to an institution and its documents.
+Not written yet: 07 Android tools, 11 local model app, 13 cleanup and removal, and the user guide.
 
 ## Light install (no protection for your PC)
 
@@ -316,7 +353,7 @@ This install adds only the rules and skills. It needs no administrator rights an
 
 **Which commands need your approval, and what is blocked, follow the settings of the agent you already use.** AIGenEnv does not change them, so you are responsible for the results of the commands the agent runs. In particular, OpenCode as first installed runs commands without asking, so check its approval settings before you use it.
 
-**AIGenEnv blocks only one thing.** If the agent tries to change AIGenEnv's rules and skills, it is refused, and if something was changed anyway, you are asked whether to restore it when you open the project. This is not a perfect block. For it to work, answer that you trust the folder the first time you open it, and in Codex choose "Trust all and continue" when "Hooks need review" appears. The light install has not been tested on macOS yet.
+**AIGenEnv blocks only one thing.** If the agent tries to change AIGenEnv's rules and skills, it is refused, and if something was changed anyway, you are asked whether to restore it when you open the project. This is not a perfect block. For it to work, answer that you trust the folder the first time you open it, and in Codex choose "Trust all and continue" when "Hooks need review" appears.
 
 **Before you start.** Install [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/) and your coding agent yourself. Then choose **only one of the two ways below**. The result is the same.
 
@@ -358,7 +395,7 @@ The skills do not work that way, and we do not test or support it.
 
 ## Documents for an institution (test version)
 
-AIGenEnv can write the documents you submit when an institution adopts your app. Release the app once, then tell the agent `기관 도입 준비` (prepare for adoption by an institution) to start. The documents are in Korean.
+AIGenEnv can write the documents you submit when an institution adopts your app. Release the app once, then tell the agent `기관 도입 준비` (prepare for adoption by an institution) to start. The documents are in Korean. Manual 14 explains the steps.
 
 **This is still a test version.** It has been checked only on Linux with a sample app. It has not been tried on Windows or macOS, or from start to finish with a real coding agent. The database documents and the install package for an institution's server work only for apps made in Python. Read and check the documents before you submit them.
 
