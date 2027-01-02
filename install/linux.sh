@@ -33,19 +33,23 @@ installed() { local name; for name in "$@"; do [ "$(dpkg-query -W -f '${db:Statu
 
 fence_works() { bwrap --unshare-all --ro-bind / / true; }
 
+fence_rows() {
+  add_row fence "보호 도구" "Ubuntu 꾸러미" "$(have_if installed $(fence_packages))" "에이전트의 명령이 내 파일을 못 보게 함" "apt-get install $(fence_packages | tr '\n' ' ')"
+  if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+    add_row apparmor "AppArmor 허용 규칙" "$release" "$(have_if fence_works)" "Ubuntu가 막아 둔 기능을 bubblewrap에만 열어 줌" "/etc/apparmor.d/bwrap 쓰기" "bubblewrap을 쓰는 모든 프로그램에 적용됨"
+    if chosen antigravity; then add_row antigravity_apparmor "Antigravity의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-antigravity)" "Antigravity의 보호가 켜지게 함" "/etc/apparmor.d/aigenenv-antigravity 쓰기" "내 계정에 설치한 Antigravity에만 적용됨"; fi
+    if chosen copilot; then add_row copilot_apparmor "Copilot의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-copilot)" "Copilot이 보호용 네트워크를 만들 수 있게 함" "/etc/apparmor.d/aigenenv-copilot 쓰기" "이 스크립트가 설치한 Copilot에만 적용됨"; fi
+  fi
+  if chosen copilot && ! { [ -r /dev/net/tun ] && [ -w /dev/net/tun ]; }; then
+    add_row tun "/dev/net/tun 권한" "$release" new "Copilot의 보호가 네트워크를 연결" "/etc/udev/rules.d/60-aigenenv-tun.rules 쓰기" "이 PC의 모든 사용자가 가상 네트워크 장치를 열 수 있음"
+  fi
+}
+
 os_rows() {
   add_row git "Git" "Ubuntu 꾸러미" "$(have_if has git)" "소스 코드 기록" "apt-get install git"
   add_row gh "GitHub CLI" "최신" "$(have_if has gh)" "터미널에서 GitHub 쓰기" "GitHub의 apt 저장소를 등록하고 apt-get install gh"
   add_row vscode "VS Code" "최신" "$(have_if has code)" "코드 보기와 터미널" "Microsoft의 apt 저장소를 등록하고 apt-get install code"
-  add_row fence "격리 도구" "Ubuntu 꾸러미" "$(have_if installed $(fence_packages))" "에이전트의 명령이 내 파일을 못 보게 함" "apt-get install $(fence_packages | tr '\n' ' ')"
-  if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
-    add_row apparmor "AppArmor 허용 규칙" "$release" "$(have_if fence_works)" "Ubuntu가 막아 둔 기능을 bubblewrap에만 열어 줌" "/etc/apparmor.d/bwrap 쓰기" "bubblewrap을 쓰는 모든 프로그램에 적용됨"
-    if chosen antigravity; then add_row antigravity_apparmor "Antigravity의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-antigravity)" "Antigravity의 격리가 켜지게 함" "/etc/apparmor.d/aigenenv-antigravity 쓰기" "내 계정에 설치한 Antigravity에만 적용됨"; fi
-    if chosen copilot; then add_row copilot_apparmor "Copilot의 AppArmor 허용 규칙" "$release" "$(have_if test -e /etc/apparmor.d/aigenenv-copilot)" "Copilot이 격리용 네트워크를 만들 수 있게 함" "/etc/apparmor.d/aigenenv-copilot 쓰기" "이 스크립트가 설치한 Copilot에만 적용됨"; fi
-  fi
-  if chosen copilot && ! { [ -r /dev/net/tun ] && [ -w /dev/net/tun ]; }; then
-    add_row tun "/dev/net/tun 권한" "$release" new "Copilot의 격리가 네트워크를 연결" "/etc/udev/rules.d/60-aigenenv-tun.rules 쓰기" "이 PC의 모든 사용자가 가상 네트워크 장치를 열 수 있음"
-  fi
+  [ "$scope" = light ] || fence_rows
   if tool postgresql; then
     add_row postgresql "PostgreSQL 명령 도구" "18" "$(have_if installed postgresql-client-18)" "데이터를 PostgreSQL에 두는 웹 앱을 만들 때(백업 명령)" "apt-get install postgresql-client-18 (서버는 빼고)" "Ubuntu에 18이 없으면 PostgreSQL의 apt 저장소를 등록함"
   fi
@@ -134,7 +138,7 @@ install_os_row() {
 }
 
 after_install() {
-  fence_works >/dev/null 2>&1 || warnings+=("격리 도구 bubblewrap이 실행되지 않습니다: $(fence_works 2>&1 | tail -n 1)")
+  [ "$scope" = light ] || fence_works >/dev/null 2>&1 || warnings+=("보호 도구 bubblewrap이 실행되지 않습니다: $(fence_works 2>&1 | tail -n 1)")
 }
 
 # The rest is the same on Linux and macOS.

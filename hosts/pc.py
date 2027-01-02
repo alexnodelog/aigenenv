@@ -21,7 +21,8 @@ SRT = AGENT_PROGRAMS / ("srt.cmd" if WINDOWS else "srt")
 WRAPPER = PROGRAMS / "shell" / "bash.exe"
 CERTIFICATES = PROGRAMS / "certificates.pem"
 FENCED_GIT_CONFIG = PROGRAMS / "gitconfig-fenced"
-# The human's choice at install: the coding agents work only in AIGenEnv projects, or in other folders too.
+# The human's choice at install: the coding agents work only in AIGenEnv projects (projects), or in other folders too
+# (everywhere). Or, later, no fence at all: the rules and skills only (light).
 SCOPE = PROGRAMS / "scope.txt"
 ONLY_PROJECTS = PROGRAMS / "only-projects.mjs"
 # Git, Node.js and PowerShell are there, and a fenced command runs them.
@@ -36,8 +37,16 @@ ADDED = PRIVATE / "only-projects.json"
 GIVEN = PRIVATE / "added-settings.json"
 
 
+def scope() -> str:
+    return SCOPE.read_text(encoding="utf-8").strip() if SCOPE.is_file() else ""
+
+
 def only_projects() -> bool:
-    return SCOPE.is_file() and SCOPE.read_text(encoding="utf-8").strip() == "projects"
+    return scope() == "projects"
+
+
+def light() -> bool:
+    return scope() == "light"
 
 
 def node() -> Path:

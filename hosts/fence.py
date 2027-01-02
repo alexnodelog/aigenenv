@@ -37,13 +37,15 @@ def runs(command: list[str]) -> bool:
 
 
 def problem(agent: str) -> str:
-    """Why the fence cannot run here, for the human. Empty when it can."""
+    """Why the fence cannot run here, for the human. Empty when it can, and where they want none."""
+    if pc.light():
+        return ""
     if agent in MANAGED and not MANAGED[agent].is_file():
         return f"관리 설정 파일이 없습니다: {MANAGED[agent]}"
     if agent == "copilot" and not COPILOT_HOOK.is_file():
         return f"관리 설정 파일이 없습니다. 설치 스크립트를 다시 실행하세요: {COPILOT_HOOK}"
     if agent == "opencode" and not pc.SRT.is_file():
-        return f"격리 장치 srt가 없습니다: {pc.SRT}"
+        return f"보호 장치 srt가 없습니다: {pc.SRT}"
     if agent == "antigravity" and not pc.node().is_file():
         return f"울타리 점검에 필요한 Node.js가 없습니다: {pc.node()}"
     if pc.WINDOWS:
@@ -58,7 +60,7 @@ def windows_problem(agent: str) -> str:
         if not pc.WRAPPER.is_file():
             return f"셸 감싸기 프로그램이 없습니다: {pc.WRAPPER}"
         if not pc.SRT.is_file():
-            return f"격리 장치 srt가 없습니다: {pc.SRT}"
+            return f"보호 장치 srt가 없습니다: {pc.SRT}"
         return "" if runs(["net.exe", "user", "srt-sandbox"]) else "srt가 쓰는 Windows 계정(srt-sandbox)이 없습니다."
     build, update = sys.getwindowsversion().build, windows_update()
     if build < OLDEST_WINDOWS_BUILD:

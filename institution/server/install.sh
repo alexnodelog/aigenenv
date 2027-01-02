@@ -1,6 +1,6 @@
 #!/bin/sh
 # 앱을 이 서버에 설치한다. 인터넷이 필요 없다. 관리자 권한으로 실행한다: sudo sh install.sh
-# 다시 실행하면 새 판으로 바꾸고, 설정 파일(/etc/@NAME@/env)은 그대로 둔다.
+# 다시 실행하면 새 버전으로 바꾸고, 설정 파일(/etc/@NAME@/env)은 그대로 둔다.
 set -eu
 NAME=@NAME@
 VERSION=@VERSION@

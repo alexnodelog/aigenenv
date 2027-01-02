@@ -239,7 +239,7 @@ def main() -> int:
         results.write("vulnerabilities", "잠금 파일|부품 수|알려진 취약점", [(one["lockfile"], one["packages"], ", ".join(one["vulnerabilities"]) or "없음") for one in results.checks["dependencies"]])
     if results.checks:
         results.write("exceptions", "어디|예외|이유|언제까지", [(one["where"], one["rule"], one["reason"] or "이유가 적혀 있지 않음", one.get("until", "")) for one in results.checks["exceptions"]])
-    results.write("check_history", "판|날짜|시험|알려진 취약점|검사", results.history())
+    results.write("check_history", "버전|날짜|시험|알려진 취약점|검사", results.history())
     for line in results.wrong:
         print(f"고칠 것: {line}", file=sys.stderr)
     if results.stale:

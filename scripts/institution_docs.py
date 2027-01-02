@@ -200,7 +200,7 @@ class Facts:
         return table("작업|요구사항|먼저 끝나야 하는 작업|첫 커밋|마지막 커밋|커밋 수|상태", rows, "계획 없음")
 
     def approvals(self) -> str:
-        return table("문서|승인한 판|날짜", [(a, b[:7], c) for a, b, c in re.findall(r"^- (\S+) @ ([0-9a-f]+) — (\S+)", self.state, re.M)], "기록 없음")
+        return table("문서|승인한 버전|날짜", [(a, b[:7], c) for a, b, c in re.findall(r"^- (\S+) @ ([0-9a-f]+) — (\S+)", self.state, re.M)], "기록 없음")
 
     def reviews(self) -> str:
         said = {"APPROVED": "승인", "check": "일반", "adversarial": "엄격"}

@@ -109,7 +109,7 @@ def main() -> int:
     parser.add_argument("--name", required=True, help="서버의 폴더, 계정, 서비스 이름")
     parser.add_argument("--app", required=True, help="uvicorn에 넘길 이름")
     parser.add_argument("--factory", action="store_true")
-    parser.add_argument("--before", help="앱을 시작하기 전에 돌릴 모듈(DB 판 올리기)")
+    parser.add_argument("--before", help="앱을 시작하기 전에 돌릴 모듈(DB 버전 올리기)")
     parser.add_argument("--add", action="append", default=[], help="저장소에 없는, 빌드한 화면 폴더")
     parser.add_argument("--web-apart", action="store_true", help="웹서버와 앱을 다른 서버에 둔다")
     parser.add_argument("--python", default="3.12")

@@ -14,6 +14,7 @@ import hashlib
 import importlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -128,11 +129,11 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
     if reason and not arguments.not_isolated:
         others = [HOSTS[name].NAME for name in HOSTS if not fence.problem(name)]
         raise pc.SetupError(
-            f"이 PC에서 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}\n"
-            f"설치 스크립트를 실행해 고치거나, 격리 없이 룰과 스킬만 쓰려면 --not-isolated 를 붙이세요.\n"
-            f"이 PC에서 격리 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
+            f"이 PC에서 {HOSTS[agent].NAME}의 보호를 켤 수 없습니다. {reason}\n"
+            f"설치 스크립트를 실행해 고치거나, 보호 없이 룰과 스킬만 쓰려면 --not-isolated 를 붙이세요.\n"
+            f"이 PC에서 보호 모드로 쓸 수 있는 에이전트: {', '.join(others) or '없음'}"
         )
-    project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
+    project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not (arguments.not_isolated or pc.light()))
     known = record and (project.private / "here.json").is_file()
     place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
     project = replace(project, place=place)
@@ -288,10 +289,12 @@ def editor_settings(project: pc.Project) -> dict[str, str]:
     Without the fence there is nothing to obey, and the chat stays as the human has it.
     That chat is also Copilot's panel. window.py opens a window where it is on, with the project's fence and without Local.
     """
-    if not project.isolated:
-        return {}
     file = project.repo / ".vscode" / "settings.json"
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    if not project.isolated:
+        # After a time with the fence our line goes again. Without that time the line is the human's.
+        had_fence = read_json(project.private / "here.json").get("isolated")
+        return {".vscode/settings.json": re.sub(r'\n  "chat\.disableAIFeatures": true,?(?=\n)', "", text, count=1)} if had_fence and text else {}
     if '"chat.disableAIFeatures"' in text:
         return {}  # already there, or the human decided otherwise
     line = '  "chat.disableAIFeatures": true'
@@ -369,6 +372,16 @@ def take_out(own: object, ours: object, before: object) -> object:
     return before if own == ours else own
 
 
+def old_environments(project: pc.Project) -> list[Path]:
+    """Python environments made with a Python in the user's own folder, which the fence closes: in it uv would run nothing."""
+    found = []
+    for file in [project.repo / ".venv" / "pyvenv.cfg", *project.worktrees.glob("*/.venv/pyvenv.cfg")]:
+        made_with = re.search(r"^home\s*=\s*(.+?)\s*$", on_disk(file) or "", flags=re.MULTILINE)
+        if made_with and Path(made_with[1]).is_relative_to(pc.HOME):
+            found.append(file.parent)
+    return found
+
+
 def here(project: pc.Project) -> str:
     """What only this PC knows of the project."""
     return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
@@ -387,6 +400,16 @@ def added_without_fence(project: pc.Project) -> dict:
     return read_json(project.private / SETTINGS).get("added", {})
 
 
+def of_the_other_kind(project: pc.Project) -> dict:
+    """Path → what a set-up with the fence, or without it, left there and this one does not want."""
+    if project.isolated:
+        return added_without_fence(project)
+    if not read_json(project.private / "here.json").get("isolated") or not (project.repo / RECORD).is_file():
+        return {}
+    before = load_project(project.repo)
+    return {str(project.repo / name): value for name, value in HOSTS[before.agent].files(before).items() if isinstance(value, dict)}
+
+
 def outside_files(project: pc.Project) -> dict[Path, str]:
     """This person's settings and this project's private files, neither in the repository."""
     host = HOSTS[project.agent]
@@ -394,9 +417,9 @@ def outside_files(project: pc.Project) -> dict[Path, str]:
     files[project.private / "here.json"] = here(project)
     if not project.isolated:
         files[project.private / SETTINGS] = settings_made(project)
-    added = added_without_fence(project) if project.isolated else {}
+    old = of_the_other_kind(project)
     for path, ours in host.user_files(project).items():
-        files[path] = as_text(merge(take_out(read_json(path), added.get(str(path), {}), {}) or {}, ours))
+        files[path] = as_text(merge(take_out(read_json(path), old.get(str(path), {}), {}) or {}, ours))
     if project.agent == "codex" and project.isolated:
         path, text = host.user_text(project, on_disk(pc.HOME / ".codex" / "config.toml") or "")
         files[path] = text
@@ -443,7 +466,7 @@ class Plan:
     def show(self) -> None:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
-        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
+        print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'보호 모드' if project.isolated else '보호 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
         print(f"아이콘이 여는 곳: {PLACES[project.place]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
@@ -471,6 +494,13 @@ class Plan:
 
     def write(self) -> None:
         repo = self.project.repo
+        for number, folder in enumerate(old_environments(self.project) if self.project.isolated else []):
+            # Moved first: if a program still uses it, this fails before anything is changed. uv makes it again from uv.lock.
+            away = repo / ".aigenenv" / "cache" / f"old-venv-{number}"
+            shutil.rmtree(away, ignore_errors=True)
+            away.parent.mkdir(parents=True, exist_ok=True)
+            folder.rename(away)
+            shutil.rmtree(away, ignore_errors=True)
         for name in self.replaced:
             kept = self.project.private / "before" / name
             write_file(kept, on_disk(repo / name) or "")

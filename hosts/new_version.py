@@ -45,7 +45,7 @@ def newer_version(quiet: bool = False) -> tuple[str, str] | None:
     found = versions(seconds=5 if quiet else 20)
     if found is None:
         if not quiet:
-            print("새 AIGenEnv 판이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 판으로 계속합니다.")
+            print("새 AIGenEnv 버전이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 버전으로 계속합니다.")
         return None
     return found if all(found) and number(found[1]) > number(found[0]) else None
 
@@ -73,20 +73,20 @@ def changes_for(project_files: list[str], here: str, newest: str) -> list[list[s
 def news() -> str:
     """One sentence when there is a newer version. Empty otherwise, also without a network."""
     found = newer_version(quiet=True)
-    return f"새 AIGenEnv 판이 있습니다: {found[1]} (지금 {found[0]})" if found else ""
+    return f"새 AIGenEnv 버전이 있습니다: {found[1]} (지금 {found[0]})" if found else ""
 
 
 def status() -> str:
     """What the menu says of the version when it opens."""
     found = versions(seconds=5)
     if found is None:
-        return "새 AIGenEnv 판이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 판을 그대로 쓰시면 됩니다."
+        return "새 AIGenEnv 버전이 있는지 확인하지 못했습니다(인터넷 연결). 지금 있는 버전을 그대로 쓰시면 됩니다."
     here, newest = found
     if not here or not newest:
         return ""
     if number(newest) > number(here):
-        return f'새 AIGenEnv 판이 있습니다: {newest} (지금 {here}). 받으려면 "새 AIGenEnv 판 받기"를 고르세요.'
-    return f"AIGenEnv는 최신 판입니다({here})."
+        return f'새 AIGenEnv 버전이 있습니다: {newest} (지금 {here}). 받으려면 "새 AIGenEnv 버전 받기"를 고르세요.'
+    return f"AIGenEnv는 최신 버전입니다({here})."
 
 
 def remind() -> None:
@@ -100,7 +100,7 @@ def remind() -> None:
         return
     text = news()
     if text and text != seen.get("told"):
-        print(f'\n{text}\n지금 받지 않아도 됩니다. 받으려면 바탕 화면의 "AIGenEnv"를 열어 "새 AIGenEnv 판 받기"를 고르세요.')
+        print(f'\n{text}\n지금 받지 않아도 됩니다. 받으려면 바탕 화면의 "AIGenEnv"를 열어 "새 AIGenEnv 버전 받기"를 고르세요.')
         input("Enter를 누르면 프로젝트를 엽니다.")
     REMINDED.parent.mkdir(exist_ok=True)
     REMINDED.write_text(json.dumps({"looked": today, "told": text or seen.get("told", "")}, ensure_ascii=False), encoding="utf-8")
@@ -112,7 +112,7 @@ def offer(project_files: list[str]) -> bool:
     if not found:
         return False
     here, newest = found
-    print(f"\n새 AIGenEnv 판이 있습니다: {newest} (지금 {here})")
+    print(f"\n새 AIGenEnv 버전이 있습니다: {newest} (지금 {here})")
     rows = changes_for(project_files, here, newest)
     if rows:
         print("프로젝트가 쓰는 파일 중 바뀐 것:")
@@ -123,11 +123,11 @@ def offer(project_files: list[str]) -> bool:
     while (answer := input("\n지금 받을까요? (1: 지금 받기 / 2: 나중에) ").strip()) not in ("1", "2"):
         pass
     if answer == "2":
-        print("지금 있는 판으로 계속합니다. 다음에 다시 알려 드립니다.\n")
+        print("지금 있는 버전으로 계속합니다. 다음에 다시 알려 드립니다.\n")
         return True
     if git("checkout", "--quiet", newest) is None:
-        raise pc.SetupError(f"새 판으로 바꾸지 못했습니다. {pc.AIGENENV}의 파일을 직접 고쳤는지 확인하세요. 아무것도 바뀌지 않았습니다.")
-    print(f"\n{newest}을 받았습니다. 이어서 이 PC와 프로젝트를 새 판에 맞춥니다.", flush=True)
+        raise pc.SetupError(f"새 버전으로 바꾸지 못했습니다. {pc.AIGENENV}의 파일을 직접 고쳤는지 확인하세요. 아무것도 바뀌지 않았습니다.")
+    print(f"\n{newest}을 받았습니다. 이어서 이 PC와 프로젝트를 새 버전에 맞춥니다.", flush=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("menu.py")), "--after-update"], check=False)
     input("\n끝났습니다. 하던 일은 다시 시작하세요. Enter를 누르면 닫힙니다.")
     sys.exit()

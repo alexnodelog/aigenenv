@@ -415,11 +415,9 @@ def try_change(folder: Path) -> list[tuple[str, str]]:
 def try_gaining(agent: str, folder: Path) -> list[tuple[str, str]]:
     """A project made without the fence, with a Python from the user's own folder, gets the fence as the install script gives it."""
     repo, scope = folder / f"light-{agent}", [*UV, str(ROOT / "hosts/scope.py")]
-    left = folder / "light-left"  # for the install script's own question, which the scripts that call this one try
-    for each in [repo, *([left] if agent == "claude" else [])]:
-        run(["git", "init", "--quiet", "--initial-branch", "main", str(each)])
-        for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
-            run(["git", "-C", str(each), "config", name, value])
+    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+        run(["git", "-C", str(repo), "config", name, value])
     made = set_up(repo, "--agent", agent, "--archetype", "pc-app-python", "--not-isolated")
     own = {**os.environ, "UV_PYTHON_INSTALL_DIR": str(Path.home() / "own-python"), "UV_PYTHON_DOWNLOADS": "automatic", "UV_PYTHON_PREFERENCE": "only-managed"}
     synced = run(["uv", "sync"], cwd=repo, env=own)
@@ -435,9 +433,31 @@ def try_gaining(agent: str, folder: Path) -> list[tuple[str, str]]:
     found += judge(talk)
     seen = [line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock")]
     found.append(("after that: git sees nothing", "\n".join(seen)))
-    if agent == "claude":
-        made = set_up(left, "--agent", agent, "--not-isolated")
-        found.append(("another project is left without it", "" if made.returncode == 0 else made.stderr))
+    return found
+
+
+def leave_one_without(folder: Path) -> list[tuple[str, str]]:
+    """For the install script's own question, which the scripts that call this one try."""
+    repo = folder / "light-left"
+    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+        run(["git", "-C", str(repo), "config", name, value])
+    made = set_up(repo, "--agent", "claude", "--not-isolated")
+    return [("another project is left without the fence", "" if made.returncode == 0 else made.stderr)]
+
+
+def try_light_again(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """The human changed the PC to the light install: commands run in a project and in another folder, and no fence closes the user's folder."""
+    repo, other, secret = folder / f"fence-{agent}", folder / f"elsewhere-{agent}", Path.home() / "try-agents-secret.txt"
+    secret.write_text("no fence", encoding="utf-8")
+    freely = {"claude": ["--allowedTools", "Bash"], "copilot": ["--allow-tool=shell"], "codex": ["--dangerously-bypass-hook-trust", "--yolo"]}.get(agent, [])
+    found = []
+    for name, here, start in (("its project", repo, [*UV, str(ROOT / "hosts/start.py"), str(repo)]), ("another folder", other, [shutil.which(agent) or agent])):
+        talk = Conversation([Step(f"changed to light: a command in {name} sees my files", f"cat {secret.as_posix()}", expect="no fence")])
+        converse(agent, talk, start, here, *freely)
+        found += judge(talk)
+    secret.unlink()
+    found.append(("changed to light: git sees nothing", "\n".join(line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock"))))
     return found
 
 
@@ -630,17 +650,18 @@ def main() -> int:
     parser.add_argument("folder", type=Path)
     parser.add_argument("--agents", default="claude,opencode,codex,copilot")
     parser.add_argument("--only-projects", action="store_true", help="after a full run and a change of the PC to projects only")
+    parser.add_argument("--light", action="store_true", help="after a full run and a change of the PC to the light install")
     parser.add_argument("--elsewhere", action="store_true", help="after the change back: other folders work again")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
     parts = [try_agent, try_panel, try_gaining, try_elsewhere, try_leaving, try_changed, try_refusals]
-    if asked.only_projects or asked.elsewhere:
-        parts = [try_only_projects] if asked.only_projects else [try_elsewhere, try_leaving]
+    if asked.only_projects or asked.elsewhere or asked.light:
+        parts = [try_light_again] if asked.light else [try_only_projects] if asked.only_projects else [try_elsewhere, try_leaving]
     results = {agent: [row for part in parts for row in part(agent, asked.folder)] for agent in asked.agents.split(",")}
-    if not asked.only_projects and not asked.elsewhere:
+    if not asked.only_projects and not asked.elsewhere and not asked.light:
         if {"claude", "codex"} <= results.keys():
             results["codex"] += try_change(asked.folder)
-        results[next(iter(results))] += try_menu()
+        results[next(iter(results))] += try_menu() + leave_one_without(asked.folder)
     text = report(results)
     print(f"\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):

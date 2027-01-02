@@ -395,7 +395,7 @@ def main() -> int:
         if set(asked.only.split(",")) - set(STEPS):
             raise CheckError(f"단계 이름은 {', '.join(STEPS)}")
         if changed_since(commit, asked.folder):
-            raise CheckError("커밋하지 않은 코드가 있다. 커밋한 판을 띄우고 다시 실행한다")
+            raise CheckError("커밋하지 않은 코드가 있다. 커밋한 버전을 띄우고 다시 실행한다")
         for name in asked.only.split(","):
             app = App(given)
             app.sign_in()  # 단계마다 새로 로그인한다. 공격 시험이 세션을 끝낼 수 있다

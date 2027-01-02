@@ -3,6 +3,7 @@
     uv run --no-project <AIGenEnv>/hosts/scope.py [--without-fence | --fence]
 
 The install script runs it. The choice itself is a file that only an administrator can change (pc.SCOPE).
+Where the human changed to the light install, every project and their own settings lose what made the fence.
 A project made before the install script ran has no fence. --without-fence names those projects and --fence gives it to
 them. For both the install script reads the start of a line: "? " is a project that can have the fence, and "! " is for
 "먼저 볼 것" of its result.
@@ -13,6 +14,7 @@ import sys
 from pathlib import Path
 
 import fence
+import give_back
 import pc
 import set_up_project
 from set_up_project import take_out
@@ -68,10 +70,26 @@ def give_fence() -> int:
     return 0
 
 
-def main() -> int:
-    if not pc.only_projects():
-        leave_only_projects()
+def leave_fence() -> int:
     failed = 0
+    for give in (give_back.user_settings, give_back.codex_settings):
+        try:
+            give()
+        except (pc.SetupError, OSError) as error:
+            failed += 1
+            print(f"에이전트의 내 설정을 되돌리지 못했습니다. {error}", file=sys.stderr)
+    if not failed:
+        pc.GIVEN.unlink(missing_ok=True)
+        pc.ADDED.unlink(missing_ok=True)
+    return failed
+
+
+def main() -> int:
+    failed = 0
+    if pc.light():
+        failed = leave_fence()
+    elif not pc.only_projects():
+        leave_only_projects()
     for record in sorted((pc.PRIVATE / "projects").glob("*/here.json")):
         here = json.loads(record.read_text(encoding="utf-8"))
         repo = Path(here["repo"])

@@ -43,8 +43,8 @@ A project is ready for work when `project.json` names an archetype or an own rul
      agent are enough. All rules and skills work. Approvals and limits stay the coding agent's
      own, as the human has set them, and AIGenEnv protects nothing on the PC. In a terminal window, in the folder that will hold both AIGenEnv
      and the projects: `git clone https://github.com/alexnodelog/aigenenv AIGenEnv`. The line
-     in step 3 then ends with `--not-isolated`. Moving to the fence later is the install script,
-     and the same line without `--not-isolated`.
+     in step 3 then ends with `--not-isolated`. Moving to the fence later is the install
+     script, which asks at its end whether these projects get it too.
 3. Show the command for a terminal window, with the paths filled in:
    `uv run --no-project "<AIGenEnv>/hosts/set_up_project.py" "<folder>" --agent <claude | opencode | codex | copilot | antigravity>`
 4. Say what follows: it lists every file it will write and asks once; it makes a shortcut
@@ -212,8 +212,9 @@ closing the coding agent:
 | The human wants | Added to the line |
 |---|---|
 | Another coding agent | `--agent <name>` |
-| The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
+| The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 버전 받기`. It shows what changed, takes the release and sets up every project again |
 | To prepare the finished app for an institution, with no `rules/module-institution.md` yet | `--modules <every module in .aigenenv/project.json>,institution`: the option replaces the list. After it they open the project and say "기관 도입 준비" again |
+| The fence for a PC that has none, no fence any more, or agents in other folders too | not this line: the "AIGenEnv" desktop icon, `코딩 에이전트나 도구 더 설치하기`. It asks for 1, 2 or 3 and changes every project of the PC with it |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that nothing of AIGenEnv then protects the PC, and approvals are the agent's own |
 

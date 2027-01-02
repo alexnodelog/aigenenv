@@ -50,17 +50,26 @@ for name in claude opencode codex copilot uv pre-commit pnpm age gh; do check "$
 
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
 
-# The same PC, changed to projects only, and back.
-scope=projects
-echo "::group::only projects"; install_all --yes; echo "::endgroup::"
-check "change to projects only" no_failure_in_log
+# The same PC in every direction: projects only (P), other folders too (E), and the light install without a fence (L).
+change() { # change <P, E or L> [options of try_agents.py]: "yes" to every question of the script
+  case "$1" in P) scope=projects ;; E) scope=everywhere ;; L) scope=light ;; esac
+  local name="$now to $1"; now="$1"; shift
+  echo "::group::change $name"; yes y | install_all; echo "::endgroup::"
+  check "change $name" no_failure_in_log
+  check "change $name: nothing to look at first" bash -c '! grep -h "^! .*light-\|^! .*fence-" "$HOME"/.aigenenv/install-*.log'
+  if [ "$now" = L ]; then check "change $name: no settings of ours" bash -c '! ls "$0"/*/.claude/settings.json /etc/codex/requirements.toml /etc/claude-code/managed-settings.d/aigenenv.json 2>/dev/null && ! grep -ls "permissions.elsewhere\|strictAllowlist\|only-projects\|AIGENENV_WORKTREES" "$HOME/.codex/config.toml" "$HOME/.claude/settings.json" "$HOME/.copilot/settings.json"' "$folder"
+  else check "change $name: every project has the fence" bash -c 'for file in "$HOME"/.aigenenv/projects/*/here.json; do grep -q "\"isolated\": true" "$file" || exit 1; done'; fi
+  [ $# = 0 ] || if uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" "$@"; then say "- OK coding agents, $name"; else say "- **FAIL** coding agents, $name"; failures="$failures, coding agents $name"; fi
+}
+now=E
+echo "::group::nobody to ask"; install_all --yes; echo "::endgroup::"
 check "a project without the fence is named" grep -h '^! .*light-left' "$HOME"/.aigenenv/install-*.log
-uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --only-projects && say "- OK coding agents, projects only" || { say "- **FAIL** coding agents, projects only"; failures="$failures, projects only"; }
-scope=everywhere
-echo "::group::back"; yes y | install_all; echo "::endgroup::"
-check "change back" no_failure_in_log
-check "after the yes that project has the fence" bash -c 'test -f "$0/light-left/.claude/settings.json" && ! grep -h "^! .*light-left" "$HOME"/.aigenenv/install-*.log' "$folder"
-uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && say "- OK coding agents, changed back" || { say "- **FAIL** coding agents, changed back"; failures="$failures, changed back"; }
+change P --only-projects
+change L --light
+change E --elsewhere
+change L
+change P
+change E --elsewhere
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
 check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"

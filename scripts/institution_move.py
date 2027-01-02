@@ -42,7 +42,7 @@ def korean(comment: str | None) -> str:
 
 
 def revision() -> str:
-    """앱은 시작할 때 이 값을 보고 DB가 맞는 판인지 확인한다."""
+    """앱은 시작할 때 이 값을 보고 DB가 맞는 버전인지 확인한다."""
     if not Path("alembic.ini").is_file():
         return ""
     from alembic.config import Config

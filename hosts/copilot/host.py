@@ -124,7 +124,7 @@ def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     command += [f"--deny-tool=write({path})" for path in pc.as_patterns(pc.own_paths(project))]
     environment = {"COPILOT_AUTO_UPDATE": "false"}
     if pc.only_projects() and not fenced(project):
-        raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
+        raise pc.SetupError(f"보호 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
     if not pc.only_projects():
         own = project_folder()
         if not (own / "settings.json").is_file():

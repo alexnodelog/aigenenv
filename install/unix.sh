@@ -43,12 +43,15 @@ agent_name() {
   esac
 }
 
+installed_agent() { if [ "$1" = antigravity ]; then [ -f "$record" ] && [ -x "$HOME/.local/bin/agy" ]; else [ -e "$agents_dir/bin/$1" ]; fi; }
+
 ask_agents() {
   echo "어떤 코딩 에이전트를 쓸까요?"
-  local names=(claude opencode codex copilot antigravity) i answer number
-  for i in 0 1 2 3 4; do echo "  $((i + 1)). $(agent_name "${names[$i]}")"; done
+  local names=(claude opencode codex copilot antigravity) i answer number now=""
+  for i in 0 1 2 3 4; do echo "  $((i + 1)). $(agent_name "${names[$i]}")"; if installed_agent "${names[$i]}"; then now="$now${now:+,}$((i + 1))"; fi; done
   while [ -z "$agents" ]; do
-    read -r -p "번호(여러 개는 1,3처럼): " answer
+    read -r -p "번호(여러 개는 1,3처럼${now:+, 그냥 Enter는 지금 설치된 $now}): " answer
+    answer="${answer:-$now}"
     for number in ${answer//,/ }; do
       case "$number" in [1-5]) chosen "${names[$((number - 1))]}" || agents="$agents${agents:+,}${names[$((number - 1))]}" ;; *) agents=""; break ;; esac
     done
@@ -76,12 +79,18 @@ EOF
 }
 
 ask_scope() {
-  local answer now="" now_number=1
+  local answer now="" now_number=1 numbers=1/2
   [ ! -f "$programs/scope.txt" ] || now="$(cat "$programs/scope.txt")"
-  case "$now" in projects) echo "지금은 1번입니다." ;; everywhere) echo "지금은 2번입니다."; now_number=2 ;; esac
+  case "$now" in projects) echo "지금은 1번입니다." ;; everywhere) echo "지금은 2번입니다."; now_number=2 ;; light) echo "지금은 3번입니다."; now_number=3 ;; esac
+  if [ -n "$now" ]; then
+    numbers=1/2/3
+    echo "  3. 가벼운 설치로 바꾸기 (내 PC 보호 없음)"
+    echo "     룰과 스킬만 쓰고, 승인과 차단은 코딩 에이전트의 내 설정을 따릅니다. 이미 만든 프로젝트의 보호도 꺼집니다."
+  fi
   while [ -z "$scope" ]; do
-    read -r -p "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2, 그냥 Enter는 ${now_number}) " answer
-    case "${answer:-$now_number}" in 1) scope=projects ;; 2) scope=everywhere ;; *) echo "1이나 2를 쓰세요." ;; esac
+    read -r -p "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. ($numbers, 그냥 Enter는 ${now_number}) " answer
+    case "${answer:-$now_number}" in 1) scope=projects ;; 2) scope=everywhere ;; 3) [ -n "$now" ] && scope=light ;; esac
+    [ -n "$scope" ] || echo "$numbers 중에서 쓰세요."
   done
 }
 
@@ -100,19 +109,25 @@ used_before() {
 }
 
 show_limits() {
+  if [ "$scope" = light ]; then
+    echo "- 내 PC 보호가 꺼집니다. 에이전트의 명령이 이 PC의 내 파일을 볼 수 있으니, 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
+    echo "- 내 계정의 에이전트 설정에서 AIGenEnv가 더한 보호 설정을 뺍니다. 직접 정한 설정은 그대로입니다."
+    echo "- 프로젝트의 코드, 룰, 스킬과 설치된 프로그램은 그대로입니다. 보호를 다시 켜려면 이 설치를 다시 실행해 1번이나 2번을 고릅니다."
+    return
+  fi
   if chosen claude; then echo "- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다."; fi
   if chosen opencode; then echo "- OpenCode: VS Code에서는 확장을 설치하면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다(매뉴얼 03)."; fi
   if chosen codex; then echo "- Codex: 전체 접근 방식을 쓸 수 없습니다."; fi
   if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 곳으로 VS Code를 고릅니다."; fi
-  if chosen antigravity; then echo "- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다."; fi
+  if chosen antigravity; then echo "- Antigravity: 보호 밖에서 명령을 실행할 수 없습니다."; fi
   if [ "$scope" = projects ]; then
     echo "- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다."
     if chosen antigravity; then echo "- Antigravity의 이 제한은 내 계정 설정에만 넣을 수 있습니다. 그 설정을 지우면 풀립니다."; fi
     return
   fi
-  echo "- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
-  if chosen opencode; then echo "- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다."; fi
-  if chosen codex; then echo "- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
+  echo "- 다른 폴더에는 AIGenEnv의 보호가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
+  if chosen opencode; then echo "- OpenCode는 자체 보호 기능이 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다."; fi
+  if chosen codex; then echo "- Codex는 다른 폴더에서도 자체 보호 기능을 쓰고, 막힌 명령은 하나씩 승인해 실행합니다."; fi
   if chosen copilot; then echo "- Copilot으로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. copilot만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다."; fi
   if chosen antigravity; then echo "- Antigravity로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. agy만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다."; fi
   if chosen copilot || chosen antigravity; then
@@ -123,7 +138,7 @@ show_limits() {
 common_rows() {
   local node uv agent package version
   node="$(value_of node version)"
-  add_row node "Node.js" "$node" "$(have_if grep -qx "node|$node" "$record")" "코딩 에이전트와 격리 장치를 실행" "nodejs.org 파일을 받아 확인한 뒤 $programs 에 풀기"
+  add_row node "Node.js" "$node" "$(have_if grep -qx "node|$node" "$record")" "코딩 에이전트와 보호 장치를 실행" "nodejs.org 파일을 받아 확인한 뒤 $programs 에 풀기"
   uv="$(value_of uv version)"
   add_row uv "uv, Python, pre-commit" "$uv, $(value_of python), $(value_of preCommit)" "$(have_if grep -qx "uv|$uv|$(value_of python)|$(value_of preCommit)" "$record")" "파이썬과 점검 스크립트 실행" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기" "$path_note"
   for agent in ${agents//,/ }; do
@@ -135,11 +150,12 @@ common_rows() {
     version="$(value_of agents "$agent" version)"
     add_row "$agent" "$(agent_name "$agent")" "$version" "$(have_if test "$(package_version "$package")" = "$version")" "코딩 에이전트" "npm install $package" "시험을 통과한 버전으로 고정. 자동 업데이트 끔"
   done
-  if chosen opencode; then
+  if chosen opencode && [ "$scope" != light ]; then
     version="$(value_of srt version)"
-    add_row srt "격리 장치 srt" "$version" "$(have_if test "$(package_version "$(value_of srt package)")" = "$version")" "OpenCode의 명령이 내 파일을 못 보게 함" "npm install $(value_of srt package)"
+    add_row srt "보호 장치 srt" "$version" "$(have_if test "$(package_version "$(value_of srt package)")" = "$version")" "OpenCode의 명령이 내 파일을 못 보게 함" "npm install $(value_of srt package)"
   fi
-  add_row policy "관리 설정 파일" "$release" new "에이전트를 쓰는 곳을 정하고, 격리를 끄고 쓰지 못하게 함" "설정 파일 쓰기" "이 PC의 모든 사용자에게 적용됨"
+  if [ "$scope" = light ]; then add_row policy "관리 설정 파일" "$release" new "내 PC 보호를 끔" "AIGenEnv가 쓴 설정 파일 지우기" "이 PC의 모든 사용자에게 적용됨"
+  else add_row policy "관리 설정 파일" "$release" new "에이전트를 쓰는 곳을 정하고, 보호를 끄고 쓰지 못하게 함" "설정 파일 쓰기" "이 PC의 모든 사용자에게 적용됨"; fi
   if tool pnpm; then
     version="$(value_of pnpm version)"
     add_row pnpm "pnpm" "$version" "$(have_if grep -qx "pnpm|$version" "$record")" "웹 화면·Electron·모바일 앱을 만들 때" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
@@ -152,13 +168,15 @@ common_rows() {
   [ ! -d "$HOME/.aigenenv/projects" ] || add_row scope "이미 만든 프로젝트" "$release" new "고른 방식에 맞춤" "프로젝트마다 준비를 다시 하고 커밋" "열어 둔 에이전트와 VS Code를 먼저 닫으세요"
 }
 
+verb() { if [ "$1" = policy ] && [ "$scope" = light ]; then echo "$3"; else echo "$2"; fi; }
+
 show_plan() {
   local row id name version state why how note
   printf '\n설치 전 안내\n'
   for row in "${rows[@]}"; do
     IFS='|' read -r id name version state why how note <<<"$row"
     if [ "$state" = have ]; then echo "- $name [$version]: 이미 있음, 건드리지 않음"; continue; fi
-    echo "- $name [$version]: 설치"
+    echo "- $name [$version]: $(verb "$id" 설치 지움)"
     echo "    왜: $why"
     echo "    방법: $how"
     [ -z "$note" ] || echo "    주의: $note"
@@ -167,7 +185,7 @@ show_plan() {
   echo "- 관리자(sudo) 비밀번호를 물을 수 있습니다."
   used_before
   show_limits
-  echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
+  [ "$scope" = light ] || echo "- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 보호 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다."
 }
 
 confirm() {
@@ -259,6 +277,12 @@ remove_managed() { if grep -qxF "policy|$1" "$record"; then sudo rm -f "$1"; fi;
 
 install_policy() {
   local copilot_settings=hosts/copilot/managed-settings.json copilot_hook=hosts/copilot/keep-projects-fenced.json codex_rules=hosts/codex/requirements.toml
+  if [ "$scope" = light ]; then
+    local file
+    for file in "$claude_policy" "$opencode_policy" "$copilot_policy" /etc/github-copilot/policy.d/aigenenv.json /etc/codex/requirements.toml /etc/codex/config.toml; do remove_managed "$file" || return 1; done
+    echo "$scope" | sudo tee "$programs/scope.txt" >/dev/null
+    return
+  fi
   if [ "$scope" = projects ]; then
     copilot_settings=hosts/only_projects/copilot-settings.json copilot_hook=hosts/only_projects/copilot-hook.json codex_rules=hosts/only_projects/codex.toml
     sudo install -m 644 "$work/hosts/only_projects/only-projects.mjs" "$programs/only-projects.mjs" || return 1
@@ -293,7 +317,7 @@ install_scope() { env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/
 # A project made before this script ran has no fence, and the coding agent in it says nothing of that.
 offer_fence() {
   local line found="" can=()
-  [ -d "$HOME/.aigenenv/projects" ] || return 0
+  [ -d "$HOME/.aigenenv/projects" ] && [ "$scope" != light ] || return 0
   found="$(env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/scope.py" --without-fence)" || { warnings+=("보호 없이 쓰는 프로젝트가 있는지 확인하지 못했습니다."); return 0; }
   while IFS= read -r line; do case "$line" in "? "*) can+=("${line#??}") ;; esac; done <<<"$found"
   if [ "${#can[@]}" -gt 0 ] && [ "$yes" = 0 ]; then
@@ -306,7 +330,7 @@ offer_fence() {
     fi
   fi
   while IFS= read -r line; do case "$line" in "! "*) warnings+=("${line#??}") ;; "보호를 켰습니다"* | "직접 만든 설정"*) echo "$line" ;; esac; done <<<"$found"
-  [ "${#can[@]}" -eq 0 ] || for line in "${can[@]}"; do warnings+=("보호 없이 쓰는 프로젝트: $line. 보호를 켜려면 바탕 화면의 AIGenEnv에서 4번을 고르고, 끝날 때 나오는 질문에 y를 쓰세요."); done
+  [ "${#can[@]}" -eq 0 ] || for line in "${can[@]}"; do warnings+=("보호 없이 쓰는 프로젝트: $line. 보호를 켜려면 바탕 화면의 AIGenEnv에서 \"코딩 에이전트나 도구 더 설치하기\"를 고르고, 끝날 때 나오는 질문에 y를 쓰세요."); done
 }
 
 install_antigravity() {
@@ -349,7 +373,7 @@ show_results() {
     result=ok
     for result_row in "${results[@]}"; do [ "${result_row%%|*}" = "$id" ] && result="${result_row#*|}"; done
     if [ "$state" = have ]; then lines+=("- $name [$version]: 이미 있음")
-    elif [ "$result" = ok ]; then lines+=("- $name [$version]: 설치함")
+    elif [ "$result" = ok ]; then lines+=("- $name [$version]: $(verb "$id" 설치함 지움)")
     else
       case "$id" in gh) result="$result (매뉴얼 02를 보고 직접 설치한 뒤 다시 실행해도 됩니다)" ;; vscode) result="$result (매뉴얼 03을 보고 직접 설치한 뒤 다시 실행해도 됩니다)" ;; esac
       lines+=("- $name [$version]: 실패"); warnings+=("$name: $result"); failed=1
@@ -383,7 +407,7 @@ uninstall() {
   [ -f "$record" ] || fail "AIGenEnv가 설치한 기록이 없습니다: $record"
   echo "지울 것: $programs (코딩 에이전트, uv, Python$([ ! -e "$bin/gh" ] || echo ", GitHub CLI")), 그리고"
   grep '^policy|' "$record" | cut -d'|' -f2 | sed 's/^/  /'
-  echo "되돌릴 것: 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것, 에이전트에 넣은 project-setup 스킬. 직접 정한 설정은 그대로 둡니다."
+  echo "되돌릴 것: 내 계정의 에이전트 설정과 프로젝트의 보호 설정에서 AIGenEnv가 더한 것, 에이전트에 넣은 project-setup 스킬. 직접 정한 설정은 그대로 둡니다."
   echo "남겨 둘 것: 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, 설치 기록(~/.aigenenv), $kept"
   [ ! -e "$HOME/.local/bin/agy" ] || echo "  Antigravity CLI도 남습니다. 구글이 내 계정에 따로 설치합니다. 지우려면: rm ~/.local/bin/agy"
   confirm "지울까요?" || return 0
@@ -394,7 +418,7 @@ uninstall() {
   sudo rm -rf "$programs"
   rm -f "$HOME/Desktop/AIGenEnv.command" "$HOME/.local/share/applications/aigenenv-AIGenEnv.desktop" "$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")/aigenenv-AIGenEnv.desktop"
   echo "지웠습니다."
-  if [ "$returned" = 1 ]; then echo "에이전트 설정도 되돌렸습니다. 남은 프로젝트를 에이전트로 열면 격리 없이 그 에이전트의 평소 설정으로 열립니다."
+  if [ "$returned" = 1 ]; then echo "에이전트 설정도 되돌렸습니다. 남은 프로젝트를 에이전트로 열면 보호 없이 그 에이전트의 평소 설정으로 열립니다."
   else echo "에이전트 설정은 되돌리지 못했습니다. AIGenEnv를 다시 설치한 뒤 다시 지우면 되돌립니다."; fi
 }
 
@@ -421,7 +445,7 @@ main() {
   for id in ${tools//,/ }; do
     case ",$known_tools," in *",$id,"*) ;; *) fail "이 스크립트가 모르는 도구입니다: $id (아는 도구: $known_tools)" ;; esac
   done
-  case "$scope" in "" | projects | everywhere) ;; *) fail "--scope 뒤에는 projects나 everywhere를 씁니다: $scope" ;; esac
+  case "$scope" in "" | projects | everywhere | light) ;; *) fail "--scope 뒤에는 projects, everywhere, light 가운데 하나를 씁니다: $scope" ;; esac
   check_pc
   # Adding a tool or an agent keeps the choice made before.
   if [ -z "$scope" ] && [ -n "$agents" ] && [ -f "$programs/scope.txt" ]; then scope="$(cat "$programs/scope.txt")"; fi

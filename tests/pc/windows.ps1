@@ -119,18 +119,30 @@ uv run --no-project "$Checkout\tests\pc\try_agents.py" $run --agents $($Agents -
 }
 
 Test-Agents 'projects and other folders' '' 45
-# The same PC, changed to projects only, and back.
-foreach ($step in @('projects', 'projects only', '--only-projects'), @('everywhere', 'changed back', '--elsewhere')) {
+Write-Host '::group::nobody to ask'
+$warnings = Install-All
+Write-Host '::endgroup::'
+Assert-That 'a project without the fence is named' (@($warnings | Where-Object { $_.Contains('light-left') }).Count -eq 1) ($warnings -join ' / ')
+# The same PC in every direction, with "yes" to every question of the script: projects only, other folders too, and the
+# light install without a fence.
+$now = $scope
+foreach ($step in @('projects', '--only-projects'), @('light', '--light'), @('everywhere', '--elsewhere'), @('light', ''), @('projects', ''), @('everywhere', '--elsewhere')) {
     $scope = $step[0]
-    Write-Host "::group::change to $scope"
-    $warnings = Install-All -Ask:($scope -eq 'everywhere')
+    $name = "$now to $scope"
+    $now = $scope
+    Write-Host "::group::change $name"
+    $warnings = Install-All -Ask
     Write-Host '::endgroup::'
-    $left = @($warnings | Where-Object { $_.Contains('light-left') })
-    if ($scope -eq 'projects') { Assert-That 'a project without the fence is named' ($left.Count -eq 1) ($warnings -join ' / ') }
-    else { Assert-That 'after the yes that project has the fence' ($left.Count -eq 0 -and (Test-Path "$run\light-left\.claude\settings.json")) ($warnings -join ' / ') }
-    $warnings = @($warnings | Where-Object { $_ -notin $left })
-    Assert-That "change to $scope" ($warnings.Count -eq 0) ($warnings -join ' / ')
-    Test-Agents $step[1] $step[2] 20
+    Assert-That "change $name" ($warnings.Count -eq 0) ($warnings -join ' / ')
+    $records = @(Get-ChildItem "$env:USERPROFILE\.aigenenv\projects\*\here.json")
+    $fenced = @($records | Where-Object { Select-String -Quiet -LiteralPath $_.FullName -Pattern '"isolated": true' })
+    Assert-That "change ${name}: the projects" ($fenced.Count -eq $(if ($scope -eq 'light') { 0 } else { $records.Count })) "$($fenced.Count) of $($records.Count) have the fence"
+    if ($scope -eq 'light') {
+        $left = @('.codex\config.toml', '.claude\settings.json', '.copilot\settings.json') | ForEach-Object { Join-Path $env:USERPROFILE $_ } | Where-Object { (Test-Path $_) -and (Select-String -Quiet -LiteralPath $_ -Pattern 'permissions.elsewhere|GIT_BASH_PATH|only-projects|AIGENENV_WORKTREES') }
+        $left = @($left) + @("$env:ProgramData\OpenAI\Codex\requirements.toml", "$env:ProgramFiles\GitHubCopilot\managed-settings.json", "$env:ProgramFiles\ClaudeCode\managed-settings.d\aigenenv.json" | Where-Object { Test-Path $_ })
+        Assert-That "change ${name}: no settings of ours" ($left.Count -eq 0) ($left -join ', ')
+    }
+    if ($step[1]) { Test-Agents $name $step[1] 20 }
 }
 
 Write-Host '::group::uninstall'

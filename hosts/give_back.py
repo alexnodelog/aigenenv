@@ -16,8 +16,7 @@ from pathlib import Path
 import pc
 import set_up_project
 from codex import host as codex
-from scope import take_out
-from set_up_project import as_text, git, on_disk, read_json, remove_empty_folders, write_file
+from set_up_project import as_text, git, on_disk, read_json, remove_empty_folders, take_out, write_file
 
 PLUGIN, MARKET = "aigenenv@aigenenv", "aigenenv"  # .claude-plugin/marketplace.json
 SKILL = "skills/project-setup/SKILL.md"

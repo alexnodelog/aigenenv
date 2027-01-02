@@ -5,7 +5,7 @@
 #   $s = 'C:\projects\AIGenEnv'; & ([scriptblock]::Create([IO.File]::ReadAllText("$s\install\windows.ps1"))) -Source $s
 # It shows one table of what it will install and asks once. Windows then asks once for administrator rights.
 param(
-    [ValidateSet('', 'projects', 'everywhere')]
+    [ValidateSet('', 'projects', 'everywhere', 'light')]
     [string]$Scope = '',
     [string[]]$Agents,
     [string[]]$Tools,
@@ -155,7 +155,7 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
     $rows.Add((New-Row 'gh' 'GitHub CLI' '최신' '터미널에서 GitHub 쓰기' 'winget install GitHub.cli' ([bool](Get-CommandPath 'gh.exe')) -Manual '02'))
     $code = @("$env:ProgramFiles\Microsoft VS Code\Code.exe", "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe")
     $rows.Add((New-Row 'vscode' 'VS Code' '최신' '코드 보기와 터미널' 'winget install Microsoft.VisualStudioCode' (Test-AnyPath $code) -Manual '03'))
-    $rows.Add((New-Row 'node' 'Node.js LTS' '최신' '코딩 에이전트와 격리 장치를 실행' 'winget install OpenJS.NodeJS.LTS' (Test-Path "$NodeFolder\node.exe") -Manual '05'))
+    $rows.Add((New-Row 'node' 'Node.js LTS' '최신' '코딩 에이전트와 보호 장치를 실행' 'winget install OpenJS.NodeJS.LTS' (Test-Path "$NodeFolder\node.exe") -Manual '05'))
     $python = @(Get-ChildItem "$Programs\python" -Directory -Filter "cpython-$($Versions.python).*" -ErrorAction SilentlyContinue).Count -gt 0
     $rows.Add((New-Row 'uv' 'uv, Python, pre-commit' "$($Versions.uv.version), $($Versions.python), $($Versions.preCommit)" '파이썬과 점검 스크립트 실행' "GitHub 릴리스 파일을 받아 확인한 뒤 $Bin 에 풀기" ((Test-Path "$Bin\uv.exe") -and $python -and (Test-Path "$Bin\pre-commit.exe")) 'PC 전체 환경 변수 셋(UV_…)을 만듦' -Manual '04'))
     foreach ($agent in $Chosen) {
@@ -166,16 +166,17 @@ function Get-Plan([string[]]$Chosen, [string[]]$Extra, $Versions) {
         }
         $rows.Add((New-Row $agent $AgentNames[$agent] $pinned.version '코딩 에이전트' "npm install $($pinned.package)" ((Get-PackageVersion $pinned.package) -eq $pinned.version) '시험을 통과한 버전으로 고정. 자동 업데이트 끔'))
     }
-    if ($wrapped) {
+    if ($wrapped -and $Scope -ne 'light') {
         $srt = ((Get-PackageVersion $Versions.srt.package) -eq $Versions.srt.version) -and (Test-SandboxAccount) -and ((Test-Path "$Programs\localhost-open") -ne [bool]$CloseLocalhost)
-        $rows.Add((New-Row 'srt' '격리 장치 srt' $Versions.srt.version '에이전트의 명령이 내 파일을 못 보게 함' 'npm install, srt windows-install' $srt 'Windows 계정 srt-sandbox와 방화벽 규칙을 만듦. 격리 안에서 이 PC의 localhost에 접속할 수 있음'))
-        $rows.Add((New-Row 'wrapper' '셸 감싸기 프로그램' $Release '에이전트의 명령을 격리 장치로 넘김' '이 PC에서 컴파일' $false 'AIGenEnv 프로젝트 폴더에서만 격리를 걺(아래 주의)'))
+        $rows.Add((New-Row 'srt' '보호 장치 srt' $Versions.srt.version '에이전트의 명령이 내 파일을 못 보게 함' 'npm install, srt windows-install' $srt 'Windows 계정 srt-sandbox와 방화벽 규칙을 만듦. 보호 안에서 이 PC의 localhost에 접속할 수 있음'))
+        $rows.Add((New-Row 'wrapper' '셸 감싸기 프로그램' $Release '에이전트의 명령을 보호 장치로 넘김' '이 PC에서 컴파일' $false 'AIGenEnv 프로젝트 폴더에서만 보호함(아래 주의)'))
     }
     if ('copilot' -in $Chosen) {
         $have = (Test-Path "$Programs\pwsh\pwsh.exe") -and (Get-Content -LiteralPath $Record -ErrorAction SilentlyContinue) -contains "powershell|$($Versions.powershell.version)"
         $rows.Add((New-Row 'powershell' 'PowerShell 7' $Versions.powershell.version 'Copilot이 명령을 실행하는 셸' "GitHub 릴리스 파일을 받아 확인한 뒤 $Programs\pwsh 에 풀기" $have))
     }
-    $rows.Add((New-Row 'policy' '관리 설정 파일' $Release '에이전트를 쓰는 곳을 정하고, 격리를 끄고 쓰지 못하게 함' '설정 파일 쓰기' $false '이 PC의 모든 사용자에게 적용됨'))
+    if ($Scope -eq 'light') { $rows.Add((New-Row 'policy' '관리 설정 파일' $Release '내 PC 보호를 끔' 'AIGenEnv가 쓴 설정 파일 지우기' $false '이 PC의 모든 사용자에게 적용됨')) }
+    else { $rows.Add((New-Row 'policy' '관리 설정 파일' $Release '에이전트를 쓰는 곳을 정하고, 보호를 끄고 쓰지 못하게 함' '설정 파일 쓰기' $false '이 PC의 모든 사용자에게 적용됨')) }
     if ('pnpm' -in $Extra) { $rows.Add((New-Row 'pnpm' 'pnpm' '최신' $ToolNames.pnpm 'winget install pnpm.pnpm' ([bool](Get-CommandPath 'pnpm.exe')) -Manual '05')) }
     if ('inno' -in $Extra) { $rows.Add((New-Row 'inno' 'Inno Setup 7' '최신' $ToolNames.inno 'winget install JRSoftware.InnoSetup.7' (Test-Path "$InnoFolder\ISCC.exe") -Manual '06')) }
     if ('postgresql' -in $Extra) { $rows.Add((New-Row 'postgresql' 'PostgreSQL 명령 도구' '18' $ToolNames.postgresql 'winget install PostgreSQL.PostgreSQL.18 (서버는 빼고)' (Test-Path "$PostgresFolder\pg_dump.exe") -Manual '09')) }
@@ -194,7 +195,7 @@ function Show-Plan($Rows) {
     Write-Host ''
     Write-Host '설치 전 안내' -ForegroundColor Cyan
     foreach ($row in $Rows) {
-        $state = if ($row.present) { '이미 있음, 건드리지 않음' } else { "설치$(if ($row.admin) { ' (관리자 권한)' })" }
+        $state = if ($row.present) { '이미 있음, 건드리지 않음' } else { "$(if ($row.id -eq 'policy' -and $Scope -eq 'light') { '지움' } else { '설치' })$(if ($row.admin) { ' (관리자 권한)' })" }
         Write-Host "- $($row.name) [$($row.version)]: $state"
         if (-not $row.present) {
             Write-Host "    왜: $($row.why)"
@@ -207,6 +208,12 @@ function Show-Plan($Rows) {
 function Show-Cautions([string[]]$Chosen, [string]$Here) {
     Write-Host ''
     Write-Host '알아 둘 것' -ForegroundColor Yellow
+    if ($Scope -eq 'light') {
+        Write-Host '- 내 PC 보호가 꺼집니다. 에이전트의 명령이 이 PC의 내 파일을 볼 수 있으니, 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
+        Write-Host '- 내 계정의 에이전트 설정에서 AIGenEnv가 더한 보호 설정을 뺍니다. 직접 정한 설정은 그대로입니다.'
+        Write-Host '- 프로젝트의 코드, 룰, 스킬과 설치된 프로그램은 그대로입니다. 보호를 다시 켜려면 이 설치를 다시 실행해 1번이나 2번을 고릅니다.'
+        return
+    }
     $places = @{ claude = '.claude'; opencode = '.config\opencode'; codex = '.codex'; copilot = '.copilot'; antigravity = '.gemini' }
     # Copilot inside VS Code leaves no sign that can be read here.
     $used = @($Chosen | Where-Object { -not (Test-Path $Record) -and (Test-Path (Join-Path $env:USERPROFILE $places[$_])) } | ForEach-Object { $AgentNames[$_] })
@@ -215,23 +222,23 @@ function Show-Cautions([string[]]$Chosen, [string]$Here) {
     if ('opencode' -in $Chosen) { Write-Host '- OpenCode: VS Code에서는 확장을 설치하면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다(매뉴얼 03).' }
     if ('codex' -in $Chosen) { Write-Host '- Codex: 전체 접근 방식을 쓸 수 없습니다.' }
     if ('copilot' -in $Chosen) { Write-Host '- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 곳으로 VS Code를 고릅니다.' }
-    if ('antigravity' -in $Chosen) { Write-Host '- Antigravity: 격리 밖에서 명령을 실행할 수 없습니다.' }
+    if ('antigravity' -in $Chosen) { Write-Host '- Antigravity: 보호 밖에서 명령을 실행할 수 없습니다.' }
     if ($Scope -eq 'projects') {
         Write-Host '- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다.'
         if ('antigravity' -in $Chosen) { Write-Host '- Antigravity의 이 제한은 내 계정 설정에만 넣을 수 있습니다. 그 설정을 지우면 풀립니다.' }
     }
     else {
-        Write-Host '- 다른 폴더에는 AIGenEnv의 격리가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
-        if ('opencode' -in $Chosen) { Write-Host '- OpenCode는 자체 격리가 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다.' }
-        if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자기 격리를 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
+        Write-Host '- 다른 폴더에는 AIGenEnv의 보호가 없습니다. 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다.'
+        if ('opencode' -in $Chosen) { Write-Host '- OpenCode는 자체 보호 기능이 없어서 다른 폴더의 명령이 이 PC의 내 파일을 모두 볼 수 있습니다.' }
+        if ('codex' -in $Chosen) { Write-Host '- Codex는 다른 폴더에서도 자체 보호 기능을 쓰고, 막힌 명령은 하나씩 승인해 실행합니다.' }
         if ('copilot' -in $Chosen) { Write-Host '- Copilot으로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. copilot만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다.' }
         if ('antigravity' -in $Chosen) { Write-Host '- Antigravity로 만드는 AIGenEnv 프로젝트는 꼭 바탕 화면의 아이콘으로 엽니다. agy만 치거나 VS Code를 따로 열면 보호가 없어 명령이 거절됩니다.' }
         if ($Chosen | Where-Object { $_ -in 'copilot', 'antigravity' }) {
             Write-Host "  터미널에서 열고 싶으면 프로젝트 폴더에서 이 줄을 실행합니다: uv run --no-project `"$Here\hosts\start.py`" ."
         }
     }
-    Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 격리 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
-    Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 격리 장치가 그 폴더를 열지 못합니다.'
+    Write-Host '- 프로젝트를 준비할 때 고른 에이전트의 내 계정 설정에 보호 설정을 더합니다. 처음 한 번 원래 파일을 .before-aigenenv로 남깁니다.'
+    Write-Host '- 프로젝트는 C:\Users 아래에 둘 수 없습니다. 보호 장치가 그 폴더를 열지 못합니다.'
 }
 
 # ---------------------------------------------------------------- with administrator rights
@@ -362,7 +369,8 @@ function Protect-PolicyFolder([string]$Folder) {
 function Write-Policies([string[]]$Chosen) {
     # The choice holds for every agent this script put on the PC, not only for those named in this run.
     $ours = @($AgentNames.Keys | Where-Object { $_ -in $Chosen -or (Test-Path "$AgentFolder\$_.cmd") })
-    $set, $other = if ($Elevated.scope -eq 'projects') { $OnlyProjects, $Policies } else { $Policies, $OnlyProjects }
+    $none = [ordered]@{}
+    $set, $other = switch ($Elevated.scope) { 'projects' { $OnlyProjects, $Policies } 'light' { $none, $OnlyProjects } default { $Policies, $OnlyProjects } }
     if ($Elevated.scope -eq 'projects') { [IO.File]::WriteAllText($HookFile, (Get-SourceText 'hosts/only_projects/only-projects.mjs'), $Utf8) }
     $wanted = @($ours | Where-Object { $set.Contains($_) } | ForEach-Object { $set[$_] })
     $recorded = @(Get-Content -LiteralPath $Record -Encoding UTF8 -ErrorAction SilentlyContinue)
@@ -568,24 +576,33 @@ AIGenEnv 설치
 
 function Read-Scope {
     $now = if (Test-Path $ScopeFile) { [IO.File]::ReadAllText($ScopeFile).Trim() } else { '' }
-    $number = if ($now -eq 'everywhere') { '2' } else { '1' }
-    if ($now) { Write-Host "지금은 $($number)번입니다." }
+    $number = switch ($now) { 'everywhere' { '2' } 'light' { '3' } default { '1' } }
+    $numbers = '1/2'
+    if ($now) {
+        Write-Host "지금은 $($number)번입니다."
+        $numbers = '1/2/3'
+        Write-Host "  3. 가벼운 설치로 바꾸기 (내 PC 보호 없음)"
+        Write-Host '     룰과 스킬만 쓰고, 승인과 차단은 코딩 에이전트의 내 설정을 따릅니다. 이미 만든 프로젝트의 보호도 꺼집니다.'
+    }
     while ($true) {
-        $answer = (Read-Host "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. (1/2, 그냥 Enter는 $number)").Trim()
+        $answer = (Read-Host "코딩 에이전트를 어디에 쓸까요? 나중에 이 설치를 다시 실행해 바꿀 수 있습니다. ($numbers, 그냥 Enter는 $number)").Trim()
         if (-not $answer) { $answer = $number }
         if ($answer -eq '1') { return 'projects' }
         if ($answer -eq '2') { return 'everywhere' }
-        Write-Host '1이나 2를 쓰세요.'
+        if ($answer -eq '3' -and $now) { return 'light' }
+        Write-Host "$numbers 중에서 쓰세요."
     }
 }
 
-function Read-Choice([string]$Question, $Names, [bool]$Required) {
+function Read-Choice([string]$Question, $Names, [bool]$Required, [string[]]$Now = @()) {
     Write-Host ''
     Write-Host $Question -ForegroundColor Cyan
     $keys = @($Names.Keys)
     for ($i = 0; $i -lt $keys.Count; $i++) { Write-Host "  $($i + 1). $($Names[$keys[$i]])" }
+    $nowNumbers = (1..$keys.Count | Where-Object { $keys[$_ - 1] -in $Now }) -join ','
     while ($true) {
-        $answer = (Read-Host $(if ($Required) { '번호(여러 개는 1,3처럼)' } else { '번호(여러 개는 1,3처럼, 없으면 Enter)' })).Trim()
+        $answer = (Read-Host $(if ($nowNumbers) { "번호(여러 개는 1,3처럼, 그냥 Enter는 지금 설치된 $nowNumbers)" } elseif ($Required) { '번호(여러 개는 1,3처럼)' } else { '번호(여러 개는 1,3처럼, 없으면 Enter)' })).Trim()
+        if (-not $answer) { $answer = $nowNumbers }
         if (-not $answer -and -not $Required) { return @() }
         $picked = @($answer -split '[,\s]+' | Where-Object { $_ })
         if ($picked -and -not ($picked | Where-Object { $_ -notmatch '^\d$' -or [int]$_ -lt 1 -or [int]$_ -gt $keys.Count })) {
@@ -595,6 +612,11 @@ function Read-Choice([string]$Question, $Names, [bool]$Required) {
     }
 }
 
+function Get-InstalledAgents {
+    if (-not (Test-Path $Record)) { return @() }
+    return @($AgentNames.Keys | Where-Object { (Test-Path "$AgentFolder\$_.cmd") -or ($_ -eq 'antigravity' -and (Test-Path "$env:LOCALAPPDATA\agy\bin")) })
+}
+
 function Assert-Pc([string[]]$Chosen) {
     $build = [Environment]::OSVersion.Version.Build
     if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'ARM PC와 32비트 Windows는 지원하지 않습니다.' }
@@ -602,12 +624,12 @@ function Assert-Pc([string[]]$Chosen) {
     # Windows' own sandbox came with an update. The same numbers are in hosts/fence.py.
     $needed = @{ 26100 = 9278; 26200 = 9278; 26300 = 9550; 28000 = 2804 }[$build]
     $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
-    if ($needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' })) {
-        throw "Codex, Copilot, Antigravity의 격리 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 이 에이전트들을 빼고 설치하세요."
+    if ($Scope -ne 'light' -and $needed -and $update -lt $needed -and ($Chosen | Where-Object { $_ -in 'codex', 'copilot', 'antigravity' })) {
+        throw "Codex, Copilot, Antigravity의 보호 장치에는 Windows 업데이트가 필요합니다. 지금 빌드는 $build.$update 이고 $build.$needed 이상이어야 합니다. 업데이트를 하거나 이 에이전트들을 빼고 설치하세요."
     }
     if ($Folder.StartsWith((Split-Path $env:USERPROFILE), [StringComparison]::OrdinalIgnoreCase)) { throw 'AIGenEnv와 프로젝트는 C:\Users 아래에 둘 수 없습니다. 예: C:\projects' }
     if (($Chosen | Where-Object { $_ -in 'claude', 'opencode' }) -and (Get-Service seclogon).StartType -eq 'Disabled') {
-        throw '격리 장치에 필요한 Windows 서비스 "보조 로그온"이 꺼져 있습니다. PC 관리자에게 켜 달라고 하세요.'
+        throw '보호 장치에 필요한 Windows 서비스 "보조 로그온"이 꺼져 있습니다. PC 관리자에게 켜 달라고 하세요.'
     }
 }
 
@@ -624,7 +646,7 @@ function Start-Install {
     if (-not $Scope -and $Agents -and (Test-Path $ScopeFile)) { $Scope = [IO.File]::ReadAllText($ScopeFile).Trim() }
     if (-not $Scope -or -not $Agents) { Show-Choices }
     if (-not $Scope) { $Scope = Read-Scope }
-    $Chosen = if ($Agents) { $Agents } else { Read-Choice '어떤 코딩 에이전트를 쓸까요?' $AgentNames $true }
+    $Chosen = if ($Agents) { $Agents } else { Read-Choice '어떤 코딩 에이전트를 쓸까요?' $AgentNames $true (Get-InstalledAgents) }
     $extra = if ($PSBoundParameters.ContainsKey('Tools') -or $Agents) { $Tools } else { Read-Choice '함께 설치할 도구가 있나요? 나중에 다시 실행해 더할 수도 있습니다.' $ToolNames $false }
     $unknown = @($Chosen | Where-Object { -not $AgentNames.Contains($_) }) + @($extra | Where-Object { $_ -and -not $ToolNames.Contains($_) })
     if ($unknown) { throw "모르는 이름입니다: $($unknown -join ', ')" }
@@ -672,7 +694,7 @@ function Invoke-Scope([string]$Here, [string]$Option) {
 # A project made before this script ran has no fence, and the coding agent in it says nothing of that.
 # Returns the lines for the top of the results.
 function Request-Fence([string]$Here) {
-    if (-not (Test-Path "$env:USERPROFILE\.aigenenv\projects")) { return , @() }
+    if ($Scope -eq 'light' -or -not (Test-Path "$env:USERPROFILE\.aigenenv\projects")) { return , @() }
     $lines = Invoke-Scope $Here '--without-fence'
     $can = @($lines | Where-Object { $_.StartsWith('? ') } | ForEach-Object { $_.Substring(2) })
     if ($can -and -not $Yes) {
@@ -687,7 +709,7 @@ function Request-Fence([string]$Here) {
         }
     }
     return , @(@($lines | Where-Object { $_.StartsWith('! ') } | ForEach-Object { $_.Substring(2) }) +
-        @($can | ForEach-Object { "보호 없이 쓰는 프로젝트: $_. 보호를 켜려면 바탕 화면의 AIGenEnv에서 4번을 고르고, 끝날 때 나오는 질문에 y를 쓰세요." }))
+        @($can | ForEach-Object { "보호 없이 쓰는 프로젝트: $_. 보호를 켜려면 바탕 화면의 AIGenEnv에서 `"코딩 에이전트나 도구 더 설치하기`"를 고르고, 끝날 때 나오는 질문에 y를 쓰세요." }))
 }
 
 function New-MenuShortcut([string]$Here) {
@@ -704,7 +726,7 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here, [string
         foreach ($address in Test-CodexNetwork) { $warnings += "Codex가 쓰는 주소에 접속할 수 없습니다: $address. 네트워크 담당자에게 허용을 요청하세요." }
     }
     $table = foreach ($row in $Rows) {
-        $state = if ($row.present) { '이미 있음' } elseif ($row -in $failed) { "실패, 매뉴얼 $($row.manual)" } else { '설치함' }
+        $state = if ($row.present) { '이미 있음' } elseif ($row -in $failed) { "실패, 매뉴얼 $($row.manual)" } elseif ($row.id -eq 'policy' -and $Scope -eq 'light') { '지움' } else { '설치함' }
         "- $($row.name) [$($row.version)]: $state"
     }
     Write-Host ''
@@ -738,9 +760,9 @@ function Start-Uninstall {
     $left = Get-Content -LiteralPath $Record -Encoding UTF8 | Where-Object { $_ -like 'winget|*' } | ForEach-Object { $_.Substring(7) }
     Write-Host '지울 것' -ForegroundColor Cyan
     Write-Host "- $Programs (코딩 에이전트, uv, Python, 셸 감싸기 프로그램)"
-    Write-Host '- 격리 장치의 Windows 계정 srt-sandbox와 방화벽 규칙, 관리 설정 파일, PC 전체 환경 변수'
+    Write-Host '- 보호 장치의 Windows 계정 srt-sandbox와 방화벽 규칙, 관리 설정 파일, PC 전체 환경 변수'
     Write-Host '되돌릴 것' -ForegroundColor Cyan
-    Write-Host '- 내 계정의 에이전트 설정과 프로젝트의 격리 설정에서 AIGenEnv가 더한 것, 에이전트에 넣은 project-setup 스킬. 직접 정한 설정은 그대로 둡니다.'
+    Write-Host '- 내 계정의 에이전트 설정과 프로젝트의 보호 설정에서 AIGenEnv가 더한 것, 에이전트에 넣은 project-setup 스킬. 직접 정한 설정은 그대로 둡니다.'
     Write-Host '남겨 둘 것' -ForegroundColor Cyan
     Write-Host "- 프로젝트 폴더, AIGenEnv 폴더, 에이전트 로그인, 설치 기록($env:USERPROFILE\.aigenenv)"
     if (Test-Path "$env:LOCALAPPDATA\agy") { Write-Host "- Antigravity CLI: 구글이 내 계정에 따로 설치합니다. 지우려면 $env:LOCALAPPDATA\agy 폴더를 지우세요." }
@@ -762,7 +784,7 @@ function Start-Uninstall {
     $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'AIGenEnv.lnk'
     if (Test-Path -LiteralPath $icon) { Remove-Item -LiteralPath $icon }
     Write-Host '지웠습니다.'
-    if ($returned) { Write-Host '에이전트 설정도 되돌렸습니다. 남은 프로젝트를 에이전트로 열면 격리 없이 그 에이전트의 평소 설정으로 열립니다.' }
+    if ($returned) { Write-Host '에이전트 설정도 되돌렸습니다. 남은 프로젝트를 에이전트로 열면 보호 없이 그 에이전트의 평소 설정으로 열립니다.' }
     else { Write-Host '에이전트 설정은 되돌리지 못했습니다. Claude Code는 되돌리기 전까지 명령을 실행하지 못합니다. AIGenEnv를 다시 설치한 뒤 다시 지우면 되돌립니다.' -ForegroundColor Red }
 }
 

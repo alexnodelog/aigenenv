@@ -30,7 +30,7 @@ gh_ready() { if [ -e "$bin/gh" ]; then grep -qx "gh|$(value_of gh version)" "$re
 os_rows() {
   add_row gh "GitHub CLI" "$(value_of gh version)" "$(have_if gh_ready)" "터미널에서 GitHub 쓰기" "GitHub 릴리스 파일을 받아 확인한 뒤 $programs 에 풀기"
   add_row vscode "VS Code" "최신" "$(have_if has_vscode)" "코드 보기와 터미널" "Microsoft의 파일을 받아 서명을 확인한 뒤 응용 프로그램 폴더에 넣기"
-  add_row fenced "격리 안에서 쓸 Git 설정과 인증서" "$release" new "격리가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"
+  [ "$scope" = light ] || add_row fenced "보호된 명령이 쓸 Git 설정과 인증서" "$release" new "보호가 막는 내 .gitconfig와 macOS의 인증서 확인을 대신함" "${programs}에 gitconfig-fenced, certificates.pem 쓰기"
 }
 
 install_gh() {

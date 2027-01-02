@@ -107,7 +107,7 @@ def test_the_menu_says_what_enter_does_and_which_version_this_is(runs, monkeypat
     monkeypatch.setattr("builtins.input", lambda text: asked.append(text) or "")
     menu.main()
     assert asked == ["번호 (그냥 Enter: 닫기): "]
-    assert "최신 판입니다(v0.1.0)" in capsys.readouterr().out
+    assert "최신 버전입니다(v0.1.0)" in capsys.readouterr().out
 
 
 def test_an_error_does_not_close_the_window(answers, runs, monkeypatch, capsys):

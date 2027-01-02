@@ -71,7 +71,7 @@ def versions() -> list[str]:
         installed = read_json(MODULES / package.get("package", "none") / "package.json").get("version")
         if installed:
             reason = fence.problem(name) if name in HOSTS else ""
-            lines.append(f"- {name} {installed} (시험한 버전 {package['version']}){f': 격리를 켤 수 없음. {reason}' if reason else ''}")
+            lines.append(f"- {name} {installed} (시험한 버전 {package['version']}){f': 보호를 켤 수 없음. {reason}' if reason else ''}")
     return lines
 
 
@@ -80,7 +80,7 @@ def project_lines(repos: list[Path]) -> list[str]:
     for number, repo in enumerate(repos, 1):
         try:
             project = load_project(repo)
-            state = f"{project.agent}, {project.archetype or '아키타입 없음'}, {'격리' if project.isolated else '비격리'}"
+            state = f"{project.agent}, {project.archetype or '아키타입 없음'}, {'보호' if project.isolated else '보호 없음'}"
             start.check(project)
             lines.append(f"- 프로젝트 {number}: {state}, 시작 점검 통과")
         except pc.SetupError as error:

@@ -90,7 +90,9 @@ def light(tmp_path, monkeypatch):
     home = tmp_path / "users/me"
     for name, place in {"HOME": home, "PRIVATE": home / ".aigenenv", "ADDED": home / ".aigenenv/only-projects.json", "GIVEN": home / ".aigenenv/added-settings.json", "COMMAND_LOG": home / ".aigenenv/logs"}.items():
         monkeypatch.setattr(pc, name, place)
+    monkeypatch.setattr(pc, "SCOPE", tmp_path / "scope.txt")
     monkeypatch.setattr(fence, "problem", lambda agent: "")
+    monkeypatch.setattr(start, "try_wrapper", lambda project: None)  # a program that only the install script makes
 
     def make(agent: str) -> Path:
         repo = tmp_path / "work" / agent
@@ -148,3 +150,64 @@ def test_a_project_that_cannot_have_the_fence_stays_and_is_named(light, capsys, 
     for work in (scope.name_projects, scope.give_fence):
         work()
         assert capsys.readouterr().out == f"! 보호를 켜지 못한 프로젝트: {repo} (Claude Code). no fence here\n"
+
+
+def test_an_environment_with_a_python_the_fence_closes_goes(light):
+    repo = light("claude")
+    own, ours = repo / ".venv", repo.with_name("claude.worktrees") / "t1" / ".venv"
+    for folder, python in ((own, pc.HOME / "python/bin"), (ours, pc.PROGRAMS / "python")):
+        folder.mkdir(parents=True)
+        (folder / "pyvenv.cfg").write_text(f"home = {python}\nuv = 1\n", encoding="utf-8")
+    scope.give_fence()
+    assert not own.exists() and ours.is_dir()
+    assert not list((repo / ".aigenenv/cache").glob("old-venv*"))
+
+
+def everything(folder: Path) -> dict[str, str]:
+    return {file.relative_to(folder).as_posix(): file.read_text(encoding="utf-8") for file in folder.rglob("*") if file.is_file() and ".git" not in file.relative_to(folder).parts}
+
+
+@pytest.mark.parametrize("before", ["projects", "everywhere"])
+@pytest.mark.parametrize("agent", list(set_up_project.HOSTS))
+def test_a_change_to_the_light_install_and_back(light, agent, before):
+    """Afterwards the project is as one made without the fence, and this person's settings are their own again."""
+    settings = {pc.HOME / ".claude/settings.json": '{"theme": "dark"}', pc.HOME / ".copilot/settings.json": '{"theme": "dark"}', pc.HOME / ".codex/config.toml": 'model = "mine"\n',
+                pc.HOME / ".gemini/antigravity-cli/settings.json": '{"theme": "dark"}'}
+    for file, text in settings.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    repo = light(agent)
+    made_light = everything(repo)
+    pc.SCOPE.write_text(f"{before}\n", encoding="utf-8")
+    assert scope.main() == 0 and scope.give_fence() == 0
+    assert set_up_project.load_project(repo).isolated
+    with_fence = everything(repo)
+
+    pc.SCOPE.write_text("light\n", encoding="utf-8")
+    assert scope.main() == 0
+    project = set_up_project.load_project(repo)
+    assert not project.isolated
+    now = everything(repo)
+    now.pop(".vscode/settings.json", None)
+    assert now == made_light | {".gitignore": now[".gitignore"], ".aigenenv/project.json": now[".aigenenv/project.json"]}
+    assert "disableAIFeatures" not in (set_up_project.on_disk(repo / ".vscode/settings.json") or "")
+    for file, text in settings.items():
+        left = file.read_text(encoding="utf-8")
+        if file.suffix == ".toml":  # that Codex may trust the folder stays
+            assert left.split("[projects.")[0].strip() == text.strip() and left.count("[") <= 1
+        else:
+            assert json.loads(left) == json.loads(text), file
+    start.check(project)
+    assert changed.right_settings(project) == {} and changed.changed_files(repo) == {}
+    assert not set_up_project.git(repo, "status", "--porcelain")
+    # And back again.
+    pc.SCOPE.write_text(f"{before}\n", encoding="utf-8")
+    assert scope.main() == 0 and scope.give_fence() == 0
+    assert everything(repo) == with_fence
+
+
+def test_a_new_project_after_the_change_to_light_has_no_fence(light):
+    repo = light("claude")
+    pc.SCOPE.write_text("light\n", encoding="utf-8")
+    set_up_project.run(set_up_project.parse([str(repo), "--yes", "--no-shortcut"]))  # without --not-isolated, as the menu does it
+    assert not set_up_project.load_project(repo).isolated

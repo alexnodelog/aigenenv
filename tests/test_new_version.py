@@ -85,7 +85,7 @@ def test_offline(aigenenv, capsys):
 
 
 def test_what_the_menu_says(aigenenv):
-    assert new_version.status() == "AIGenEnv는 최신 판입니다(v0.1.0)."
+    assert new_version.status() == "AIGenEnv는 최신 버전입니다(v0.1.0)."
     release(aigenenv[0])
     assert "v0.10.0 (지금 v0.1.0)" in new_version.status()
     g(aigenenv[1], "remote", "set-url", "origin", "/nowhere")
