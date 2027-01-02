@@ -101,7 +101,8 @@ def step_model(wish: pc.Project) -> pc.Project:
         if use == "company":
             return replace(wish, use=use)
         if use == "only" and not wish.isolated:
-            print(f"\n{NO_PROMISE}\n전용을 쓰려면 이 창을 닫고 {INSTALL}로 보호까지 설치한 뒤 이 프로젝트의 보호를 켜세요."
+            print(f"\n{NO_PROMISE}\n전용을 쓰려면 이 창을 닫고 {INSTALL}를 고르세요."
+                  " 설치 질문에서 1번이나 2번을 고르고, 끝에 이 프로젝트의 보호를 켤지 물으면 y를 누르세요."
                   " 지금 설치를 그대로 쓰려면 Enter나 다른 번호를 고르세요.")
             continue
         models = models or local_model.models()  # the human may have started Ollama meanwhile

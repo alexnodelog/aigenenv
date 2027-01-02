@@ -94,6 +94,16 @@ def test_nothing_is_promised_that_would_not_hold(repo, arguments, reason):  # no
         set_up(repo, "--agent", "claude", *CHOSEN, *arguments)
 
 
+def test_without_its_fence_a_project_keeps_the_model_but_not_the_promise(repo, capsys):  # noqa: F811
+    set_up(repo, "--agent", "claude", *CHOSEN)
+    set_up(repo, "--not-isolated")
+    project = setup.load_project(repo)
+    assert (project.use, project.local, project.isolated) == ("pc", MODEL, False)
+    said = capsys.readouterr().out
+    assert "오픈소스 모델로 바뀝니다" in said
+    assert "이제 상용 AI 모델로도 바꿀 수 있는 상태입니다." in said
+
+
 @pytest.mark.parametrize("model", ["far:cloud", "missing:1b"])
 def test_a_model_that_is_not_on_this_pc_is_refused(repo, model):  # noqa: F811
     with pytest.raises(pc.SetupError, match="이 PC에 없습니다"):

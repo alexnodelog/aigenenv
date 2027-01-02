@@ -139,6 +139,9 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
     use, model = arguments.use or now.use, arguments.pc_model or now.model
     if not known and not arguments.use and not arguments.yes:
         use, model = ask_model(project)
+    if use == "only" and not arguments.use and not project.isolated:  # the protection was just turned off
+        print(f"{NO_PROMISE}\n이 프로젝트의 AI 모델은 오픈소스 모델로 바뀝니다.")
+        use = "pc"
     project = replace(project, use=use, model=model)
     if use != "company":
         check_local(project, arguments)
