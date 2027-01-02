@@ -211,13 +211,12 @@ def ask_place() -> str:
             return "vscode" if answer == "2" else "terminal"
 
 
-def change_place(repo: Path, place: str) -> Path:
-    """Makes the project's icon open it in the other place. Nothing in the repository changes."""
+def change_place(repo: Path, place: str) -> None:
+    """Makes the project's icon, which stays the same, open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
     if project.local and place == "vscode":
         raise pc.SetupError(NOT_IN_VSCODE)
     write_file(project.private / "here.json", here(project))
-    return shortcut.make(project)
 
 
 def as_text(value: object) -> str:

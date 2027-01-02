@@ -12,15 +12,14 @@ import set_up_project as setup
 
 @pytest.fixture
 def made(tmp_path, monkeypatch):
-    """A project's records, without the rest of a set-up, and the icons and places that were opened."""
+    """A project's records, without the rest of a set-up, and the places that were opened."""
     monkeypatch.setattr(pc, "PRIVATE", tmp_path / "private")
-    monkeypatch.setattr(setup.shortcut, "make_link", lambda name, script, words: icons.append((name, script.name, words)))
-    icons, opened = [], []
+    opened = []
     monkeypatch.setattr(open_project.start, "main", lambda words: opened.append("terminal") or 0)
     monkeypatch.setattr(open_project.window, "main", lambda words: opened.append("vscode") or 0)
     project = pc.Project(tmp_path / "app", "copilot")
     setup.write_file(project.repo / setup.RECORD, json.dumps({"agent": "copilot", "archetype": "", "modules": [], "own_rule": ""}))
-    return project, icons, opened
+    return project, opened
 
 
 def remember(project):
@@ -29,7 +28,7 @@ def remember(project):
 
 @pytest.mark.parametrize("place", ["terminal", "vscode"])
 def test_the_icon_opens_the_chosen_place(made, place):
-    project, _, opened = made
+    project, opened = made
     remember(replace(project, place=place))
     assert open_project.main([str(project.repo)]) == 0
     assert opened == [place]
@@ -37,7 +36,7 @@ def test_the_icon_opens_the_chosen_place(made, place):
 
 @pytest.mark.parametrize(("place", "told"), [("terminal", 0), ("vscode", 1)])
 def test_a_new_version_is_told_once_wherever_it_opens(made, monkeypatch, place, told):
-    project, _, _ = made
+    project, _ = made
     remember(replace(project, place=place))
     calls = []
     monkeypatch.setattr(open_project.new_version, "remind", lambda: calls.append(1))
@@ -48,21 +47,20 @@ def test_a_new_version_is_told_once_wherever_it_opens(made, monkeypatch, place, 
 
 
 def test_a_project_from_before_the_choice_opens_in_the_agents_window(made):
-    project, _, opened = made
+    project, opened = made
     setup.write_file(project.private / "here.json", json.dumps({"repo": str(project.repo), "isolated": True}))
     open_project.main([str(project.repo)])
     assert opened == ["terminal"]
 
 
-def test_changing_the_place_keeps_the_rest_and_the_same_icon(made):
-    project, icons, _ = made
+def test_changing_the_place_keeps_the_rest(made):
+    project, _ = made
     project = replace(project, agent="claude")
     setup.write_file(project.repo / setup.RECORD, json.dumps({"agent": "claude", "archetype": "", "modules": [], "own_rule": ""}))
     remember(replace(project, isolated=False))
     setup.change_place(project.repo, "vscode")
     changed = setup.load_project(project.repo)
     assert (changed.place, changed.isolated, changed.agent) == ("vscode", False, "claude")
-    assert icons == [("app", "open_project.py", [str(project.repo)])]
 
 
 @pytest.mark.parametrize(("answers", "place"), [([""], "terminal"), (["1"], "terminal"), (["x", "2"], "vscode")])
