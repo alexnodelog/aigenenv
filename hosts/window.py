@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pc
 import start
-from set_up_project import HOSTS, as_text, load_project, merge, read_json
+from set_up_project import HOSTS, NOT_IN_VSCODE, as_text, load_project, merge, read_json
 
 
 def copilot_settings(project: pc.Project) -> dict:
@@ -84,6 +84,8 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         project = load_project(Path(arguments[0]).resolve())
+        if project.local:
+            raise pc.SetupError(NOT_IN_VSCODE)
         own: dict[str, str] = {}
         options = [str(project.repo)]
         if project.agent in SETTINGS and project.isolated:

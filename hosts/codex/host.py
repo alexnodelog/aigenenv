@@ -5,6 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import local_model
 import pc
 from definitions import Definition
 
@@ -157,4 +158,14 @@ def notice(project: pc.Project) -> str:
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     # Without --no-daemon a server left running is used again, possibly with older settings.
-    return ["codex", "--no-daemon", "--add-dir", str(project.worktrees)], {}
+    command = ["codex", "--no-daemon", "--add-dir", str(project.worktrees)]
+    if not project.local:
+        return command, {}
+    # Codex takes no provider from a project's settings. Its web search runs at OpenAI, so no other model has it.
+    # No quotes: a value that is not TOML counts as text.
+    chosen = {"model_provider": "ollama", "model": project.local, "model_context_window": local_model.CONTEXT, "web_search": "disabled"}
+    if project.only:
+        # One download stays: a public file with OpenAI's announcements, which its window fetches and no setting stops.
+        # It carries nothing of the project.
+        chosen |= dict.fromkeys(("check_for_update_on_startup", "analytics.enabled", "feedback.enabled", "features.plugins", "features.apps"), "false")
+    return [*command, *(part for name, value in chosen.items() for part in ("-c", f"{name}={value}"))], {"CODEX_OSS_BASE_URL": f"{local_model.ADDRESS}/v1"}

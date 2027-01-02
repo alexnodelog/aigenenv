@@ -65,16 +65,20 @@ def codex_settings() -> None:
 def project_settings(repo: Path) -> None:
     """Rules, skills and what is committed stay. These files are not committed, and setting the project up again makes them."""
     project = set_up_project.load_project(repo)
+    # Without the fence Codex's file depends on the human's own settings, which may be others now. This is what was written.
+    made = read_json(project.private / set_up_project.SETTINGS).get("whole", {})
     for name, ours in set_up_project.HOSTS[project.agent].files(project).items():
         file = repo / name
         if not file.is_file():
             continue
-        if on_disk(file) == as_text(ours):
+        if on_disk(file) in (as_text(ours), made.get(str(file))):
             put(file, "")
         elif isinstance(ours, dict):
             without(file, ours, {})
         else:
             print(f"직접 고친 곳이 있어 그대로 둠: {file}")
+    if project.only:
+        print(f"주의: {repo.name}은(는) 오픈소스 모델 전용으로 쓰던 프로젝트입니다. 이제 막는 설정이 없으니, 코딩 에이전트를 직접 열면 상용 AI 모델이 답합니다.")
 
 
 def plugin(agent: str) -> None:

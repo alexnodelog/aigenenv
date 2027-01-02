@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import fence
+import local_model
 import new_version
 import pc
 import shortcut
@@ -46,7 +47,7 @@ SKILLS_FOR = {
     "institution": ("institution-prep",),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
-PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
+PLACES = {"terminal": "코딩 에이전트 창", "vscode": "VS Code"}
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
@@ -85,7 +86,7 @@ def load_project(repo: Path) -> pc.Project:
     project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
     here = read_json(project.private / "here.json")
     return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule,
-                      here.get("isolated", True), here.get("place", "terminal"))
+                      here.get("isolated", True), here.get("place", "terminal"), here.get("use", "company"), here.get("model", ""))
 
 
 def check_folder(repo: Path) -> None:
@@ -135,26 +136,88 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not (arguments.not_isolated or pc.light()))
     known = record and (project.private / "here.json").is_file()
-    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
-    project = replace(project, place=place)
-    return project, record.get("agent", "")
+    now = load_project(repo) if known else project
+    use, model = arguments.use or now.use, arguments.pc_model or now.model
+    if not known and not arguments.use and not arguments.yes:
+        use, model = ask_model(project)
+    if use == "only" and not arguments.use and not project.isolated:  # the protection was just turned off
+        print(f"{NO_PROMISE}\n이 프로젝트의 AI 모델은 오픈소스 모델로 바뀝니다.")
+        use = "pc"
+    project = replace(project, use=use, model=model)
+    if use != "company":
+        check_local(project, arguments)
+    asked = known or arguments.yes or project.local  # where it opens is no question for a model on this PC
+    return replace(project, place=arguments.place or (now.place if asked else ask_place())), record.get("agent", "")
+
+
+def check_local(project: pc.Project, arguments: argparse.Namespace) -> None:
+    if project.agent not in local_model.AGENTS:
+        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 {local_model.USES['company']}만 쓸 수 있습니다. 오픈소스 모델은 지원하지 않습니다.\n"
+                            "다른 코딩 에이전트를 고르거나, 이 명령에 --use company 를 붙여 상용 AI 모델로 바꾸세요.")
+    if project.use == "only" and not project.isolated:
+        raise pc.SetupError(NO_PROMISE)
+    if arguments.place == "vscode":
+        raise pc.SetupError(NOT_IN_VSCODE)
+    if not project.model:
+        raise pc.SetupError("어느 오픈소스 모델을 쓸지 정해 주세요: --pc-model <모델 이름>")
+    if arguments.use or arguments.pc_model:
+        local_model.check(project.model)
+
+
+NOT_IN_VSCODE = (f"오픈소스 모델을 쓰는 프로젝트는 {PLACES['terminal']}에서만 엽니다. VS Code의 채팅 칸에는 이 설정이 모두 전해지지 않습니다.\n"
+                 f"VS Code에서 열려면 먼저 {local_model.CHANGE}에서 상용 AI 모델을 고르세요.")
+# Without the fence a command reaches any site, so "only" would be an empty promise.
+NO_PROMISE = ("오픈소스 모델 전용은 보호가 있는 프로젝트에서만 쓸 수 있습니다."
+              " 보호가 없으면 명령이 어느 사이트에나 접속할 수 있어, 내용이 밖으로 나가지 않는다고 약속할 수 없습니다.")
+
+
+def ask_number(question: str, answers: list[str], enter: int = 1) -> int:
+    """The place of the answer in the list."""
+    print(f"\n{question}")
+    for number, answer in enumerate(answers, 1):
+        print(f"  {number}. {answer}")
+    while True:
+        answer = input(f"번호 (그냥 Enter: {enter}): ").strip() or str(enter)
+        if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= len(answers):
+            return int(answer) - 1
+
+
+def ask_pc_model(models: list[str], last: str) -> str:
+    if len(models) == 1:
+        return models[0]
+    usual = models.index(last) if last in models else 0
+    return models[ask_number("어느 오픈소스 모델을 쓸까요?", [f"{model} (전에 쓰던 모델)" if model == last else model for model in models], usual + 1)]
+
+
+def ask_model(project: pc.Project) -> tuple[str, str]:
+    """Asked only where there is a choice: most people have no Ollama and need not hear of it."""
+    models = local_model.models() if project.agent in local_model.AGENTS else []
+    if not models:
+        return "company", ""
+    print("\n이 PC에 Ollama로 받은 오픈소스 모델이 있습니다. 무료 한도가 없지만 답의 질은 상용 AI 모델보다 낮고, 코딩 에이전트 창에서만 쓸 수 있습니다.")
+    while True:
+        use = list(local_model.USES)[ask_number("어느 AI 모델을 쓸까요? 나중에 바꿀 수 있습니다.", list(local_model.ABOUT.values()))]
+        if use != "only" or project.isolated:
+            return use, "" if use == "company" else ask_pc_model(models, "")
+        print(f"\n{NO_PROMISE} 다른 번호를 고르세요.")
 
 
 def ask_place() -> str:
-    print("\n바탕 화면의 프로젝트 아이콘을 누르면 어디에서 열까요? 나중에 바꿀 수 있습니다.")
-    print("  1. 에이전트 화면 (기본): 코딩 에이전트만 있는 창")
-    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
+    print("\n프로젝트 아이콘을 누르면 어느 화면에서 열까요? 나중에 바꿀 수 있습니다.")
+    print("  1. 코딩 에이전트 창 (기본): 코딩 에이전트만 있는 창")
+    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 코딩 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
     while True:
         answer = input("번호 (그냥 Enter: 1): ").strip()
         if answer in ("", "1", "2"):
             return "vscode" if answer == "2" else "terminal"
 
 
-def change_place(repo: Path, place: str) -> Path:
-    """Makes the project's icon open it in the other place. Nothing in the repository changes."""
+def change_place(repo: Path, place: str) -> None:
+    """Makes the project's icon, which stays the same, open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
+    if project.local and place == "vscode":
+        raise pc.SetupError(NOT_IN_VSCODE)
     write_file(project.private / "here.json", here(project))
-    return shortcut.make(project)
 
 
 def as_text(value: object) -> str:
@@ -237,8 +300,11 @@ def local_files(project: pc.Project, tiers: str) -> dict[str, str]:
         files |= {f"{host.SKILLS}/project-setup/{file.name}": file.read_text(encoding="utf-8")
                   for file in sorted((pc.AIGENENV / "skills" / "project-setup").glob("*.md"))}
     if host.MODEL_PER_FILE:
+        models = read_tiers(tiers)
+        if project.local:  # every tier runs on the session's model; the human's table stays for later
+            models = dict.fromkeys(models, "")
         for source in sorted((pc.AIGENENV / "agents").glob("*.md")):
-            for definition in per_tier(read_definition(source), read_tiers(tiers)):
+            for definition in per_tier(read_definition(source), models):
                 name, text = host.agent_file(definition, project)
                 files[name] = text
     return files
@@ -384,7 +450,7 @@ def old_environments(project: pc.Project) -> list[Path]:
 
 def here(project: pc.Project) -> str:
     """What only this PC knows of the project."""
-    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
+    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place, **({"use": project.use, "model": project.model} if project.model else {})})
 
 
 def settings_made(project: pc.Project) -> str:
@@ -467,7 +533,9 @@ class Plan:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
         print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'보호 모드' if project.isolated else '보호 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
-        print(f"아이콘이 여는 곳: {PLACES[project.place]}")
+        if project.model:
+            print(f"AI 모델: {local_model.USES[project.use]}{f', {project.local}' if project.local else ''}")
+        print(f"여는 화면: {PLACES[project.opens_in]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
         rows: dict[tuple[str, str], int] = {}
@@ -482,6 +550,9 @@ class Plan:
             print(f"  {pad[action]} {count:>3}개  {kind}")
         for path in self.changed_outside:
             print(f"  {pad['고침' if path.is_file() else '새로 만듦']}    PC  {path}")
+        self.show_edited()
+
+    def show_edited(self) -> None:
         edited = self.edited_by_hand()
         if edited:
             print("\n주의: 아래 파일은 준비 뒤에 고친 흔적이 있고, AIGenEnv의 내용으로 바뀝니다. 고친 내용은 git 기록에 남아 있습니다.")
@@ -607,13 +678,14 @@ def confirm(plan: Plan) -> bool:
             return answer == "y"
 
 
-def run(arguments: argparse.Namespace) -> bool:
-    """Whether the project is ready."""
+def run(arguments: argparse.Namespace, brief: bool = False) -> bool:
+    """Whether the project is ready. Brief: the project's own icon asks, has said what changes, and opens the project next."""
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
     if not arguments.yes:
         new_version.offer(used_from_aigenenv(project))
+    before = load_project(repo) if previous else project
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -622,8 +694,11 @@ def run(arguments: argparse.Namespace) -> bool:
         dirty = git(repo, "status", "--porcelain", "--", *plan.ours, *NOT_OURS)
         if dirty:
             raise pc.SetupError(f"커밋하지 않은 변경이 있습니다. 먼저 커밋하거나 되돌리세요.\n{dirty}")
-    plan.show()
-    if previous and previous != project.agent:
+    if brief:
+        plan.show_edited()
+    else:
+        plan.show()
+    if not brief and previous and previous != project.agent:
         print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
     if not arguments.yes and not confirm(plan):
         print("아무것도 바꾸지 않았습니다.")
@@ -635,14 +710,31 @@ def run(arguments: argparse.Namespace) -> bool:
     plan.write()
     commit(plan, previous)
     log(plan)
+    if brief:
+        return True
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
         if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
             print(f"메뉴: {shortcut.make_menu()}")
     print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
-    if project.place == "vscode":
+    if text := about_change(before, project):
+        print(text)
+    if project.opens_in == "vscode":
         print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
     return True
+
+
+def about_change(before: pc.Project, now: pc.Project) -> str:
+    """The one line the human should read when another agent or model answers from now on."""
+    if now.only and not before.only:
+        return "전에 상용 AI 모델로 보낸 내용은 되돌릴 수 없습니다."
+    if before.only and not now.local:
+        return "이제 파일과 대화가 상용 AI 모델의 회사 서버로 갑니다. 새 대화로 시작하세요."
+    if before.only and not now.only:
+        return "이제 상용 AI 모델로도 바꿀 수 있는 상태입니다."
+    if (before.agent, before.local) != (now.agent, now.local):
+        return '프로젝트가 열리면 "이어서 하자"라고 말하세요. 파일과 기록은 그대로 이어집니다.'
+    return ""
 
 
 def parse(arguments: list[str]) -> argparse.Namespace:
@@ -655,6 +747,8 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
     parser.add_argument("--not-isolated", action="store_true", help="only the rules and skills: approvals and limits are the coding agent's own")
     parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
+    parser.add_argument("--use", choices=list(local_model.USES), help="which model answers: a company's, one on this PC (pc), or only one on this PC, with nothing sent to a company's AI (only)")
+    parser.add_argument("--pc-model", metavar="MODEL", help="the model of Ollama's on this PC; remembered when left out")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
     return parser.parse_args(arguments)

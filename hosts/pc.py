@@ -92,6 +92,23 @@ class Project:
     own_rule: str = ""
     isolated: bool = True
     place: str = "terminal"  # where the desktop icon opens it: terminal or vscode
+    use: str = "company"  # which model answers: a company's, one on this PC, or only one on this PC (local_model.USES)
+    model: str = ""  # the model of Ollama's on this PC that it uses, or used last
+
+    @property
+    def local(self) -> str:
+        """The model on this PC that answers now. Empty: a company's does."""
+        return self.model if self.use != "company" else ""
+
+    @property
+    def only(self) -> bool:
+        """Nothing that is typed may reach a company's AI."""
+        return bool(self.local) and self.use == "only"
+
+    @property
+    def opens_in(self) -> str:
+        """VS Code's panels do not get what the start command says of the model on this PC."""
+        return "terminal" if self.local else self.place
 
     @property
     def worktrees(self) -> Path:

@@ -112,13 +112,14 @@ show_limits() {
   if [ "$scope" = light ]; then
     echo "- 내 PC 보호가 꺼집니다. 에이전트의 명령이 이 PC의 내 파일을 볼 수 있으니, 에이전트가 묻는 승인을 직접 읽고 판단해야 합니다."
     echo "- 내 계정의 에이전트 설정에서 AIGenEnv가 더한 보호 설정을 뺍니다. 직접 정한 설정은 그대로입니다."
+    echo "- 오픈소스 모델 전용으로 쓰던 프로젝트는 오픈소스 모델로 바뀝니다. 상용 AI 모델로도 바꿀 수 있는 상태가 됩니다."
     echo "- 프로젝트의 코드, 룰, 스킬과 설치된 프로그램은 그대로입니다. 보호를 다시 켜려면 이 설치를 다시 실행해 1번이나 2번을 고릅니다."
     return
   fi
   if chosen claude; then echo "- Claude Code: 프로젝트에서는 묻지 않고 알아서 실행하는 방식(auto mode)을 쓸 수 없습니다."; fi
   if chosen opencode; then echo "- OpenCode: VS Code에서는 확장을 설치하면 파일이 열리는 자리 옆에 OpenCode 화면이 열립니다(매뉴얼 03)."; fi
   if chosen codex; then echo "- Codex: 전체 접근 방식을 쓸 수 없습니다."; fi
-  if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 곳으로 VS Code를 고릅니다."; fi
+  if chosen copilot; then echo "- Copilot: 승인을 모두 건너뛰는 방식(--yolo)을 쓸 수 없습니다. VS Code에서 쓰려면 프로젝트를 만들 때 여는 화면으로 VS Code를 고릅니다."; fi
   if chosen antigravity; then echo "- Antigravity: 보호 밖에서 명령을 실행할 수 없습니다."; fi
   if [ "$scope" = projects ]; then
     echo "- 고른 에이전트는 AIGenEnv 프로젝트가 아닌 폴더에서 일하지 않습니다. 이 PC에서 전에 만들던 다른 앱도 마찬가지입니다."

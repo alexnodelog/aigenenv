@@ -56,6 +56,15 @@ def test_nothing_is_left_where_there_was_nothing(repo, agent):
     assert subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True, check=True).stdout == ""
 
 
+def test_codexs_file_goes_from_a_project_without_the_fence_too(repo):
+    """It was written while the other project's limits stood in the human's settings, and those go first."""
+    set_up(repo, "codex")
+    light = repo.with_name("light")
+    set_up_project.run(set_up_project.parse([str(light), "--agent", "codex", "--not-isolated", "--yes", "--no-shortcut"]))
+    assert give_back.main() == 0
+    assert not (light / ".codex/config.toml").exists()
+
+
 @pytest.mark.parametrize("agent", list(FILES))
 def test_the_humans_own_settings_stay(repo, agent):
     file = pc.HOME / FILES[agent]

@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: Set up or change an AIGenEnv project. Use when the human wants to start a new project and the folder has no `.aigenenv/project.json`; when `PRD.md` is approved and the entry file brings in no archetype rule; when `state.md` `## Next` says to run project-setup; when `BLOCKED` names a stack entry the rule does not allow; when `## Checks` or `## Run` of the entry file is missing or wrong; when the human wants another coding agent, says "이어서 하자" after changing it, or asks to update the rules and skills; when the human says "기관 도입 준비" and `rules/module-institution.md` is not in the project; or when the shortcut says the fence cannot start. Never inside an orchestrator session.
+description: Set up or change an AIGenEnv project. Use when the human wants to start a new project and the folder has no `.aigenenv/project.json`; when `PRD.md` is approved and the entry file brings in no archetype rule; when `state.md` `## Next` says to run project-setup; when `BLOCKED` names a stack entry the rule does not allow; when `## Checks` or `## Run` of the entry file is missing or wrong; when the human wants another coding agent, asks to turn a model on this PC (Ollama, 로컬 모델, 오픈 모델) on or off, says "이어서 하자" after changing it, or asks to update the rules and skills; when the human says "기관 도입 준비" and `rules/module-institution.md` is not in the project; or when the shortcut says the fence cannot start. Never inside an orchestrator session.
 ---
 
 # project-setup
@@ -24,7 +24,7 @@ Read `.aigenenv/project.json`, then `state.md` if there is one.
 | `PRD.md` approved again after its use, users, place, network, code visibility, AI or institution line changed | §3, comparing with the entry recorded in `DECISIONS.md` |
 | `state.md` or the human names a stack entry that does not fit | §6 |
 | `## Checks` or `## Run` missing or wrong | §4 |
-| Another coding agent, "이어서 하자", an update, "기관 도입 준비", the fence does not start | §7 |
+| Another coding agent, a model on this PC, "이어서 하자", an update, "기관 도입 준비", the fence does not start | §7 |
 
 A project is ready for work when `project.json` names an archetype or an own rule, and
 `uv run .aigenenv/scripts/build_entry.py --check` prints `OK`.
@@ -211,7 +211,7 @@ closing the coding agent:
 
 | The human wants | Added to the line |
 |---|---|
-| Another coding agent | `--agent <name>` |
+| Another coding agent, AI model (a company's, or an open-source one on this PC), account, or window to open in | not this line: the human closes this window, opens the project's desktop icon and picks `1: 설정 바꾸기`. You change no setting for it and never say that it was changed. An open-source model needs Ollama running with a model in it (manual 11), not with Antigravity; `오픈소스 모델 전용` also needs the full install |
 | The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 버전 받기`. It shows what changed, takes the release and sets up every project again |
 | To prepare the finished app for an institution, with no `rules/module-institution.md` yet | `--modules <every module in .aigenenv/project.json>,institution`: the option replaces the list. After it they open the project and say "기관 도입 준비" again |
 | The fence for a PC that has none, no fence any more, or agents in other folders too | not this line: the "AIGenEnv" desktop icon, `코딩 에이전트나 도구 더 설치하기`. It asks for 1, 2 or 3 and changes every project of the PC with it |

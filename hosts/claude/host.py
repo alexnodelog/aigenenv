@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import local_model
 import pc
 from definitions import Definition
 
@@ -18,9 +19,26 @@ def user_folder() -> Path:
     return pc.HOME / ".claude"
 
 
+QUIET = {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
+
+
 def agent_file(definition: Definition, project: pc.Project) -> tuple[str, str]:
     source = pc.AIGENENV / "agents" / f"{definition.name}.md"
     return f".claude/agents/{definition.name}.md", source.read_text(encoding="utf-8")
+
+
+def local_environment(project: pc.Project) -> dict[str, str]:
+    """In the project's settings for every start, and in the start command: a PC that never signed in asks for that before it reads them."""
+    if not project.local:
+        return {}
+    others = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")  # the human's own would win over the address
+    # A subagent's tier is one of these three names.
+    names = ("ANTHROPIC_MODEL", *(f"ANTHROPIC_DEFAULT_{name}_MODEL" for name in ("OPUS", "SONNET", "HAIKU")))
+    return {
+        "ANTHROPIC_BASE_URL": local_model.ADDRESS, "ANTHROPIC_AUTH_TOKEN": "ollama", **dict.fromkeys(others, "0"), **dict.fromkeys(names, project.local),
+        "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(local_model.CONTEXT),
+        **(QUIET if project.only else {}),
+    }
 
 
 def environment(project: pc.Project) -> dict[str, str]:
@@ -35,12 +53,12 @@ def settings(project: pc.Project) -> dict[str, object]:
         "defaultMode": "acceptEdits",
         "blockReadsOutsideWorkingDirectories": True,
         "blockWritesOutsideWorkingDirectories": True,
-        "deny": ["Read(./.env)", *protect],
+        "deny": ["Read(./.env)", *protect, *(["WebFetch", "WebSearch"] if project.only else [])],
     }
     ours: dict[str, object] = {
         "permissions": permissions,
         "disableAutoMode": "disable",
-        "env": environment(project),
+        "env": environment(project) | local_environment(project),
     }
     if pc.WINDOWS:
         permissions["allow"] = ["Bash"]
@@ -110,8 +128,8 @@ def user_files(project: pc.Project) -> dict[Path, dict]:
 
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
     if not project.isolated:
-        return ["claude"], {}
-    environment = {"DISABLE_AUTOUPDATER": "1"}
+        return ["claude"], local_environment(project)
+    environment = {"DISABLE_AUTOUPDATER": "1", **local_environment(project)}
     if pc.WINDOWS:
         environment |= {**windows_shell(), "CLAUDE_CODE_TMPDIR": str(project.temporary)}
     return ["claude"], environment

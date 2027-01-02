@@ -29,7 +29,8 @@ export default Plugin.define({
   async setup(ctx) {
     // Tells the Windows shell wrapper that this is a project's session, however OpenCode was started.
     process.env.AIGENENV_AGENT = "opencode";
-    const ready = fenceRuns();
+    // OpenCode lists its models before a slow plugin is done, and then without the project's settings (host.py, check_local).
+    const ready = !process.env.AIGENENV_LISTS_MODELS && fenceRuns();
     ctx.shell.hook("create.before", (event) => {
       if (fence.windows) {
         event.shell = fence.wrapper;
