@@ -2,6 +2,7 @@
 
 import json
 
+import give_back
 import local_model
 import menu
 import pc
@@ -227,3 +228,11 @@ def test_opencode_does_not_come_back_with_the_model_picked_in_its_window(repo, h
         set_up(repo, *options)
         setup.HOSTS["opencode"].start(setup.load_project(repo))
         assert len(json.loads(file.read_text(encoding="utf-8"))["recent"]) == left
+
+
+@pytest.mark.parametrize("use", ["pc", "only"])
+def test_the_uninstall_says_which_project_loses_its_promise(repo, capsys, use):  # noqa: F811
+    set_up(repo, "--agent", "claude", "--use", use, "--pc-model", MODEL)
+    give_back.project_settings(repo)
+    assert not (repo / ".claude/settings.json").exists()
+    assert ("상용 AI가 답합니다" in capsys.readouterr().out) == (use == "only")

@@ -76,6 +76,8 @@ def project_settings(repo: Path) -> None:
             without(file, ours, {})
         else:
             print(f"직접 고친 곳이 있어 그대로 둠: {file}")
+    if project.only:
+        print(f"주의: {repo.name}은(는) 내 PC의 오픈 모델만 쓰던 프로젝트입니다. 이제 막는 설정이 없으니, 코딩 에이전트를 직접 열면 상용 AI가 답합니다.")
 
 
 def plugin(agent: str) -> None:
