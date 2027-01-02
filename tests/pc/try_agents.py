@@ -412,6 +412,35 @@ def try_change(folder: Path) -> list[tuple[str, str]]:
     return found
 
 
+def try_gaining(agent: str, folder: Path) -> list[tuple[str, str]]:
+    """A project made without the fence, with a Python from the user's own folder, gets the fence as the install script gives it."""
+    repo, scope = folder / f"light-{agent}", [*UV, str(ROOT / "hosts/scope.py")]
+    left = folder / "light-left"  # for the install script's own question, which the scripts that call this one try
+    for each in [repo, *([left] if agent == "claude" else [])]:
+        run(["git", "init", "--quiet", "--initial-branch", "main", str(each)])
+        for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+            run(["git", "-C", str(each), "config", name, value])
+    made = set_up(repo, "--agent", agent, "--archetype", "pc-app-python", "--not-isolated")
+    own = {**os.environ, "UV_PYTHON_INSTALL_DIR": str(Path.home() / "own-python"), "UV_PYTHON_DOWNLOADS": "automatic", "UV_PYTHON_PREFERENCE": "only-managed"}
+    synced = run(["uv", "sync"], cwd=repo, env=own)
+    named = run([*scope, "--without-fence"])
+    found = [("without the fence: made, and named as one that can have it", "" if made.returncode == synced.returncode == 0 and f"? {repo}" in named.stdout else f"{made.stderr}{synced.stderr}{named.stdout}{named.stderr}")]
+    given = run([*scope, "--fence"])
+    found.append(("it gets the fence", "" if f"보호를 켰습니다: {repo}" in given.stdout and "\n! " not in given.stdout else given.stdout + given.stderr))
+    if agent != "codex":
+        trust(agent, repo)
+    steps = [*few_steps(repo, "after that"), *(replace(step, name="after that: uv sync") for step in steps_for(repo) if step.name == "uv sync")]
+    talk = Conversation(steps)
+    converse(agent, talk, [*UV, str(ROOT / "hosts/start.py"), str(repo)], repo)
+    found += judge(talk)
+    seen = [line for line in run(["git", "-C", str(repo), "status", "--porcelain"]).stdout.splitlines() if not line.endswith("uv.lock")]
+    found.append(("after that: git sees nothing", "\n".join(seen)))
+    if agent == "claude":
+        made = set_up(left, "--agent", agent, "--not-isolated")
+        found.append(("another project is left without it", "" if made.returncode == 0 else made.stderr))
+    return found
+
+
 def try_elsewhere(agent: str, folder: Path) -> list[tuple[str, str]]:
     """In a folder that is no AIGenEnv project the agent, started by its own command, still works and still asks."""
     other = folder / f"elsewhere-{agent}"
@@ -604,7 +633,7 @@ def main() -> int:
     parser.add_argument("--elsewhere", action="store_true", help="after the change back: other folders work again")
     asked = parser.parse_args()
     os.environ["PYTHONIOENCODING"] = "utf-8"  # hosts/ writes to a window; here it is a file, in Windows' own code page
-    parts = [try_agent, try_panel, try_elsewhere, try_leaving, try_changed, try_refusals]
+    parts = [try_agent, try_panel, try_gaining, try_elsewhere, try_leaving, try_changed, try_refusals]
     if asked.only_projects or asked.elsewhere:
         parts = [try_only_projects] if asked.only_projects else [try_elsewhere, try_leaving]
     results = {agent: [row for part in parts for row in part(agent, asked.folder)] for agent in asked.agents.split(",")}

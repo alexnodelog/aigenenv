@@ -290,6 +290,25 @@ install_aigenenv() {
 
 install_scope() { env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/scope.py"; }
 
+# A project made before this script ran has no fence, and the coding agent in it says nothing of that.
+offer_fence() {
+  local line found="" can=()
+  [ -d "$HOME/.aigenenv/projects" ] || return 0
+  found="$(env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/scope.py" --without-fence)" || { warnings+=("보호 없이 쓰는 프로젝트가 있는지 확인하지 못했습니다."); return 0; }
+  while IFS= read -r line; do case "$line" in "? "*) can+=("${line#??}") ;; esac; done <<<"$found"
+  if [ "${#can[@]}" -gt 0 ] && [ "$yes" = 0 ]; then
+    printf '\n보호 없이 룰과 스킬만 쓰는 프로젝트가 있습니다.\n'; printf -- '- %s\n' "${can[@]}"
+    echo "보호를 켜면 에이전트의 명령이 프로젝트 밖의 내 파일을 보거나 고치지 못하고, 정해 둔 사이트에만 접속합니다. 프로젝트의 코드는 바뀌지 않습니다."
+    echo "이 프로젝트를 열어 둔 에이전트와 VS Code는 먼저 닫으세요."
+    if confirm "이 프로젝트의 보호를 켤까요?"; then
+      can=()
+      found="$(env "${uv_places[@]}" "$bin/uv" run --no-project "$here/hosts/scope.py" --fence)" || warnings+=("보호를 켜다가 멈췄습니다. 이 설치를 다시 실행하세요.")
+    fi
+  fi
+  while IFS= read -r line; do case "$line" in "! "*) warnings+=("${line#??}") ;; "보호를 켰습니다"* | "직접 만든 설정"*) echo "$line" ;; esac; done <<<"$found"
+  [ "${#can[@]}" -eq 0 ] || for line in "${can[@]}"; do warnings+=("보호 없이 쓰는 프로젝트: $line. 보호를 켜려면 바탕 화면의 AIGenEnv에서 4번을 고르고, 끝날 때 나오는 질문에 y를 쓰세요."); done
+}
+
 install_antigravity() {
   # Google's own installer; there is no npm package.
   curl -fsSL --proto '=https' -o "$work/antigravity.sh" https://antigravity.google/cli/install.sh && bash "$work/antigravity.sh"
@@ -430,5 +449,6 @@ main() {
   done
   sudo chmod -R a+rX "$programs"
   after_install
+  offer_fence
   show_results
 }

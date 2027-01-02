@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][string]$Checkout, [string[]]$Agents = @('claude', '
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $source = Join-Path $Folder 'AIGenEnv'
-$log = Join-Path $env:USERPROFILE ".aigenenv\install-$(Get-Date -Format 'yyyy-MM-dd').log"
+$logs = Join-Path $env:USERPROFILE '.aigenenv\install-*.log'  # with the day in the name, and a day may end meanwhile
 # On a PC without winget everything that comes from it is left out, except what is there already.
 $tools = if ($NoWinget) { @() } else { 'pnpm', 'inno', 'postgresql', 'age' }
 $failures = New-Object Collections.Generic.List[string]
@@ -29,14 +29,15 @@ function Update-Environment {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
-function Install-All {
+function Install-All([switch]$Ask) {
     # The script shows its errors and returns, so its own log says how it went.
-    if (Test-Path $log) { Remove-Item -LiteralPath $log }
+    Remove-Item -Path $logs -ErrorAction SilentlyContinue
+    if ($Ask) { function Read-Host { 'y' } }  # the script's questions, answered
     $install = [scriptblock]::Create([IO.File]::ReadAllText("$source\install\windows.ps1"))
-    & $install -Source $source -Scope $scope -Agents $Agents -Tools $tools -Folder $Folder -Yes -AllowAdministrator | Out-Host
+    & $install -Source $source -Scope $scope -Agents $Agents -Tools $tools -Folder $Folder -Yes:(-not $Ask) -AllowAdministrator | Out-Host
     Update-Environment
-    if (-not (Test-Path $log)) { return , @('the script stopped before it installed anything') }
-    return , @(Get-Content -LiteralPath $log -Encoding UTF8 | Where-Object { $_.StartsWith('! ') -and -not ($NoWinget -and $_.Contains('winget')) })
+    if (-not (Test-Path $logs)) { return , @('the script stopped before it installed anything') }
+    return , @(Get-Content -Path $logs -Encoding UTF8 | Where-Object { $_.StartsWith('! ') -and -not ($NoWinget -and $_.Contains('winget')) })
 }
 
 function Test-Program([string]$Name, [string[]]$Arguments) {
@@ -122,8 +123,12 @@ Test-Agents 'projects and other folders' '' 45
 foreach ($step in @('projects', 'projects only', '--only-projects'), @('everywhere', 'changed back', '--elsewhere')) {
     $scope = $step[0]
     Write-Host "::group::change to $scope"
-    $warnings = Install-All
+    $warnings = Install-All -Ask:($scope -eq 'everywhere')
     Write-Host '::endgroup::'
+    $left = @($warnings | Where-Object { $_.Contains('light-left') })
+    if ($scope -eq 'projects') { Assert-That 'a project without the fence is named' ($left.Count -eq 1) ($warnings -join ' / ') }
+    else { Assert-That 'after the yes that project has the fence' ($left.Count -eq 0 -and (Test-Path "$run\light-left\.claude\settings.json")) ($warnings -join ' / ') }
+    $warnings = @($warnings | Where-Object { $_ -notin $left })
     Assert-That "change to $scope" ($warnings.Count -eq 0) ($warnings -join ' / ')
     Test-Agents $step[1] $step[2] 20
 }

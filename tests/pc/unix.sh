@@ -5,7 +5,6 @@ set -uo pipefail
 checkout="$1"
 folder="$HOME/projects"
 source="$folder/AIGenEnv"
-log="$HOME/.aigenenv/install-$(date +%Y-%m-%d).log"
 failures=""
 
 say() { echo "$1"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$1" >>"$GITHUB_STEP_SUMMARY"; }
@@ -14,9 +13,12 @@ check() { # check <name> <command...>
   if text="$("$@" 2>&1)"; then say "- OK $name"; else say "- **FAIL** $name: $(echo "$text" | tail -n 3 | tr '\n' ' ')"; failures="$failures, $name"; fi
 }
 no_failure_in_log() { # the log is written only at the end of an install
-  grep "install $system" "$log" && ! grep ': 실패$' "$log"
+  grep -h "install $system" "$HOME"/.aigenenv/install-*.log && ! grep -h ': 실패$' "$HOME"/.aigenenv/install-*.log
 }
-install_all() { bash "$source/install/$script" --source "$source" --scope "$scope" --agents claude,opencode,codex,copilot --tools "$tools" --yes; }
+install_all() { # the log has the day in its name, and a day may end meanwhile
+  rm -f "$HOME"/.aigenenv/install-*.log
+  bash "$source/install/$script" --source "$source" --scope "$scope" --agents claude,opencode,codex,copilot --tools "$tools" "$@"
+}
 
 case "$(uname -s)" in
   Darwin)
@@ -37,8 +39,7 @@ mkdir -p "$folder" && git clone --quiet "$checkout" "$source" && [ -f "$source/i
 
 scope=everywhere
 for time in install "install again"; do
-  rm -f "$log"
-  echo "::group::$time"; install_all; echo "::endgroup::"
+  echo "::group::$time"; install_all --yes; echo "::endgroup::"
   check "$time" no_failure_in_log
 done
 export PATH="/opt/aigenenv/bin:/opt/aigenenv/agents/bin:$PATH"
@@ -50,13 +51,15 @@ for name in claude opencode codex copilot uv pre-commit pnpm age gh; do check "$
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" && say "- OK coding agents" || { say "- **FAIL** coding agents (the table above)"; failures="$failures, coding agents"; }
 
 # The same PC, changed to projects only, and back.
-scope=projects; rm -f "$log"
-echo "::group::only projects"; install_all; echo "::endgroup::"
+scope=projects
+echo "::group::only projects"; install_all --yes; echo "::endgroup::"
 check "change to projects only" no_failure_in_log
+check "a project without the fence is named" grep -h '^! .*light-left' "$HOME"/.aigenenv/install-*.log
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --only-projects && say "- OK coding agents, projects only" || { say "- **FAIL** coding agents, projects only"; failures="$failures, projects only"; }
-scope=everywhere; rm -f "$log"
-echo "::group::back"; install_all; echo "::endgroup::"
+scope=everywhere
+echo "::group::back"; yes y | install_all; echo "::endgroup::"
 check "change back" no_failure_in_log
+check "after the yes that project has the fence" bash -c 'test -f "$0/light-left/.claude/settings.json" && ! grep -h "^! .*light-left" "$HOME"/.aigenenv/install-*.log' "$folder"
 uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && say "- OK coding agents, changed back" || { say "- **FAIL** coding agents, changed back"; failures="$failures, changed back"; }
 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"

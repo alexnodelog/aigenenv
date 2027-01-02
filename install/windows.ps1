@@ -656,7 +656,38 @@ function Start-Install {
         try { & $mine[$id]; $results[$id] = @{ ok = $true; message = '' } }
         catch { $results[$id] = @{ ok = $false; message = $_.Exception.Message } }
     }
-    Show-Results $rows $results $Chosen $here
+    Show-Results $rows $results $Chosen $here (Request-Fence $here)
+}
+
+function Invoke-Scope([string]$Here, [string]$Option) {
+    $ErrorActionPreference = 'Continue'
+    $before = [Console]::OutputEncoding
+    [Console]::OutputEncoding = $Utf8
+    try { $lines = @(& "$Bin\uv.exe" run --no-project "$Here\hosts\scope.py" $Option 2>&1 | ForEach-Object { "$_" }) }
+    finally { [Console]::OutputEncoding = $before }
+    if ($LASTEXITCODE -ne 0) { return , @('! 보호 없이 쓰는 프로젝트를 확인하거나 바꾸다가 멈췄습니다. 이 설치를 다시 실행하세요.') }
+    return , $lines
+}
+
+# A project made before this script ran has no fence, and the coding agent in it says nothing of that.
+# Returns the lines for the top of the results.
+function Request-Fence([string]$Here) {
+    if (-not (Test-Path "$env:USERPROFILE\.aigenenv\projects")) { return , @() }
+    $lines = Invoke-Scope $Here '--without-fence'
+    $can = @($lines | Where-Object { $_.StartsWith('? ') } | ForEach-Object { $_.Substring(2) })
+    if ($can -and -not $Yes) {
+        Write-Host "`n보호 없이 룰과 스킬만 쓰는 프로젝트가 있습니다." -ForegroundColor Cyan
+        $can | ForEach-Object { Write-Host "- $_" }
+        Write-Host '보호를 켜면 에이전트의 명령이 프로젝트 밖의 내 파일을 보거나 고치지 못하고, 정해 둔 사이트에만 접속합니다. 프로젝트의 코드는 바뀌지 않습니다.'
+        Write-Host '이 프로젝트를 열어 둔 에이전트와 VS Code는 먼저 닫으세요.'
+        if ((Read-Host '이 프로젝트의 보호를 켤까요? (y/n)') -eq 'y') {
+            $can = @()
+            $lines = Invoke-Scope $Here '--fence'
+            $lines | Where-Object { $_ -match '^(보호를 켰습니다|직접 만든 설정)' } | ForEach-Object { Write-Host $_ }
+        }
+    }
+    return , @(@($lines | Where-Object { $_.StartsWith('! ') } | ForEach-Object { $_.Substring(2) }) +
+        @($can | ForEach-Object { "보호 없이 쓰는 프로젝트: $_. 보호를 켜려면 바탕 화면의 AIGenEnv에서 4번을 고르고, 끝날 때 나오는 질문에 y를 쓰세요." }))
 }
 
 function New-MenuShortcut([string]$Here) {
@@ -666,9 +697,9 @@ function New-MenuShortcut([string]$Here) {
     catch { return $false }
 }
 
-function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here) {
+function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here, [string[]]$Unfenced) {
     $failed = @($Rows | Where-Object { -not $_.present -and -not ($Results[$_.id] -and $Results[$_.id].ok) })
-    $warnings = @($failed | ForEach-Object { "$($_.name): $(if ($Results[$_.id]) { $Results[$_.id].message } else { '실행되지 않음' }) (매뉴얼 $($_.manual))" })
+    $warnings = @($failed | ForEach-Object { "$($_.name): $(if ($Results[$_.id]) { $Results[$_.id].message } else { '실행되지 않음' }) (매뉴얼 $($_.manual))" }) + @($Unfenced | Where-Object { $_ })
     if ('codex' -in $Chosen) {
         foreach ($address in Test-CodexNetwork) { $warnings += "Codex가 쓰는 주소에 접속할 수 없습니다: $address. 네트워크 담당자에게 허용을 요청하세요." }
     }

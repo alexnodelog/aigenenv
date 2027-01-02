@@ -5,11 +5,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import changed
 import fence
 import pc
 import pytest
 import scope
 import set_up_project
+import start
 from copilot import host as copilot
 
 HOOK = Path(__file__).resolve().parent.parent / "hosts" / "only_projects" / "only-projects.mjs"
@@ -80,3 +82,69 @@ def test_a_changed_choice_reaches_the_projects_and_the_settings(tmp_path, monkey
     assert json.loads(settings.read_text(encoding="utf-8")) == {"theme": "dark"}
     assert not (pc.HOME / ".copilot" / "hooks" / "aigenenv.json").exists()
     assert "chat.disableAIFeatures" in editor.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def light(tmp_path, monkeypatch):
+    """Makes a project without the fence."""
+    home = tmp_path / "users/me"
+    for name, place in {"HOME": home, "PRIVATE": home / ".aigenenv", "ADDED": home / ".aigenenv/only-projects.json", "GIVEN": home / ".aigenenv/added-settings.json", "COMMAND_LOG": home / ".aigenenv/logs"}.items():
+        monkeypatch.setattr(pc, name, place)
+    monkeypatch.setattr(fence, "problem", lambda agent: "")
+
+    def make(agent: str) -> Path:
+        repo = tmp_path / "work" / agent
+        subprocess.run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)], check=True)
+        for name, value in {"user.name": "T", "user.email": "t@example.invalid"}.items():
+            subprocess.run(["git", "-C", str(repo), "config", name, value], check=True)
+        set_up_project.run(set_up_project.parse([str(repo), "--agent", agent, "--not-isolated", "--yes", "--no-shortcut"]))
+        return repo
+
+    return make
+
+
+@pytest.mark.parametrize("agent", list(set_up_project.HOSTS))
+def test_a_project_made_without_the_fence_gets_it(light, capsys, agent):
+    repo = light(agent)
+    capsys.readouterr()
+    assert scope.name_projects() == 0
+    assert capsys.readouterr().out.startswith(f"? {repo} (")
+    assert scope.give_fence() == 0
+    said = capsys.readouterr().out
+    assert f"보호를 켰습니다: {repo}" in said and "직접 만든 설정" not in said
+    project = set_up_project.load_project(repo)
+    assert project.isolated and scope.without_fence() == []
+    start.check(project)
+    # As if it always had the fence: nothing of the time without it is left, and no question about a change.
+    assert changed.right_settings(project) == {} and changed.changed_files(repo) == {}
+    for path, ours in set_up_project.HOSTS[agent].user_files(project).items():
+        if path.is_relative_to(repo):
+            assert json.loads(path.read_text(encoding="utf-8")) == ours
+    assert not set_up_project.git(repo, "status", "--porcelain")
+
+
+@pytest.mark.parametrize(("agent", "name"), [("claude", ".claude/settings.json"), ("antigravity", ".agents/hooks.json")])
+def test_settings_of_the_humans_own_are_kept_when_the_fence_replaces_them(light, capsys, agent, name):
+    repo = light(agent)
+    file = repo / name
+    own = (json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}) | {"mine": {"a": 1}}
+    file.write_text(json.dumps(own), encoding="utf-8")
+    scope.give_fence()
+    project = set_up_project.load_project(repo)
+    assert json.loads((project.private / "before" / name).read_text(encoding="utf-8")) == own
+    assert "직접 만든 설정" in capsys.readouterr().out
+    start.check(project)
+
+
+def test_a_project_that_cannot_have_the_fence_stays_and_is_named(light, capsys, monkeypatch):
+    repo = light("claude")
+    rule = repo / "GLOBAL_RULES.md"
+    rule.write_text("changed", encoding="utf-8")
+    capsys.readouterr()
+    assert scope.give_fence() == 0
+    assert "! 보호를 켜지 못한 프로젝트" in (said := capsys.readouterr().out) and "커밋하지 않은 변경" in said
+    assert rule.read_text(encoding="utf-8") == "changed" and len(scope.without_fence()) == 1
+    monkeypatch.setattr(fence, "problem", lambda agent: "no fence here")
+    for work in (scope.name_projects, scope.give_fence):
+        work()
+        assert capsys.readouterr().out == f"! 보호를 켜지 못한 프로젝트: {repo} (Claude Code). no fence here\n"

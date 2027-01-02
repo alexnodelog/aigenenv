@@ -357,6 +357,18 @@ def merge(own: object, ours: object) -> object:
     return ours
 
 
+def take_out(own: object, ours: object, before: object) -> object:
+    """What set_up_project.merge added goes, what it replaced comes back, and what the human added since stays."""
+    if isinstance(own, dict) and isinstance(ours, dict):
+        old = before if isinstance(before, dict) else {}
+        kept = {name: take_out(value, ours[name], old.get(name)) if name in ours else value for name, value in own.items()}
+        return {name: value for name, value in kept.items() if value is not None} or before
+    if isinstance(own, list) and isinstance(ours, list):
+        old = before if isinstance(before, list) else []
+        return [value for value in own if value not in ours or value in old] or before
+    return before if own == ours else own
+
+
 def here(project: pc.Project) -> str:
     """What only this PC knows of the project."""
     return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place})
@@ -370,6 +382,11 @@ def settings_made(project: pc.Project) -> str:
                     "added": {str(path): value for path, value in host.user_files(project).items()}})
 
 
+def added_without_fence(project: pc.Project) -> dict:
+    """What the project got in the human's own files while it had no fence. With the fence it goes again."""
+    return read_json(project.private / SETTINGS).get("added", {})
+
+
 def outside_files(project: pc.Project) -> dict[Path, str]:
     """This person's settings and this project's private files, neither in the repository."""
     host = HOSTS[project.agent]
@@ -377,8 +394,9 @@ def outside_files(project: pc.Project) -> dict[Path, str]:
     files[project.private / "here.json"] = here(project)
     if not project.isolated:
         files[project.private / SETTINGS] = settings_made(project)
+    added = added_without_fence(project) if project.isolated else {}
     for path, ours in host.user_files(project).items():
-        files[path] = as_text(merge(read_json(path), ours))
+        files[path] = as_text(merge(take_out(read_json(path), added.get(str(path), {}), {}) or {}, ours))
     if project.agent == "codex" and project.isolated:
         path, text = host.user_text(project, on_disk(pc.HOME / ".codex" / "config.toml") or "")
         files[path] = text
@@ -403,6 +421,13 @@ class Plan:
         self.removed = [name for name in [*self.ours, *old_local] if name not in wanted and (repo / name).is_file()]
         self.changed = {name: text for name, text in wanted.items() if on_disk(repo / name) != text}
         self.changed_outside = {path: text for path, text in self.outside.items() if on_disk(path) != text}
+        self.replaced = [name for name in HOSTS[project.agent].files(project) if name in self.changed and name not in old_local and self.holds_own(name)]
+
+    def holds_own(self, name: str) -> bool:
+        """Whether the human has settings where ours go, besides what we added there ourselves."""
+        file = self.project.repo / name
+        ours = added_without_fence(self.project).get(str(file))
+        return file.is_file() and not (ours and not take_out(read_json(file), ours, {}))
 
     def edited_by_hand(self) -> list[str]:
         names = [name for name in [*self.changed, *self.removed] if name in self.known]
@@ -446,6 +471,10 @@ class Plan:
 
     def write(self) -> None:
         repo = self.project.repo
+        for name in self.replaced:
+            kept = self.project.private / "before" / name
+            write_file(kept, on_disk(repo / name) or "")
+            print(f"직접 만든 설정을 AIGenEnv의 설정으로 바꿉니다. 전의 내용은 여기에 두었습니다: {kept}")
         for name in self.removed:
             (repo / name).unlink()
             remove_empty_folders((repo / name).parent, repo)
@@ -459,6 +488,10 @@ class Plan:
             if path.is_file() and as_before and pc.PRIVATE not in path.parents and not backup.exists():
                 backup.write_bytes(path.read_bytes())
             write_file(path, text)
+        if self.project.isolated:
+            # Else changed.py would take the fence's settings for a change, and offer those without it.
+            for name in (SETTINGS, "changed.json"):
+                (self.project.private / name).unlink(missing_ok=True)
         ours = {str(path): value for path, value in HOSTS[self.project.agent].user_files(self.project).items()}
         for record in [pc.GIVEN, *([pc.ADDED] if pc.only_projects() else [])]:
             write_file(record, as_text(merge(read_json(record), ours)))

@@ -1,28 +1,21 @@
 """After the install script changed where the coding agents may work, brings this person's settings and projects in line.
 
-    uv run --no-project <AIGenEnv>/hosts/scope.py
+    uv run --no-project <AIGenEnv>/hosts/scope.py [--without-fence | --fence]
 
 The install script runs it. The choice itself is a file that only an administrator can change (pc.SCOPE).
+A project made before the install script ran has no fence. --without-fence names those projects and --fence gives it to
+them. For both the install script reads the start of a line: "? " is a project that can have the fence, and "! " is for
+"먼저 볼 것" of its result.
 """
 
 import json
 import sys
 from pathlib import Path
 
+import fence
 import pc
 import set_up_project
-
-
-def take_out(own: object, ours: object, before: object) -> object:
-    """What set_up_project.merge added goes, what it replaced comes back, and what the human added since stays."""
-    if isinstance(own, dict) and isinstance(ours, dict):
-        old = before if isinstance(before, dict) else {}
-        kept = {name: take_out(value, ours[name], old.get(name)) if name in ours else value for name, value in own.items()}
-        return {name: value for name, value in kept.items() if value is not None} or before
-    if isinstance(own, list) and isinstance(ours, list):
-        old = before if isinstance(before, list) else []
-        return [value for value in own if value not in ours or value in old] or before
-    return before if own == ours else own
+from set_up_project import take_out
 
 
 def leave_only_projects() -> None:
@@ -39,6 +32,40 @@ def leave_only_projects() -> None:
             file.unlink()
         print(f"되돌림: {file}")
     pc.ADDED.unlink(missing_ok=True)
+
+
+def without_fence() -> list[pc.Project]:
+    records = [json.loads(file.read_text(encoding="utf-8")) for file in sorted((pc.PRIVATE / "projects").glob("*/here.json"))]
+    repos = [Path(here["repo"]) for here in records if not here["isolated"]]
+    return [set_up_project.load_project(repo) for repo in repos if (repo / set_up_project.RECORD).is_file()]
+
+
+def named(project: pc.Project) -> str:
+    return f"{project.repo} ({set_up_project.HOSTS[project.agent].NAME})"
+
+
+def no_fence(project: pc.Project, reason: object) -> str:
+    return f"! 보호를 켜지 못한 프로젝트: {named(project)}. {' '.join(str(reason).split())}"
+
+
+def name_projects() -> int:
+    for project in without_fence():
+        reason = fence.problem(project.agent)
+        print(no_fence(project, reason) if reason else f"? {named(project)}")
+    return 0
+
+
+def give_fence() -> int:
+    for project in without_fence():
+        if fence.problem(project.agent):
+            print(no_fence(project, fence.problem(project.agent)))
+            continue
+        try:
+            set_up_project.run(set_up_project.parse([str(project.repo), "--yes", "--no-shortcut"]))
+            print(f"보호를 켰습니다: {named(project)}")
+        except (pc.SetupError, OSError) as error:
+            print(no_fence(project, error))
+    return 0
 
 
 def main() -> int:
@@ -62,4 +89,4 @@ def main() -> int:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # the install script reads this; Windows would use its own code page
     sys.stderr.reconfigure(encoding="utf-8")
-    sys.exit(main())
+    sys.exit({"--without-fence": name_projects, "--fence": give_fence}.get("".join(sys.argv[1:]), main)())
