@@ -3,6 +3,8 @@
     uv run --no-project <AIGenEnv>/hosts/start.py <project folder> [options for the coding agent]
 """
 
+import contextlib
+import io
 import os
 import shlex
 import shutil
@@ -15,7 +17,7 @@ import fence
 import local_model
 import new_version
 import pc
-from set_up_project import HOSTS, as_text, load_project
+from set_up_project import HOSTS, as_text, load_project, parse, run
 
 HOME_OPEN = 3  # the test command's exit code when it can look into the user's folder
 
@@ -88,25 +90,46 @@ def full_environment(project: pc.Project, own: dict[str, str]) -> dict[str, str]
     return environment
 
 
+def ready_model(project: pc.Project) -> tuple[pc.Project | None, int]:
+    """Has the model on this PC loaded, and says how many tokens it reads at once. None: the human left it at that.
+
+    Without the model a project that may also use a company's asks whether to go on with that. One that may not stops.
+    """
+    if not project.local:
+        return project, 0
+    try:
+        local_model.check(project.local)
+        say(f"내 PC의 오픈 모델 {project.local}을(를) 켜고 있습니다. 몇 분 걸릴 수 있습니다.")
+        return project, local_model.load(project.local)
+    except pc.SetupError as error:
+        if project.only or not sys.stdin.isatty():
+            raise
+        print(f"\n{error}")
+    if input("\n이번부터 상용 AI로 열까요? (y: 예 / 그냥 Enter: 닫기) ").strip().lower() != "y":
+        return None, 0
+    with contextlib.redirect_stdout(io.StringIO()):  # the set-up's own report
+        run(parse([str(project.repo), "--use", "company", "--yes", "--no-shortcut", *([] if project.isolated else ["--not-isolated"])]))
+    return load_project(project.repo), 0
+
+
 def main(arguments: list[str]) -> int:
     if not arguments:
         print(__doc__)
         return 2
     try:
         project = load_project(Path(arguments[0]).resolve())
-        if project.local:
-            local_model.check(project.local)
+        project, length = ready_model(project)
+        if project is None:
+            return 1
         if project.isolated:
             say("격리가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
         check(project)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])
         if project.local:
-            say(f"로컬 전용입니다. 이 PC의 {project.local} 모델을 켜고 있습니다. 몇 분 걸릴 수 있습니다.")
-            length = local_model.load(project.local)
             own |= local_model.environment()
         environment = full_environment(project, own)
-        if project.local and project.agent == "opencode":
+        if project.only and project.agent == "opencode":
             HOSTS["opencode"].check_local(project, program, environment)
     except pc.SetupError as error:
         print(f"오류: {error}", file=sys.stderr)
@@ -114,15 +137,18 @@ def main(arguments: list[str]) -> int:
             input("Enter를 누르면 닫힙니다.")
         return 1
     if sys.stdin.isatty():
-        if not project.local:  # it looks on GitHub
+        if not project.only:  # it looks on GitHub
             new_version.remind()
-        elif 0 < length < local_model.FEWEST:
+        if project.local and 0 < length < local_model.FEWEST:
             print(f"\n주의: Ollama가 한 번에 {length:,}토큰만 읽습니다. 룰과 내 지시의 앞부분이 잘려 AI가 엉뚱한 답을 합니다."
                   f"\nOllama 설정에서 Context length를 64k로 늘린 뒤 다시 여세요(매뉴얼 11의 3절).")
             input("이대로 열려면 Enter를 누르세요.")
         changed.ask(project)
     if project.agent == "codex" and (notice := HOSTS["codex"].notice(project)):
         say(notice)
+    if project.model:  # who never chose a model on this PC need not hear of it
+        model = f" ({project.local})" if project.local else ""
+        say(f"지금 모델: {local_model.ABOUT[project.use]}{model}. 바꾸려면 창을 닫고 바탕 화면의 AIGenEnv에서 \"{local_model.MENU}\"를 누르세요.")
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     ended = subprocess.run([program, *command[1:], *arguments[1:]], cwd=project.repo, env=environment, check=False).returncode
     if sys.stdin.isatty():

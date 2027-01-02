@@ -21,7 +21,7 @@ def in_vscode(folder: str) -> bool:
         project = load_project(Path(folder).resolve())
     except pc.SetupError:
         return False  # start.py says what is wrong
-    return project.place == "vscode"
+    return project.opens_in == "vscode"
 
 
 def main(arguments: list[str]) -> int:

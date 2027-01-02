@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pc
 import start
-from set_up_project import HOSTS, as_text, load_project, merge, read_json
+from set_up_project import HOSTS, NOT_IN_VSCODE, as_text, load_project, merge, read_json
 
 
 def copilot_settings(project: pc.Project) -> dict:
@@ -85,7 +85,7 @@ def main(arguments: list[str]) -> int:
     try:
         project = load_project(Path(arguments[0]).resolve())
         if project.local:
-            raise pc.SetupError("로컬 전용 프로젝트는 VS Code의 채팅 칸에서 열지 않습니다. 바탕 화면의 프로젝트 아이콘으로 여세요.")
+            raise pc.SetupError(NOT_IN_VSCODE)
         own: dict[str, str] = {}
         options = [str(project.repo)]
         if project.agent in SETTINGS and project.isolated:

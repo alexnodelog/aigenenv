@@ -114,23 +114,36 @@ def fenced(project: pc.Project) -> bool:
         return False
 
 
+def use_local(project: pc.Project) -> tuple[list[str], dict[str, str]]:
+    """Options and environment for the model on this PC. Written anew at every start, since Copilot may change the file.
+
+    Not in COPILOT_PROVIDER_BASE_URL and its like: with these /model offers no other model.
+    """
+    if not project.local:
+        return [], {}
+    limits = {"maxPromptTokens": local_model.CONTEXT - local_model.OUTPUT, "maxOutputTokens": local_model.OUTPUT}
+    names = dict.fromkeys([project.local, *local_model.models()])
+    file = project.private / "copilot-models.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps({
+        "providers": [{"name": "ollama", "type": "openai", "baseUrl": f"{local_model.ADDRESS}/v1", "wireApi": "responses"}],
+        "models": [{"id": name, "provider": "ollama", **limits} for name in names],
+    }), encoding="utf-8")
+    # Offline: no sign-in, no web tools, no usage data, no look for updates.
+    return ["--model", f"ollama/{project.local}"], {"COPILOT_PROVIDERS_CONFIG": str(file), **({"COPILOT_OFFLINE": "true"} if project.only else {})}
+
+
 def start(project: pc.Project) -> tuple[list[str], dict[str, str]]:
-    command = ["copilot", "--add-dir", str(project.worktrees)]
+    options, local = use_local(project)
+    command = ["copilot", "--add-dir", str(project.worktrees), *options]
     if not project.isolated:
         own = pc.own_files(project, SKILLS, ".github/agents/{}.agent.md")
-        return [*command, *(f"--deny-tool=write({path})" for path in own)], {}
+        return [*command, *(f"--deny-tool=write({path})" for path in own)], local
     # The managed settings turn --allow-all-tools off; these replace it inside the fence.
     command += ["--allow-tool=shell", "--allow-tool=write"]
     command += [f"--deny-tool=write({path}/**)" for path in GUARDED]
     command += [f"--deny-tool=write({path})" for path in pc.as_patterns(pc.own_paths(project))]
-    environment = {"COPILOT_AUTO_UPDATE": "false"}
-    if project.local:
-        environment |= {
-            "COPILOT_OFFLINE": "true",  # no sign-in, no web tools, no usage data, no look for updates
-            "COPILOT_PROVIDER_TYPE": "openai", "COPILOT_PROVIDER_BASE_URL": f"{local_model.ADDRESS}/v1", "COPILOT_PROVIDER_WIRE_API": "responses",
-            "COPILOT_MODEL": project.local, "COPILOT_PROVIDER_MAX_PROMPT_TOKENS": str(local_model.CONTEXT - local_model.OUTPUT),
-            "COPILOT_PROVIDER_MAX_OUTPUT_TOKENS": str(local_model.OUTPUT),
-        }
+    environment = {"COPILOT_AUTO_UPDATE": "false", **local}
     if pc.only_projects() and not fenced(project):
         raise pc.SetupError(f"격리 설정이 없거나 달라 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요: {user_folder() / 'settings.json'}")
     if not pc.only_projects():

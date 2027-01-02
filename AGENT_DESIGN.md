@@ -944,14 +944,19 @@ and every project on the PC in line.
   that gives VS Code a settings folder of its own (`--user-data-dir`), the start command's environment, and the
   fence in VS Code's words. In that window VS Code's `Local`, Claude and Codex modes are off.
   For the other agents it opens VS Code as usual.
-- Local only (`--local-only <model>`, remembered on this PC, off unless the human chooses it): OpenCode, Copilot, Codex
-  and Claude Code use one model of Ollama's on this PC. `hosts/local_model.py` holds the address and the checks; each
-  host turns off its agent's web tools, usage data, plugin lists and update checks. Full install only: without the fence
-  a command reaches any site. The start command refuses when Ollama or the model is missing, and when OpenCode still
-  lists a company's model, because the human's own OpenCode settings win over a project's in that. Copilot and Codex take
-  a provider only from the start command, so such a project never opens in VS Code's panels. What stays: the package
-  sites of the fence, a push to GitHub, MCP servers and plugins the human added, and one download of a public
-  announcement file by Codex's window. Antigravity has no official way to use another model.
+- Which model answers (`--use company|pc|only`, `--pc-model <name>`, remembered on this PC, a company's unless the human
+  chooses): OpenCode, Copilot, Codex and Claude Code can use an open model of Ollama's on this PC. `hosts/local_model.py`
+  holds the address and the checks. Every change goes one way, for every agent: the window closed, the AIGenEnv icon,
+  `AI 모델 고르기`, one question. The choice goes along to another agent; Antigravity has only a company's.
+  - `pc`: the agent is otherwise as usual, and OpenCode's `/models` and Copilot's `/model` may turn to a company's model
+    for the session. When Ollama is off, the start asks whether to go back to a company's.
+  - `only`: each host also turns off its agent's web tools, usage data, plugin lists and update checks. Full install only:
+    without the fence a command reaches any site. The start refuses when Ollama or the model is missing, and when
+    OpenCode still lists a company's model, because the human's own OpenCode settings win over a project's in that.
+    What stays: the package sites of the fence, a push to GitHub, MCP servers and plugins the human added, and one
+    download of a public announcement file by Codex's window.
+  - Copilot and Codex take a provider only from the start command, so such a project opens in the agent's window and not
+    in VS Code's panels. The agent changes none of this when asked in the chat: it points to the menu.
 - The hook of the first choice is one program, `hosts/only_projects/only-projects.mjs`: it looks for
   `.aigenenv/project.json` in the folder or above it. Claude Code, Codex and Copilot run it from
   settings only an administrator can change, OpenCode from a PC-wide plugin folder. Antigravity has no such place,

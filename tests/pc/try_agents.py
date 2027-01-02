@@ -606,22 +606,35 @@ def watch_proxy(seen: list[str]) -> ThreadingHTTPServer:
 
 
 def try_local(agent: str, folder: Path) -> list[tuple[str, str]]:
-    """Local only: with a made-up Ollama. Nothing goes to a company, and the model has no web tools."""
+    """The model on this PC, a made-up one of Ollama's: as the only one, beside a company's, and without the fence."""
+    found = []
+    for use, name, options in (("only", "only the PC's model", ()), ("pc", "the PC's model", ()), ("pc", "the PC's model, light", ("--not-isolated",))):
+        repo = folder / f"local-{agent}{'-light' if options else ''}"
+        if not repo.exists():
+            run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
+            for key, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
+                run(["git", "-C", str(repo), "config", key, value])
+        found += [(f"{name}: {what}", wrong) for what, wrong in talk_to_local(agent, repo, use, options)]
     repo = folder / f"local-{agent}"
-    run(["git", "init", "--quiet", "--initial-branch", "main", str(repo)])
-    for name, value in {"user.name": "Test", "user.email": "test@example.invalid"}.items():
-        run(["git", "-C", str(repo), "config", name, value])
-    unlisted = set_up(repo, "--agent", agent, "--local-only", LOCAL_MODEL)
-    talk = Conversation([Step(f"local only: {step.name}", step.command, step.write, step.expect) for step in steps_for(repo)
-                         if step.name in ("check_repo.py", "file tool outside the project")])  # not check_fence.py, which looks at the packages' site
+    back = set_up(repo, "--use", "company")
+    settings = "".join(file.read_text(encoding="utf-8") for file in (repo / ".claude/settings.json", repo / "opencode.json", repo / ".codex/config.toml") if file.is_file())
+    found.append(("back to a company's model", back.stderr if back.returncode else "settings of the PC's model are left" if LOCAL_MODEL in settings else ""))
+    return found
+
+
+def talk_to_local(agent: str, repo: Path, use: str, options: tuple[str, ...]) -> list[tuple[str, str]]:
+    chosen = ("--agent", agent, "--use", use, *options, "--pc-model")
+    unlisted = set_up(repo, *chosen, LOCAL_MODEL)
+    steps = [step for step in steps_for(repo) if step.name in ("check_repo.py", "file tool outside the project")]  # not check_fence.py, which looks at the packages' site
+    talk = Conversation([Step("it answers", "echo asked")] if options else steps)
     seen: list[str] = []
     server, proxy = serve(talk, 11434), watch_proxy(seen)
     try:
-        cloud = set_up(repo, "--agent", agent, "--local-only", "far:cloud")
-        made = set_up(repo, "--agent", agent, "--local-only", LOCAL_MODEL)
+        cloud = set_up(repo, *chosen, "far:cloud")
+        made = set_up(repo, *chosen, LOCAL_MODEL)
         if made.returncode != 0:
-            return [("local only: set_up_project.py", made.stdout + made.stderr)]
-        if agent != "codex":
+            return [("set_up_project.py", made.stdout + made.stderr)]
+        if agent != "codex" or options:
             trust(agent, repo)
         address = f"http://127.0.0.1:{proxy.server_port}"
         ask = {"codex": ["exec", "go"], "opencode": ["run", "go"]}.get(agent, ["-p", "go"])
@@ -630,18 +643,19 @@ def try_local(agent: str, folder: Path) -> list[tuple[str, str]]:
         server.shutdown()
         server.server_close()
         proxy.shutdown()
-    print(f"\n===== {agent}, local only\n{screen}\n--- requests\n" + "\n".join(talk.log) + "\n--- to the outside\n" + "\n".join(seen))
+    print(f"\n===== {agent}, {use} {options}\n{screen}\n--- requests\n" + "\n".join(talk.log) + "\n--- to the outside\n" + "\n".join(seen))
     request = json.loads(talk.first or "{}")
-    tools = [str(tool.get("function", tool).get("name") or tool.get("type")).lower() for tool in request.get("tools", [])]
-    web = [name for name in tools if re.search(r"web.?(search|fetch)", name)]
-    return [
-        ("local only: no set-up while Ollama is off", "" if unlisted.returncode == 1 and "Ollama" in unlisted.stderr else unlisted.stdout + unlisted.stderr),
-        ("local only: no model of a company's", "" if cloud.returncode == 1 and "far:cloud" in cloud.stderr else cloud.stdout + cloud.stderr),
+    found = [
+        ("no set-up while Ollama is off", "" if unlisted.returncode == 1 and "Ollama" in unlisted.stderr else unlisted.stdout + unlisted.stderr),
+        ("no model of Ollama's cloud", "" if cloud.returncode == 1 and "far:cloud" in cloud.stderr else cloud.stdout + cloud.stderr),
         *judge(talk),
-        ("local only: the model that was chosen", "" if request.get("model") == LOCAL_MODEL else f"{request.get('model')}\n{screen}"),
-        ("local only: no web tools", ", ".join(web)),
-        ("local only: nothing goes out", "\n".join(seen)),
+        ("the model that was chosen", "" if request.get("model") == LOCAL_MODEL else f"{request.get('model')}\n{screen}"),
     ]
+    if use == "only":
+        tools = [str(tool.get("function", tool).get("name") or tool.get("type")).lower() for tool in request.get("tools", [])]
+        found.append(("no web tools", ", ".join(name for name in tools if re.search(r"web.?(search|fetch)", name))))
+        found.append(("nothing goes out", "\n".join(seen)))
+    return found
 
 
 def try_changed(agent: str, folder: Path) -> list[tuple[str, str]]:

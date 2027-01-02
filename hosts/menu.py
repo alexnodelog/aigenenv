@@ -17,7 +17,7 @@ import new_version
 import pc
 import shortcut
 import start
-from set_up_project import ABOUT_LOCAL, COMPANY, HOSTS, PLACES, load_project, parse, run, used_from_aigenenv
+from set_up_project import HOSTS, PLACES, about_models, ask_pc_model, load_project, parse, run, used_from_aigenenv, uses
 from set_up_project import change_place as open_in
 
 WHICH = "어느 프로젝트인가요?"
@@ -70,7 +70,7 @@ def choose_agent(question: str, agents: list[str]) -> str | None:
     return None if chosen is None else agents[chosen]
 
 
-def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
+def prepare(repo: Path, agent: str, not_isolated: bool = False, options: tuple[str, ...] = ()) -> bool:
     """Runs the set-up. Where the fence cannot run, the human says first whether to go on without it."""
     reason = "" if not_isolated else fence.problem(agent)
     if reason:
@@ -79,7 +79,7 @@ def prepare(repo: Path, agent: str, not_isolated: bool = False) -> bool:
                                     "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 승인과 차단은 이 에이전트의 내 설정을 따릅니다)"])
         if chosen != 1:
             return False
-    return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else [])]))
+    return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else []), *options]))
 
 
 def new_project() -> bool:
@@ -110,9 +110,18 @@ def change_agent() -> bool:
         return False
     agent = choose_agent("어떤 코딩 에이전트로 바꿀까요?", [name for name in installed_agents() if name != now[chosen]])
     # A project that already goes without the fence stays so. The question is for the others.
-    if not agent or not prepare(repos[chosen], agent, not_isolated=not load_project(repos[chosen]).isolated):
+    if not agent:
         return False
-    print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
+    project, options = load_project(repos[chosen]), ()
+    if project.local and agent not in local_model.AGENTS:
+        print(f"\n이 프로젝트는 지금 {local_model.USES[project.use]}을 쓰는데, {HOSTS[agent].NAME}에서는 상용 AI만 쓸 수 있습니다.")
+        if choose("어떻게 할까요?", ["바꾸지 않고 돌아가기", f"상용 AI로 바꾸고 {HOSTS[agent].NAME} 쓰기"]) != 1:
+            return False
+        options = ("--use", "company")
+    if not prepare(repos[chosen], agent, not_isolated=not project.isolated, options=options):
+        return False
+    if not (project.only and options):  # then the set-up asked for a new conversation
+        print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
     return True
 
 
@@ -121,7 +130,7 @@ def change_place() -> bool:
     if not repos:
         print(NONE)
         return False
-    now = [PLACES[load_project(repo).place] for repo in repos]
+    now = [PLACES[load_project(repo).opens_in] for repo in repos]
     chosen = choose(WHICH, [f"{repo.name} (지금 {place})" for repo, place in zip(repos, now, strict=True)])
     if chosen is None:
         return False
@@ -133,23 +142,31 @@ def change_place() -> bool:
     return True
 
 
-def change_local() -> bool:
-    repos = [repo for repo in projects() if load_project(repo).isolated and load_project(repo).agent in local_model.AGENTS]
+def change_model() -> bool:
+    repos = projects()
     if not repos:
-        names = ", ".join(HOSTS[name].NAME for name in local_model.AGENTS)
-        print(f"\n로컬 전용으로 쓸 수 있는 프로젝트가 없습니다. 전체 설치에서 {names}로 만든 프로젝트만 됩니다.")
+        print(NONE)
         return False
-    now = [load_project(repo).local for repo in repos]
-    chosen = choose(WHICH, [f"{repo.name} (지금 {f'로컬 전용: {local}' if local else '회사의 AI'})" for repo, local in zip(repos, now, strict=True)])
+    chosen = choose(WHICH, [f"{repo.name} (지금 {local_model.USES[load_project(repo).use]})" for repo in repos])
     if chosen is None:
         return False
-    models = local_model.models()
-    if not models and not now[chosen]:
-        print("\nOllama가 켜져 있지 않거나 받아 둔 모델이 없습니다. 매뉴얼 11을 보고 Ollama와 모델을 먼저 준비하세요.")
+    project = load_project(repos[chosen])
+    if project.agent not in local_model.AGENTS:
+        print(f"\n{HOSTS[project.agent].NAME}에서는 상용 AI만 쓸 수 있습니다. 내 PC의 오픈 모델을 쓰려면 먼저 처음 메뉴의 2번에서 다른 코딩 에이전트로 바꾸세요.")
         return False
-    print(f"\n{ABOUT_LOCAL}")
-    answer = choose("어느 AI를 쓸까요?", [COMPANY.removesuffix(" (기본)"), *(f"로컬 전용: {model}" for model in models)])
-    return answer is not None and run(parse([str(repos[chosen]), "--local-only", ["off", *models][answer]]))
+    offered = uses(project)
+    print(f"\n{about_models(project)}")
+    answer = choose("어느 모델을 쓸까요?", [local_model.ABOUT[use] for use in offered])
+    if answer is None:
+        return False
+    options = ["--use", offered[answer], *([] if project.isolated else ["--not-isolated"])]
+    if offered[answer] != "company":
+        models = local_model.models()
+        if not models:
+            print(f"\n{local_model.NONE} 매뉴얼 11을 보고 Ollama와 모델을 먼저 준비하세요.")
+            return False
+        options += ["--pc-model", ask_pc_model(models, project.model)]
+    return run(parse([str(project.repo), *options]))
 
 
 def try_app() -> bool:
@@ -221,7 +238,7 @@ WORK = {
     "코딩 에이전트나 도구 더 설치하기": install_more,
     "새 AIGenEnv 판 받기": update,
     "만든 앱 써 보기": try_app,
-    "로컬 전용 켜고 끄기": change_local,
+    local_model.MENU: change_model,
 }
 
 

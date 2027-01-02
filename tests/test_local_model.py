@@ -1,4 +1,4 @@
-"""Local only: who may have it, what the project then gets, and what stops the start. The agents themselves run in tests/pc."""
+"""A model on this PC: who may have it, what the project then gets, and what stops the start. The agents themselves run in tests/pc."""
 
 import json
 
@@ -37,79 +37,120 @@ def test_only_models_of_this_pc_that_use_tools_are_offered(ollama):
     assert local_model.models() == []
 
 
+CHOSEN = ("--use", "only", "--pc-model", MODEL)
+
+
+@pytest.mark.parametrize(("use", "options"), [("pc", ()), ("only", ()), ("pc", ("--not-isolated",))])
 @pytest.mark.parametrize("agent", local_model.AGENTS)
-def test_the_choice_stays_and_going_back_leaves_nothing_of_it(repo, agent):  # noqa: F811
-    set_up(repo, "--agent", agent)
+def test_the_choice_stays_and_going_back_leaves_nothing_of_it(repo, agent, use, options):  # noqa: F811
+    set_up(repo, "--agent", agent, *options)
     before = {path: path.read_bytes() for path in repo.rglob("*") if path.is_file() and ".git" not in path.parts}
     plain = setup.HOSTS[agent].start(setup.load_project(repo)) if agent != "copilot" else None
-    set_up(repo, "--local-only", MODEL)
-    set_up(repo)
+    set_up(repo, "--use", use, "--pc-model", MODEL, *options)
+    set_up(repo, *options)
     project = setup.load_project(repo)
-    assert project.local == MODEL
+    assert (project.local, project.only) == (MODEL, use == "only")
     command, environment = setup.HOSTS[agent].start(project)
     settings = "".join(setup.as_text(value) for value in setup.HOSTS[agent].files(project).values())
     assert MODEL in " ".join(command) + json.dumps(environment) + settings
     assert setup.git(repo, "status", "--porcelain") == ""
-    set_up(repo, "--local-only", "off")
-    assert setup.load_project(repo).local == ""
+    set_up(repo, "--use", "company", *options)
+    assert (setup.load_project(repo).local, setup.load_project(repo).model) == ("", MODEL)
     assert {path: path.read_bytes() for path in repo.rglob("*") if path.is_file() and ".git" not in path.parts} == before
     assert plain is None or setup.HOSTS[agent].start(setup.load_project(repo)) == plain
 
 
 def test_it_goes_along_to_another_agent_but_not_to_antigravity(repo):  # noqa: F811
-    set_up(repo, "--agent", "claude", "--local-only", MODEL)
+    set_up(repo, "--agent", "claude", *CHOSEN)
     set_up(repo, "--agent", "codex")
-    assert setup.load_project(repo).local == MODEL
-    with pytest.raises(pc.SetupError, match="로컬 전용을 쓸 수 없습니다"):
+    assert setup.load_project(repo).only
+    with pytest.raises(pc.SetupError, match="상용 AI만 쓸 수 있습니다"):
         set_up(repo, "--agent", "antigravity")
     assert setup.load_project(repo).agent == "codex"
+    set_up(repo, "--agent", "antigravity", "--use", "company")
+    assert setup.load_project(repo).agent == "antigravity"
+
+
+def refused_by(project):
+    host = setup.HOSTS[project.agent]
+    return "".join([*map(setup.as_text, host.files(project).values()), *map(str, host.start(project))])
+
+
+@pytest.mark.parametrize(("agent", "mark"), [
+    ("opencode", "enabled_providers"), ("copilot", "COPILOT_OFFLINE"), ("codex", "analytics.enabled"), ("claude", "WebFetch"),
+])
+def test_only_the_last_choice_closes_the_way_out(repo, agent, mark):  # noqa: F811
+    set_up(repo, "--agent", agent, "--use", "pc", "--pc-model", MODEL)
+    assert mark not in refused_by(setup.load_project(repo))
+    set_up(repo, "--use", "only")
+    assert mark in refused_by(setup.load_project(repo))
 
 
 @pytest.mark.parametrize(("arguments", "reason"), [
     (("--not-isolated",), "전체 설치에서만"), (("--place", "vscode"), "에이전트 화면에서만"),
 ])
-def test_no_local_only_where_it_would_not_hold(repo, arguments, reason):  # noqa: F811
+def test_nothing_is_promised_that_would_not_hold(repo, arguments, reason):  # noqa: F811
     with pytest.raises(pc.SetupError, match=reason):
-        set_up(repo, "--agent", "claude", "--local-only", MODEL, *arguments)
+        set_up(repo, "--agent", "claude", *CHOSEN, *arguments)
 
 
 @pytest.mark.parametrize("model", ["far:cloud", "missing:1b"])
 def test_a_model_that_is_not_on_this_pc_is_refused(repo, model):  # noqa: F811
     with pytest.raises(pc.SetupError, match="이 PC에 없습니다"):
-        set_up(repo, "--agent", "claude", "--local-only", model)
+        set_up(repo, "--agent", "claude", "--use", "pc", "--pc-model", model)
 
 
 def test_it_does_not_open_in_vscode(repo, capsys):  # noqa: F811
     set_up(repo, "--agent", "claude", "--place", "vscode")
-    set_up(repo, "--local-only", MODEL)
-    assert setup.load_project(repo).place == "terminal"
+    set_up(repo, "--use", "pc", "--pc-model", MODEL)
+    assert setup.load_project(repo).opens_in == "terminal"
     with pytest.raises(pc.SetupError, match="에이전트 화면에서만"):
         setup.change_place(repo, "vscode")
     assert window.main([str(repo)]) == 1
-    assert "로컬 전용" in capsys.readouterr().err
+    assert "에이전트 화면에서만" in capsys.readouterr().err
+    set_up(repo, "--use", "company")
+    assert setup.load_project(repo).opens_in == "vscode"
 
 
 def test_every_tier_runs_on_the_local_model_and_the_humans_table_stays(repo):  # noqa: F811
     set_up(repo, "--agent", "opencode")
     tiers = repo / setup.TIERS
     tiers.write_text("light: opencode/some-model\n", encoding="utf-8")
-    set_up(repo, "--local-only", MODEL)
+    set_up(repo, *CHOSEN)
     assert "model:" not in (repo / ".opencode/agents/builder-light.md").read_text(encoding="utf-8")
     assert tiers.read_text(encoding="utf-8") == "light: opencode/some-model\n"
 
 
 def test_no_start_without_ollama(repo, ollama, capsys):  # noqa: F811
-    set_up(repo, "--agent", "claude", "--local-only", MODEL)
+    set_up(repo, "--agent", "claude", *CHOSEN)
     ollama.clear()
     assert start.main([str(repo)]) == 1
     assert "Ollama가 켜져 있지 않거나" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("answer", ["", "y"])
+def test_without_ollama_the_human_may_go_on_with_a_companys_model(repo, ollama, answers, monkeypatch, capsys, answer):  # noqa: F811
+    set_up(repo, "--agent", "claude", "--use", "pc", "--pc-model", MODEL)
+    ollama.clear()
+    monkeypatch.setattr(start.sys.stdin, "isatty", lambda: True, raising=False)
+    answers(answer)
+    project, _ = start.ready_model(setup.load_project(repo))
+    assert "Ollama가 켜져 있지 않거나" in capsys.readouterr().out
+    assert setup.load_project(repo).use == ("company" if answer else "pc")
+    assert project == (setup.load_project(repo) if answer else None)
+
+
+def test_a_model_that_was_chosen_once_is_remembered(repo, ollama, answers):  # noqa: F811
+    ollama["/api/tags"]["models"].append({"name": "other:7b"})
+    answers("")
+    assert setup.ask_pc_model(local_model.models(), "other:7b") == "other:7b"
 
 
 @pytest.mark.parametrize(("listed", "right"), [
     (f"ollama/{MODEL}\n", True), (f"ollama/{MODEL}\nopencode/free\n", False), ("", False),
 ])
 def test_opencode_does_not_start_while_it_sees_a_companys_model(repo, monkeypatch, listed, right):  # noqa: F811
-    set_up(repo, "--agent", "opencode", "--local-only", MODEL)
+    set_up(repo, "--agent", "opencode", *CHOSEN)
     host, project = setup.HOSTS["opencode"], setup.load_project(repo)
     monkeypatch.setattr(host.subprocess, "run", lambda *_, **__: type("Ended", (), {"stdout": listed, "stderr": ""}))
     if right:
@@ -126,26 +167,63 @@ def test_the_organisations_proxy_is_not_asked_for_this_pc(monkeypatch):
 
 def test_the_question_comes_only_where_it_can_work(repo, ollama, answers, capsys):  # noqa: F811
     project = pc.Project(repo, "claude")
-    answers("9", "2")
-    assert setup.ask_local(project) == MODEL
+    answers("9", "3")
+    assert setup.ask_model(project) == ("only", MODEL)
     answers("")
-    assert setup.ask_local(project) == ""
+    assert setup.ask_model(project) == ("company", "")
+    answers("3", "2")  # without the fence there is no third answer
+    assert setup.ask_model(pc.Project(repo, "claude", isolated=False)) == ("pc", MODEL)
     answers()  # an answer asked for would be an error
-    assert setup.ask_local(pc.Project(repo, "antigravity")) == ""
-    assert setup.ask_local(pc.Project(repo, "claude", isolated=False)) == ""
+    assert setup.ask_model(pc.Project(repo, "antigravity")) == ("company", "")
     ollama.clear()
-    assert setup.ask_local(project) == ""
+    assert setup.ask_model(project) == ("company", "")
 
 
-def test_the_menu_turns_it_on_and_off(repo, answers, monkeypatch, ollama, capsys):  # noqa: F811
+@pytest.fixture
+def started(monkeypatch):
+    runs = []
+    monkeypatch.setattr(menu, "run", lambda arguments: not runs.append(arguments))
+    return runs
+
+
+def test_one_question_in_the_menu_for_every_change(repo, answers, started, ollama, capsys):  # noqa: F811
     set_up(repo, "--agent", "claude")
-    started = []
-    monkeypatch.setattr(menu, "run", started.append)
-    answers("1", "2")
-    menu.change_local()
-    set_up(repo, "--local-only", MODEL)
+    for answer in ("2", "3"):
+        answers("1", answer)
+        assert menu.change_model()
+    set_up(repo, *CHOSEN)
     ollama.clear()  # going back needs no Ollama
     answers("1", "1")
-    menu.change_local()
-    assert [each.local_only for each in started] == [MODEL, "off"]
-    assert f"(지금 로컬 전용: {MODEL})" in capsys.readouterr().out
+    assert menu.change_model()
+    answers("1", "2")
+    assert not menu.change_model()
+    assert [(each.use, each.pc_model) for each in started] == [("pc", MODEL), ("only", MODEL), ("company", None)]
+    assert "(지금 내 PC의 오픈 모델만)" in capsys.readouterr().out
+
+
+def test_the_menu_says_why_antigravity_has_no_choice(repo, answers, started, monkeypatch, capsys):  # noqa: F811
+    monkeypatch.setattr(menu, "installed_agents", lambda: ["claude", "antigravity"])
+    monkeypatch.setattr(menu.fence, "problem", lambda _agent: "")
+    set_up(repo, "--agent", "claude", *CHOSEN)
+    answers("1", "1", "1")
+    assert not menu.change_agent()
+    answers("1", "1", "2")
+    assert menu.change_agent()
+    assert [(each.agent, each.use) for each in started] == [("antigravity", "company")]
+    set_up(repo, "--agent", "antigravity", "--use", "company")
+    answers("1")
+    assert not menu.change_model()
+    assert "상용 AI만 쓸 수 있습니다" in capsys.readouterr().out
+
+
+def test_opencode_does_not_come_back_with_the_model_picked_in_its_window(repo, home, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    file = pc.HOME / ".local/state/opencode/model.json"
+    file.parent.mkdir(parents=True)
+    other = {"providerID": "opencode", "modelID": "free"}
+    both = json.dumps({"recent": [{"providerID": "ollama", "modelID": MODEL}, other], "favorite": []})
+    for options, left in ((("--agent", "opencode"), 2), (CHOSEN, 2), (("--use", "company"), 1)):  # who never chose is left alone
+        file.write_text(both, encoding="utf-8")
+        set_up(repo, *options)
+        setup.HOSTS["opencode"].start(setup.load_project(repo))
+        assert len(json.loads(file.read_text(encoding="utf-8"))["recent"]) == left

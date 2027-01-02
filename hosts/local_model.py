@@ -1,6 +1,7 @@
-"""Local only: a project's coding agent talks to a model of Ollama's on this PC and to no company's.
+"""A project's coding agent can use an open model on this PC, run by Ollama, instead of a company's.
 
-Each host turns off what its agent sends or fetches by itself. The human's own MCP servers and plugins stay as they are.
+Two ways (pc.Project.use): "pc", where the agent is otherwise as usual and the human may turn to a company's model inside it, and "only",
+where each host also turns off what its agent sends or fetches by itself. The human's own MCP servers and plugins stay as they are.
 """
 
 import json
@@ -11,6 +12,10 @@ import urllib.request
 
 import pc
 
+USES = {"company": "상용 AI", "pc": "내 PC의 오픈 모델", "only": "내 PC의 오픈 모델만"}
+ABOUT = {**USES, "only": f"{USES['only']} (상용 AI로 보내지 않음)"}
+MENU = "AI 모델 고르기"  # the menu's name for changing it
+NONE = "Ollama가 켜져 있지 않거나, 코딩 에이전트에 쓸 수 있는 모델이 없습니다."
 AGENTS = ("opencode", "copilot", "codex", "claude")  # Antigravity has no official way to use another model
 ADDRESS = "http://127.0.0.1:11434"
 CONTEXT = 64_000  # tokens Ollama has to read at once: the first request, with the rules in it, takes 30,000 to 40,000
@@ -42,10 +47,10 @@ def models() -> list[str]:
 def check(model: str) -> None:
     here = models()
     if not here:
-        raise pc.SetupError("로컬 전용 프로젝트인데 Ollama가 켜져 있지 않거나 받아 둔 모델이 없습니다. Ollama를 켜고 다시 여세요(매뉴얼 11).")
+        raise pc.SetupError(f"이 프로젝트는 내 PC의 오픈 모델({model})을 쓰는데, {NONE}\nOllama를 켜고 다시 여세요(매뉴얼 11).")
     if model not in here:
-        raise pc.SetupError(f"로컬 전용으로 정한 모델이 이 PC에 없습니다: {model}\n"
-                            f"받으려면 ollama pull {model} 을 실행하고, 다른 모델로 바꾸려면 바탕 화면의 AIGenEnv에서 \"로컬 전용 켜고 끄기\"를 고르세요.")
+        raise pc.SetupError(f"이 프로젝트가 쓰는 오픈 모델이 이 PC에 없습니다: {model}\n"
+                            f"받으려면 ollama pull {model} 을 실행하고, 다른 모델로 바꾸려면 바탕 화면의 AIGenEnv에서 \"{MENU}\"를 누르세요.")
 
 
 def load(model: str) -> int:

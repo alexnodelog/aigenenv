@@ -85,7 +85,7 @@ def load_project(repo: Path) -> pc.Project:
     project = pc.Project(repo, record["agent"], record["archetype"], tuple(record["modules"]), record["own_rule"])
     here = read_json(project.private / "here.json")
     return pc.Project(repo, project.agent, project.archetype, project.modules, project.own_rule,
-                      here.get("isolated", True), here.get("place", "terminal"), here.get("local", ""))
+                      here.get("isolated", True), here.get("place", "terminal"), here.get("use", "company"), here.get("model", ""))
 
 
 def check_folder(repo: Path) -> None:
@@ -135,49 +135,74 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
         )
     project = pc.Project(repo, agent, archetype, tuple(modules), own_rule, isolated=not arguments.not_isolated)
     known = record and (project.private / "here.json").is_file()
-    local = arguments.local_only or (load_project(repo).local if known else "" if arguments.yes else ask_local(project))
-    if local and local != "off":
-        project = replace(project, local=local)
+    now = load_project(repo) if known else project
+    use, model = arguments.use or now.use, arguments.pc_model or now.model
+    if not known and not arguments.use and not arguments.yes:
+        use, model = ask_model(project)
+    project = replace(project, use=use, model=model)
+    if use != "company":
         check_local(project, arguments)
-        return project, record.get("agent", "")
-    place = arguments.place or (load_project(repo).place if known else "terminal" if arguments.yes else ask_place())
-    project = replace(project, place=place)
-    return project, record.get("agent", "")
+    asked = known or arguments.yes or project.local  # where it opens is no question for a model on this PC
+    return replace(project, place=arguments.place or (now.place if asked else ask_place())), record.get("agent", "")
 
 
 def check_local(project: pc.Project, arguments: argparse.Namespace) -> None:
     if project.agent not in local_model.AGENTS:
-        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 로컬 전용을 쓸 수 없습니다. 로컬 모델에 연결하는 공식 방법이 없습니다.\n"
-                            "다른 코딩 에이전트를 고르거나, 바탕 화면의 AIGenEnv에서 \"로컬 전용 켜고 끄기\"로 먼저 끄세요.")
-    if not project.isolated:
-        raise pc.SetupError("로컬 전용은 전체 설치에서만 됩니다. 격리가 없으면 명령이 어느 사이트에나 접속할 수 있습니다.")
+        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 {local_model.USES['company']}만 쓸 수 있습니다. 내 PC의 오픈 모델에 연결하는 공식 방법이 없습니다.\n"
+                            "다른 코딩 에이전트를 고르거나, 이 명령에 --use company 를 붙여 상용 AI로 바꾸세요.")
+    if project.use == "only" and not project.isolated:
+        raise pc.SetupError(f"\"{local_model.ABOUT['only']}\"은 전체 설치에서만 됩니다. 격리가 없으면 명령이 어느 사이트에나 접속할 수 있습니다.")
     if arguments.place == "vscode":
         raise pc.SetupError(NOT_IN_VSCODE)
-    if arguments.local_only:
-        local_model.check(project.local)
+    if not project.model:
+        raise pc.SetupError("어느 오픈 모델을 쓸지 정해 주세요: --pc-model <모델 이름>")
+    if arguments.use or arguments.pc_model:
+        local_model.check(project.model)
 
 
-NOT_IN_VSCODE = "로컬 전용 프로젝트는 에이전트 화면에서만 엽니다. VS Code의 채팅 칸에는 로컬 전용 설정이 모두 전해지지 않습니다."
-COMPANY = "평소처럼 회사의 AI (기본)"
-ABOUT_LOCAL = ("로컬 전용은 내가 입력한 글과 코드를 이 PC 안의 모델에만 보내고, AI의 웹 검색과 웹 열기를 끕니다.\n"
-               "답의 질은 회사의 AI보다 낮고, 에이전트 화면에서만 열립니다.")
+NOT_IN_VSCODE = ("내 PC의 오픈 모델을 쓰는 프로젝트는 에이전트 화면에서만 엽니다. VS Code의 채팅 칸에는 이 설정이 모두 전해지지 않습니다.\n"
+                 f"VS Code에서 열려면 먼저 바탕 화면의 AIGenEnv에서 \"{local_model.MENU}\"로 상용 AI를 고르세요.")
+ABOUT_MODELS = ("상용 AI는 Claude, GPT처럼 회사의 서버에서 답하는 모델이고, 내 PC의 오픈 모델은 Ollama로 이 PC에서 돌리는 모델입니다.\n"
+                "오픈 모델은 무료 한도가 없지만 답의 질이 상용 AI보다 낮고, 에이전트 화면에서만 열립니다.")
+ABOUT_ONLY = "\"만\"을 고르면 입력한 글과 코드가 상용 AI로 나가지 않고, AI의 웹 검색과 웹 열기도 꺼집니다."
 
 
-def ask_local(project: pc.Project) -> str:
-    """Asked only where it can work: most people have no Ollama and need not hear of it."""
-    models = local_model.models() if project.isolated and project.agent in local_model.AGENTS else []
-    if not models:
-        return ""
-    print(f"\n이 PC에 로컬 모델(Ollama)이 있습니다. 이 프로젝트에서 어느 AI를 쓸까요? 나중에 바꿀 수 있습니다.\n{ABOUT_LOCAL}")
-    print(f"  1. {COMPANY}")
-    for number, model in enumerate(models, 2):
-        print(f"  {number}. 로컬 전용: {model}")
+def ask_number(question: str, answers: list[str], enter: int = 1) -> int:
+    """The place of the answer in the list."""
+    print(f"\n{question}")
+    for number, answer in enumerate(answers, 1):
+        print(f"  {number}. {answer}")
     while True:
-        answer = input("번호 (그냥 Enter: 1): ").strip()
-        if answer in ("", "1"):
-            return ""
-        if answer.isascii() and answer.isdigit() and 2 <= int(answer) <= len(models) + 1:
-            return models[int(answer) - 2]
+        answer = input(f"번호 (그냥 Enter: {enter}): ").strip() or str(enter)
+        if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= len(answers):
+            return int(answer) - 1
+
+
+def uses(project: pc.Project) -> list[str]:
+    """Without the fence a command reaches any site, so "only" would be an empty promise."""
+    return [use for use in local_model.USES if project.isolated or use != "only"]
+
+
+def about_models(project: pc.Project) -> str:
+    return f"{ABOUT_MODELS}\n{ABOUT_ONLY}" if project.isolated else ABOUT_MODELS
+
+
+def ask_pc_model(models: list[str], last: str) -> str:
+    if len(models) == 1:
+        return models[0]
+    usual = models.index(last) if last in models else 0
+    return models[ask_number("어느 오픈 모델을 쓸까요?", [f"{model} (전에 쓰던 모델)" if model == last else model for model in models], usual + 1)]
+
+
+def ask_model(project: pc.Project) -> tuple[str, str]:
+    """Asked only where there is a choice: most people have no Ollama and need not hear of it."""
+    models = local_model.models() if project.agent in local_model.AGENTS else []
+    if not models:
+        return "company", ""
+    offered = uses(project)
+    print(f"\n이 PC에 Ollama로 받은 오픈 모델이 있습니다. 나중에 바꿀 수 있습니다.\n{about_models(project)}")
+    use = offered[ask_number("어느 모델을 쓸까요?", [local_model.ABOUT[each] for each in offered])]
+    return use, "" if use == "company" else ask_pc_model(models, "")
 
 
 def ask_place() -> str:
@@ -194,7 +219,7 @@ def change_place(repo: Path, place: str) -> Path:
     """Makes the project's icon open it in the other place. Nothing in the repository changes."""
     project = replace(load_project(repo), place=place)
     if project.local and place == "vscode":
-        raise pc.SetupError(f"{NOT_IN_VSCODE} 먼저 로컬 전용을 끄세요.")
+        raise pc.SetupError(NOT_IN_VSCODE)
     write_file(project.private / "here.json", here(project))
     return shortcut.make(project)
 
@@ -405,7 +430,7 @@ def merge(own: object, ours: object) -> object:
 
 def here(project: pc.Project) -> str:
     """What only this PC knows of the project."""
-    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place, **({"local": project.local} if project.local else {})})
+    return as_text({"repo": str(project.repo), "isolated": project.isolated, "place": project.place, **({"use": project.use, "model": project.model} if project.model else {})})
 
 
 def settings_made(project: pc.Project) -> str:
@@ -465,9 +490,9 @@ class Plan:
         repo, project = self.project.repo, self.project
         print(f"프로젝트: {repo}")
         print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
-        if project.local:
-            print(f"답하는 AI: 이 PC의 로컬 모델 {project.local} (로컬 전용)")
-        print(f"아이콘이 여는 곳: {PLACES[project.place]}")
+        if project.model:
+            print(f"모델: {local_model.ABOUT[project.use]}{f', {project.local}' if project.local else ''}")
+        print(f"아이콘이 여는 곳: {PLACES[project.opens_in]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
         rows: dict[tuple[str, str], int] = {}
@@ -599,7 +624,7 @@ def run(arguments: argparse.Namespace) -> bool:
     project, previous = choose(arguments, repo)
     if not arguments.yes:
         new_version.offer(used_from_aigenenv(project))
-    was_local = previous and load_project(repo).local
+    before = load_project(repo) if previous else project
     plan = Plan(project, previous)
     in_the_way = plan.in_the_way()
     if in_the_way:
@@ -626,13 +651,23 @@ def run(arguments: argparse.Namespace) -> bool:
         if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
             print(f"메뉴: {shortcut.make_menu()}")
     print("준비가 끝났습니다. 바탕 화면의 프로젝트 아이콘을 두 번 눌러 시작하세요.")
-    if project.local:
-        print("로컬 전용은 이 아이콘으로 열 때만 지켜집니다. 에이전트의 이름을 직접 치거나 VS Code의 채팅 칸에서 열면 회사의 AI가 답할 수 있습니다.")
-    elif was_local:
-        print("로컬 전용을 껐습니다. 앞에서 하던 대화를 이어서 열면 그 내용이 회사의 AI로 나가니, 새 대화로 시작하세요.")
-    if project.place == "vscode":
+    if text := about_change(before, project):
+        print(text)
+    if project.opens_in == "vscode":
         print(f"VS Code에 {HOSTS[project.agent].NAME} 확장이 없으면 먼저 설치하세요(매뉴얼 03).")
     return True
+
+
+def about_change(before: pc.Project, now: pc.Project) -> str:
+    """What the human should know when another model answers from now on."""
+    if now.only:
+        text = "상용 AI로 보내지 않는 것은 이 아이콘으로 열 때만 지켜집니다. 에이전트의 이름을 직접 치거나 VS Code의 채팅 칸에서 열면 상용 AI가 답할 수 있습니다."
+        return text if before.only else f"{text}\n지금까지 상용 AI에 보낸 내용은 되돌릴 수 없습니다."
+    if before.only:
+        return "앞에서 하던 대화를 이어서 열면 그 내용이 상용 AI로 나갈 수 있으니, 새 대화로 시작하세요."
+    if (before.use, before.local) != (now.use, now.local):
+        return '프로젝트를 열면 "이어서 하자"라고 말하세요.'
+    return ""
 
 
 def parse(arguments: list[str]) -> argparse.Namespace:
@@ -645,7 +680,8 @@ def parse(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("--modules", help="comma-separated, for example ai-api,rag; an empty value removes them")
     parser.add_argument("--not-isolated", action="store_true", help="only the rules and skills: approvals and limits are the coding agent's own")
     parser.add_argument("--place", choices=list(PLACES), help="where the desktop icon opens the project; asked once when left out")
-    parser.add_argument("--local-only", metavar="MODEL", help="use only this model of Ollama's on this PC; off goes back to the company's")
+    parser.add_argument("--use", choices=list(local_model.USES), help="which model answers: a company's, one on this PC (pc), or only one on this PC, with nothing sent to a company's AI (only)")
+    parser.add_argument("--pc-model", metavar="MODEL", help="the model of Ollama's on this PC; remembered when left out")
     parser.add_argument("--yes", action="store_true", help="write without asking")
     parser.add_argument("--no-shortcut", action="store_true")
     return parser.parse_args(arguments)
