@@ -390,13 +390,13 @@ show_results() {
     printf '\n다음에 할 일\n'
     [ "$os" != linux ] || echo "먼저 로그아웃했다가 다시 로그인합니다. 그래야 방금 설치한 명령이 실행됩니다."
     if make_menu_icon; then
-      echo "1. 바탕 화면(없으면 프로그램 목록)의 \"AIGenEnv\"를 열고 \"새 프로젝트 만들기\"를 고릅니다. 코딩 에이전트를 바꿀 때도 이것을 씁니다."
+      echo "1. 바탕 화면(없으면 프로그램 목록)의 \"AIGenEnv\"를 열고 \"새 프로젝트 만들기\"를 고릅니다."
     else
       echo "1. 바로가기를 만들지 못했습니다. 터미널을 새로 열고 아래 줄을 붙여 넣으면 같은 메뉴가 열립니다."
       echo "   uv run --no-project \"$here/hosts/menu.py\""
     fi
     echo "2. 프로젝트를 만들면 그 프로젝트의 바로가기가 따로 생깁니다. 그것으로 열고, 처음 한 번 에이전트에 로그인합니다."
-    echo "이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다."
+    echo "이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다. 코딩 에이전트를 바꿀 때도 그 바로가기를 씁니다."
   } | tee -a "$log"
   echo "이 안내는 $log 끝에도 적어 두었습니다."
   if [ "$os" = darwin ] && [ -z "$source_dir" ] && [ "$yes" = 0 ] && [ -f "$HOME/Desktop/AIGenEnv.command" ]; then open "$HOME/Desktop/AIGenEnv.command"; fi

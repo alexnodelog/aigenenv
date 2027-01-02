@@ -742,9 +742,9 @@ function Show-Results($Rows, $Results, [string[]]$Chosen, [string]$Here, [string
     if ($failed) { Write-Host "`n고친 뒤 같은 명령을 다시 실행하면 실패한 것만 다시 설치합니다."; return }
     Write-Host "`n다음에 할 일" -ForegroundColor Cyan
     if (New-MenuShortcut $Here) {
-        Write-Host '1. 바탕 화면의 "AIGenEnv" 바로가기를 두 번 누르고 "새 프로젝트 만들기"를 고릅니다. 코딩 에이전트를 바꿀 때도 이 바로가기를 씁니다.'
+        Write-Host '1. 바탕 화면의 "AIGenEnv" 바로가기를 두 번 누르고 "새 프로젝트 만들기"를 고릅니다.'
         Write-Host '2. 프로젝트를 만들면 그 프로젝트의 바로가기가 따로 생깁니다. 그것으로 열고, 처음 한 번 에이전트에 로그인합니다.'
-        Write-Host '이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다. 이 창은 닫아도 됩니다.'
+        Write-Host '이미 만든 프로젝트는 그 프로젝트의 바로가기로 이어서 합니다. 코딩 에이전트를 바꿀 때도 그 바로가기를 씁니다. 이 창은 닫아도 됩니다.'
         if (-not $Source -and -not $Yes) {
             # Through Explorer: a program it starts has the new Path. This window does not.
             Write-Host "`n메뉴를 엽니다."
