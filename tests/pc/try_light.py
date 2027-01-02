@@ -181,6 +181,9 @@ def try_light(agent: str, folder: Path) -> list[tuple[str, str]]:
     found += run_commands(agent, repo, with_icon, "with the icon") + run_commands(agent, repo, [program], "typed by itself")
     if agent == "codex" and pc.WINDOWS:
         found += codex_with_its_sandbox(repo, [program])
+    opened = pc_test.icon(repo, "1", "", "", "", "", "", "")  # Enter at every step, and one more for the agent that skips none
+    found.append(("the icon opens it as it was", "" if opened.returncode == 0 and opened.stdout.endswith("company\n") else opened.stdout + opened.stderr))
+    found += pc_test.sign_in_commands(agent)
     found.append(("git sees nothing", pc_test.run(["git", "-C", str(repo), "status", "--porcelain"]).stdout))
     return found
 

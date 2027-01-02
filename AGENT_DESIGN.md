@@ -940,14 +940,19 @@ and every project on the PC in line.
   project, and their VS Code panels take none from a project either. Copilot's panel does not even read Copilot's
   own settings: VS Code gives it VS Code's `chat.agent.sandbox.*` instead.
 - A project has one desktop icon. It opens the coding agent in its own window or in VS Code, as the human chose
-  with the project (`--place`, remembered on this PC). For VS Code it runs `hosts/window.py`. For these two agents
+  (`--place`, remembered on this PC). Before that `hosts/project_screen.py` shows the last settings: Enter opens the
+  project as it was, `1` asks step by step for the coding agent, the AI model, the account and the window, Enter keeping
+  each. A step that does not apply is skipped with its reason. Nothing changes before the last Enter. What starts
+  `hosts/start.py` itself is asked nothing. The account is the agent's own sign-in (`hosts/account.py`), for the whole PC. When the agent's own
+  record of its last answer says that a usage limit was reached (`hosts/limit.py`, not Antigravity), the screen says so.
+  The AIGenEnv icon (`hosts/menu.py`) has only what is not about one project: a new project, installing, a new version, trying an app. For VS Code it runs `hosts/window.py`. For these two agents
   that gives VS Code a settings folder of its own (`--user-data-dir`), the start command's environment, and the
   fence in VS Code's words. In that window VS Code's `Local`, Claude and Codex modes are off.
   For the other agents it opens VS Code as usual.
 - Which model answers (`--use company|pc|only`, `--pc-model <name>`, remembered on this PC, a company's unless the human
   chooses): OpenCode, Copilot, Codex and Claude Code can use an open model of Ollama's on this PC. `hosts/local_model.py`
-  holds the address and the checks. Every change goes one way, for every agent: the window closed, the AIGenEnv icon,
-  `AI 모델 고르기`, one question. The choice goes along to another agent; Antigravity has only a company's.
+  holds the address and the checks. Every change goes one way, for every agent: the window closed, the project's icon,
+  `1: 설정 바꾸기`. The choice goes along to another agent; Antigravity has only a company's, and the screen says so.
   - `pc`: the agent is otherwise as usual, and OpenCode's `/models` and Copilot's `/model` may turn to a company's model
     for the session. When Ollama is off, the start asks whether to go back to a company's.
   - `only`: each host also turns off its agent's web tools, usage data, plugin lists and update checks. Full install only:
@@ -956,7 +961,7 @@ and every project on the PC in line.
     What stays: the package sites of the fence, a push to GitHub, MCP servers and plugins the human added, and one
     download of a public announcement file by Codex's window.
   - Copilot and Codex take a provider only from the start command, so such a project opens in the agent's window and not
-    in VS Code's panels. The agent changes none of this when asked in the chat: it points to the menu.
+    in VS Code's panels. The agent changes none of this when asked in the chat: it points to the project's icon.
 - The hook of the first choice is one program, `hosts/only_projects/only-projects.mjs`: it looks for
   `.aigenenv/project.json` in the folder or above it. Claude Code, Codex and Copilot run it from
   settings only an administrator can change, OpenCode from a PC-wide plugin folder. Antigravity has no such place,

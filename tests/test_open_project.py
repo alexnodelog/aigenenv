@@ -42,6 +42,7 @@ def test_a_new_version_is_told_once_wherever_it_opens(made, monkeypatch, place, 
     calls = []
     monkeypatch.setattr(open_project.new_version, "remind", lambda: calls.append(1))
     monkeypatch.setattr(open_project.sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(open_project.project_screen, "ask", lambda _repo: None)
     open_project.main([str(project.repo)])
     assert len(calls) == told  # start.py, replaced here, tells for its own window
 

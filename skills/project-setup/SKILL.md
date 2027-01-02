@@ -211,10 +211,9 @@ closing the coding agent:
 
 | The human wants | Added to the line |
 |---|---|
-| Another coding agent | `--agent <name>` |
+| Another coding agent, AI model (a company's, or an open-source one on this PC), account, or window to open in | not this line: the human closes this window, opens the project's desktop icon and picks `1: 설정 바꾸기`. You change no setting for it and never say that it was changed. An open-source model needs Ollama running with a model in it (manual 11), not with Antigravity; `오픈소스 모델 전용` also needs the full install |
 | The newest rules and skills | not this line: the human opens the "AIGenEnv" desktop icon and picks `새 AIGenEnv 판 받기`. It shows what changed, takes the release and sets up every project again |
 | To prepare the finished app for an institution, with no `rules/module-institution.md` yet | `--modules <every module in .aigenenv/project.json>,institution`: the option replaces the list. After it they open the project and say "기관 도입 준비" again |
-| Another AI model: a company's, an open one on this PC, or only the one on this PC so that nothing goes to an AI company | not this line: the "AIGenEnv" desktop icon, `AI 모델 고르기`, for every direction. You change no setting for it and never say that it was changed. Not with Antigravity; Ollama has to run with a model in it (manual 11); the last choice needs the full install |
 | The settings of this PC written again, on a new PC too | nothing |
 | To work on a PC where the fence cannot run | `--not-isolated`, only after they read that nothing of AIGenEnv then protects the PC, and approvals are the agent's own |
 

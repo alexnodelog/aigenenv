@@ -4,7 +4,6 @@ import json
 
 import give_back
 import local_model
-import menu
 import pc
 import pytest
 import set_up_project as setup
@@ -65,7 +64,7 @@ def test_it_goes_along_to_another_agent_but_not_to_antigravity(repo):  # noqa: F
     set_up(repo, "--agent", "claude", *CHOSEN)
     set_up(repo, "--agent", "codex")
     assert setup.load_project(repo).only
-    with pytest.raises(pc.SetupError, match="상용 AI만 쓸 수 있습니다"):
+    with pytest.raises(pc.SetupError, match="상용 AI 모델만 쓸 수 있습니다"):
         set_up(repo, "--agent", "antigravity")
     assert setup.load_project(repo).agent == "codex"
     set_up(repo, "--agent", "antigravity", "--use", "company")
@@ -88,7 +87,7 @@ def test_only_the_last_choice_closes_the_way_out(repo, agent, mark):  # noqa: F8
 
 
 @pytest.mark.parametrize(("arguments", "reason"), [
-    (("--not-isolated",), "전체 설치에서만"), (("--place", "vscode"), "에이전트 화면에서만"),
+    (("--not-isolated",), "보호가 있는 프로젝트에서만"), (("--place", "vscode"), "코딩 에이전트 창에서만"),
 ])
 def test_nothing_is_promised_that_would_not_hold(repo, arguments, reason):  # noqa: F811
     with pytest.raises(pc.SetupError, match=reason):
@@ -105,10 +104,10 @@ def test_it_does_not_open_in_vscode(repo, capsys):  # noqa: F811
     set_up(repo, "--agent", "claude", "--place", "vscode")
     set_up(repo, "--use", "pc", "--pc-model", MODEL)
     assert setup.load_project(repo).opens_in == "terminal"
-    with pytest.raises(pc.SetupError, match="에이전트 화면에서만"):
+    with pytest.raises(pc.SetupError, match="코딩 에이전트 창에서만"):
         setup.change_place(repo, "vscode")
     assert window.main([str(repo)]) == 1
-    assert "에이전트 화면에서만" in capsys.readouterr().err
+    assert "코딩 에이전트 창에서만" in capsys.readouterr().err
     set_up(repo, "--use", "company")
     assert setup.load_project(repo).opens_in == "vscode"
 
@@ -172,49 +171,13 @@ def test_the_question_comes_only_where_it_can_work(repo, ollama, answers, capsys
     assert setup.ask_model(project) == ("only", MODEL)
     answers("")
     assert setup.ask_model(project) == ("company", "")
-    answers("3", "2")  # without the fence there is no third answer
+    answers("3", "2")  # without the fence the third is refused, with the reason
     assert setup.ask_model(pc.Project(repo, "claude", isolated=False)) == ("pc", MODEL)
+    assert "보호가 있는 프로젝트에서만" in capsys.readouterr().out
     answers()  # an answer asked for would be an error
     assert setup.ask_model(pc.Project(repo, "antigravity")) == ("company", "")
     ollama.clear()
     assert setup.ask_model(project) == ("company", "")
-
-
-@pytest.fixture
-def started(monkeypatch):
-    runs = []
-    monkeypatch.setattr(menu, "run", lambda arguments: not runs.append(arguments))
-    return runs
-
-
-def test_one_question_in_the_menu_for_every_change(repo, answers, started, ollama, capsys):  # noqa: F811
-    set_up(repo, "--agent", "claude")
-    for answer in ("2", "3"):
-        answers("1", answer)
-        assert menu.change_model()
-    set_up(repo, *CHOSEN)
-    ollama.clear()  # going back needs no Ollama
-    answers("1", "1")
-    assert menu.change_model()
-    answers("1", "2")
-    assert not menu.change_model()
-    assert [(each.use, each.pc_model) for each in started] == [("pc", MODEL), ("only", MODEL), ("company", None)]
-    assert "(지금 내 PC의 오픈 모델만)" in capsys.readouterr().out
-
-
-def test_the_menu_says_why_antigravity_has_no_choice(repo, answers, started, monkeypatch, capsys):  # noqa: F811
-    monkeypatch.setattr(menu, "installed_agents", lambda: ["claude", "antigravity"])
-    monkeypatch.setattr(menu.fence, "problem", lambda _agent: "")
-    set_up(repo, "--agent", "claude", *CHOSEN)
-    answers("1", "1", "1")
-    assert not menu.change_agent()
-    answers("1", "1", "2")
-    assert menu.change_agent()
-    assert [(each.agent, each.use) for each in started] == [("antigravity", "company")]
-    set_up(repo, "--agent", "antigravity", "--use", "company")
-    answers("1")
-    assert not menu.change_model()
-    assert "상용 AI만 쓸 수 있습니다" in capsys.readouterr().out
 
 
 def test_opencode_does_not_come_back_with_the_model_picked_in_its_window(repo, home, monkeypatch):  # noqa: F811
@@ -235,4 +198,4 @@ def test_the_uninstall_says_which_project_loses_its_promise(repo, capsys, use): 
     set_up(repo, "--agent", "claude", "--use", use, "--pc-model", MODEL)
     give_back.project_settings(repo)
     assert not (repo / ".claude/settings.json").exists()
-    assert ("상용 AI가 답합니다" in capsys.readouterr().out) == (use == "only")
+    assert ("상용 AI 모델이 답합니다" in capsys.readouterr().out) == (use == "only")

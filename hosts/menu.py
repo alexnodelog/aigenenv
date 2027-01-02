@@ -1,4 +1,6 @@
-"""The AIGenEnv desktop icon: makes a project, changes its coding agent or where it opens, or installs more, without typing a command.
+"""The AIGenEnv desktop icon: makes a project, installs more, takes a new version or starts a finished app, without typing a command.
+
+What changes one project is asked by that project's own icon (project_screen.py).
 
     uv run --no-project <AIGenEnv>/hosts/menu.py [--make-shortcut | --after-update]
 """
@@ -12,16 +14,11 @@ import sys
 from pathlib import Path
 
 import fence
-import local_model
 import new_version
 import pc
 import shortcut
 import start
-from set_up_project import HOSTS, PLACES, about_models, ask_pc_model, load_project, parse, run, used_from_aigenenv, uses
-from set_up_project import change_place as open_in
-
-WHICH = "어느 프로젝트인가요?"
-NONE = "\n이 PC에 준비한 프로젝트가 없습니다. 1번으로 먼저 만드세요."
+from set_up_project import HOSTS, load_project, parse, run, used_from_aigenenv
 
 
 def choose(question: str, answers: list[str], enter: str = "뒤로") -> int | None:
@@ -64,22 +61,22 @@ def projects() -> list[Path]:
 
 def choose_agent(question: str, agents: list[str]) -> str | None:
     if not agents:
-        print("\n쓸 수 있는 다른 코딩 에이전트가 없습니다. 처음 메뉴의 4번으로 설치하세요.")
+        print('\n쓸 수 있는 코딩 에이전트가 없습니다. 처음 메뉴의 "코딩 에이전트나 도구 더 설치하기"로 설치하세요.')
         return None
     chosen = choose(question, [HOSTS[name].NAME for name in agents])
     return None if chosen is None else agents[chosen]
 
 
-def prepare(repo: Path, agent: str, not_isolated: bool = False, options: tuple[str, ...] = ()) -> bool:
+def prepare(repo: Path, agent: str) -> bool:
     """Runs the set-up. Where the fence cannot run, the human says first whether to go on without it."""
-    reason = "" if not_isolated else fence.problem(agent)
+    reason = fence.problem(agent)
     if reason:
-        print(f"\n이 PC에서는 {HOSTS[agent].NAME}의 격리를 켤 수 없습니다. {reason}")
-        chosen = choose("어떻게 할까요?", ["지금은 만들지 않고 돌아가기 (처음 메뉴의 4번으로 격리까지 설치할 수 있습니다)",
-                                    "격리 없이 쓰기 (룰과 스킬은 모두 쓰고, 승인과 차단은 이 에이전트의 내 설정을 따릅니다)"])
+        print(f"\n이 PC에서는 {HOSTS[agent].NAME}의 보호를 켤 수 없습니다. {reason}")
+        chosen = choose("어떻게 할까요?", ["지금은 만들지 않고 돌아가기 (처음 메뉴의 \"코딩 에이전트나 도구 더 설치하기\"로 보호까지 설치할 수 있습니다)",
+                                    "보호 없이 쓰기 (룰과 스킬은 모두 쓰고, 승인과 차단은 이 에이전트의 내 설정을 따릅니다)"])
         if chosen != 1:
             return False
-    return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason or not_isolated else []), *options]))
+    return run(parse([str(repo), "--agent", agent, *(["--not-isolated"] if reason else [])]))
 
 
 def new_project() -> bool:
@@ -97,76 +94,6 @@ def new_project() -> bool:
             break
     agent = choose_agent("어떤 코딩 에이전트로 시작할까요? 나중에 바꿀 수 있습니다.", installed_agents())
     return bool(agent) and prepare(folder / name, agent)
-
-
-def change_agent() -> bool:
-    repos = projects()
-    if not repos:
-        print(NONE)
-        return False
-    now = [load_project(repo).agent for repo in repos]
-    chosen = choose(WHICH, [f"{repo.name} (지금 {HOSTS[agent].NAME})" for repo, agent in zip(repos, now, strict=True)])
-    if chosen is None:
-        return False
-    agent = choose_agent("어떤 코딩 에이전트로 바꿀까요?", [name for name in installed_agents() if name != now[chosen]])
-    # A project that already goes without the fence stays so. The question is for the others.
-    if not agent:
-        return False
-    project, options = load_project(repos[chosen]), ()
-    if project.local and agent not in local_model.AGENTS:
-        print(f"\n이 프로젝트는 지금 {local_model.USES[project.use]}을 쓰는데, {HOSTS[agent].NAME}에서는 상용 AI만 쓸 수 있습니다.")
-        if choose("어떻게 할까요?", ["바꾸지 않고 돌아가기", f"상용 AI로 바꾸고 {HOSTS[agent].NAME} 쓰기"]) != 1:
-            return False
-        options = ("--use", "company")
-    if not prepare(repos[chosen], agent, not_isolated=not project.isolated, options=options):
-        return False
-    if not (project.only and options):  # then the set-up asked for a new conversation
-        print('프로젝트를 열면 "이어서 하자"라고 말하세요.')
-    return True
-
-
-def change_place() -> bool:
-    repos = projects()
-    if not repos:
-        print(NONE)
-        return False
-    now = [PLACES[load_project(repo).opens_in] for repo in repos]
-    chosen = choose(WHICH, [f"{repo.name} (지금 {place})" for repo, place in zip(repos, now, strict=True)])
-    if chosen is None:
-        return False
-    place = choose("프로젝트 아이콘을 누르면 어디에서 열까요?", list(PLACES.values()))
-    if place is None:
-        return False
-    open_in(repos[chosen], list(PLACES)[place])
-    print(f"바꿨습니다. 이제 {repos[chosen].name} 아이콘을 누르면 {list(PLACES.values())[place]}에서 열립니다.")
-    return True
-
-
-def change_model() -> bool:
-    repos = projects()
-    if not repos:
-        print(NONE)
-        return False
-    chosen = choose(WHICH, [f"{repo.name} (지금 {local_model.USES[load_project(repo).use]})" for repo in repos])
-    if chosen is None:
-        return False
-    project = load_project(repos[chosen])
-    if project.agent not in local_model.AGENTS:
-        print(f"\n{HOSTS[project.agent].NAME}에서는 상용 AI만 쓸 수 있습니다. 내 PC의 오픈 모델을 쓰려면 먼저 처음 메뉴의 2번에서 다른 코딩 에이전트로 바꾸세요.")
-        return False
-    offered = uses(project)
-    print(f"\n{about_models(project)}")
-    answer = choose("어느 모델을 쓸까요?", [local_model.ABOUT[use] for use in offered])
-    if answer is None:
-        return False
-    options = ["--use", offered[answer], *([] if project.isolated else ["--not-isolated"])]
-    if offered[answer] != "company":
-        models = local_model.models()
-        if not models:
-            print(f"\n{local_model.NONE} 매뉴얼 11을 보고 Ollama와 모델을 먼저 준비하세요.")
-            return False
-        options += ["--pc-model", ask_pc_model(models, project.model)]
-    return run(parse([str(project.repo), *options]))
 
 
 def try_app() -> bool:
@@ -214,7 +141,7 @@ def install_more() -> bool:
 def update() -> bool:
     files = {"hosts/", "install/"}.union(*(used_from_aigenenv(load_project(repo)) for repo in projects()))
     if not new_version.offer(sorted(files)):
-        print("\n새 판이 없거나 확인하지 못했습니다. 지금 판을 그대로 쓰시면 됩니다.")
+        print("\n새 버전이 없거나 확인하지 못했습니다. 지금 버전을 그대로 쓰시면 됩니다.")
     return False  # a version that was taken ends the program itself
 
 
@@ -233,17 +160,14 @@ def after_update() -> None:
 # Each says whether it did its work. If not, because the human went back or something was missing, the menu asks again.
 WORK = {
     "새 프로젝트 만들기": new_project,
-    "프로젝트의 코딩 에이전트 바꾸기": change_agent,
-    "프로젝트를 여는 곳 바꾸기": change_place,
     "코딩 에이전트나 도구 더 설치하기": install_more,
-    "새 AIGenEnv 판 받기": update,
+    "새 AIGenEnv 버전 받기": update,
     "만든 앱 써 보기": try_app,
-    local_model.MENU: change_model,
 }
 
 
 def main() -> None:
-    print("하던 프로젝트를 이어서 하려면 이 창을 닫고, 바탕 화면에서 그 프로젝트의 아이콘을 누르세요.")
+    print("하던 프로젝트를 이어서 하거나 설정(코딩 에이전트, AI 모델, 계정, 여는 화면)을 바꾸려면 이 창을 닫고, 바탕 화면에서 그 프로젝트의 아이콘을 누르세요.")
     if version := new_version.status():
         print(f"\n{version}")
     while True:

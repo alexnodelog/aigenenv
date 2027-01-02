@@ -104,8 +104,8 @@ def check_local(project: pc.Project, program: str, environment: dict[str, str]) 
         if f"ollama/{project.local}" in models and all(name.startswith("ollama/") for name in models):
             return
     raise pc.SetupError(
-        "OpenCode가 내 PC의 오픈 모델만 쓰는 상태가 아니어서 시작하지 않았습니다.\n"
-        f"내 OpenCode 설정에 상용 AI를 정한 줄(enabled_providers 등)이 있으면 지우세요: {pc.HOME / '.config' / 'opencode'}\n"
+        "OpenCode가 오픈소스 모델만 쓰는 상태가 아니어서 시작하지 않았습니다.\n"
+        f"내 OpenCode 설정에 상용 AI 모델을 정한 줄(enabled_providers 등)이 있으면 지우세요: {pc.HOME / '.config' / 'opencode'}\n"
         f"지금 보이는 모델: {', '.join(models[:5]) or listed.stderr.strip()[-300:] or '없음'}")
 
 

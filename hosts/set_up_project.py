@@ -46,7 +46,7 @@ SKILLS_FOR = {
     "institution": ("institution-prep",),
 }
 ALWAYS_WITH = {"ai-local": "model-fetch", "model-fetch": "ai-local", "rag": "ai-api", "docgen": "ai-api"}
-PLACES = {"terminal": "에이전트 화면", "vscode": "VS Code"}
+PLACES = {"terminal": "코딩 에이전트 창", "vscode": "VS Code"}
 PNPM = ("pc-app-electron", "web-static", "web-ts", "web-api", "mobile")
 RECORD = ".aigenenv/project.json"
 TIERS = ".aigenenv/model-tiers.local.md"
@@ -148,23 +148,23 @@ def choose(arguments: argparse.Namespace, repo: Path) -> tuple[pc.Project, str]:
 
 def check_local(project: pc.Project, arguments: argparse.Namespace) -> None:
     if project.agent not in local_model.AGENTS:
-        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 {local_model.USES['company']}만 쓸 수 있습니다. 내 PC의 오픈 모델에 연결하는 공식 방법이 없습니다.\n"
-                            "다른 코딩 에이전트를 고르거나, 이 명령에 --use company 를 붙여 상용 AI로 바꾸세요.")
+        raise pc.SetupError(f"{HOSTS[project.agent].NAME}에서는 {local_model.USES['company']}만 쓸 수 있습니다. 오픈소스 모델은 지원하지 않습니다.\n"
+                            "다른 코딩 에이전트를 고르거나, 이 명령에 --use company 를 붙여 상용 AI 모델로 바꾸세요.")
     if project.use == "only" and not project.isolated:
-        raise pc.SetupError(f"\"{local_model.ABOUT['only']}\"은 전체 설치에서만 됩니다. 격리가 없으면 명령이 어느 사이트에나 접속할 수 있습니다.")
+        raise pc.SetupError(NO_PROMISE)
     if arguments.place == "vscode":
         raise pc.SetupError(NOT_IN_VSCODE)
     if not project.model:
-        raise pc.SetupError("어느 오픈 모델을 쓸지 정해 주세요: --pc-model <모델 이름>")
+        raise pc.SetupError("어느 오픈소스 모델을 쓸지 정해 주세요: --pc-model <모델 이름>")
     if arguments.use or arguments.pc_model:
         local_model.check(project.model)
 
 
-NOT_IN_VSCODE = ("내 PC의 오픈 모델을 쓰는 프로젝트는 에이전트 화면에서만 엽니다. VS Code의 채팅 칸에는 이 설정이 모두 전해지지 않습니다.\n"
-                 f"VS Code에서 열려면 먼저 바탕 화면의 AIGenEnv에서 \"{local_model.MENU}\"로 상용 AI를 고르세요.")
-ABOUT_MODELS = ("상용 AI는 Claude, GPT처럼 회사의 서버에서 답하는 모델이고, 내 PC의 오픈 모델은 Ollama로 이 PC에서 돌리는 모델입니다.\n"
-                "오픈 모델은 무료 한도가 없지만 답의 질이 상용 AI보다 낮고, 에이전트 화면에서만 열립니다.")
-ABOUT_ONLY = "\"만\"을 고르면 입력한 글과 코드가 상용 AI로 나가지 않고, AI의 웹 검색과 웹 열기도 꺼집니다."
+NOT_IN_VSCODE = (f"오픈소스 모델을 쓰는 프로젝트는 {PLACES['terminal']}에서만 엽니다. VS Code의 채팅 칸에는 이 설정이 모두 전해지지 않습니다.\n"
+                 f"VS Code에서 열려면 먼저 {local_model.CHANGE}에서 상용 AI 모델을 고르세요.")
+# Without the fence a command reaches any site, so "only" would be an empty promise.
+NO_PROMISE = ("오픈소스 모델 전용은 보호가 있는 프로젝트에서만 쓸 수 있습니다."
+              " 보호가 없으면 명령이 어느 사이트에나 접속할 수 있어, 내용이 밖으로 나가지 않는다고 약속할 수 없습니다.")
 
 
 def ask_number(question: str, answers: list[str], enter: int = 1) -> int:
@@ -178,20 +178,11 @@ def ask_number(question: str, answers: list[str], enter: int = 1) -> int:
             return int(answer) - 1
 
 
-def uses(project: pc.Project) -> list[str]:
-    """Without the fence a command reaches any site, so "only" would be an empty promise."""
-    return [use for use in local_model.USES if project.isolated or use != "only"]
-
-
-def about_models(project: pc.Project) -> str:
-    return f"{ABOUT_MODELS}\n{ABOUT_ONLY}" if project.isolated else ABOUT_MODELS
-
-
 def ask_pc_model(models: list[str], last: str) -> str:
     if len(models) == 1:
         return models[0]
     usual = models.index(last) if last in models else 0
-    return models[ask_number("어느 오픈 모델을 쓸까요?", [f"{model} (전에 쓰던 모델)" if model == last else model for model in models], usual + 1)]
+    return models[ask_number("어느 오픈소스 모델을 쓸까요?", [f"{model} (전에 쓰던 모델)" if model == last else model for model in models], usual + 1)]
 
 
 def ask_model(project: pc.Project) -> tuple[str, str]:
@@ -199,16 +190,18 @@ def ask_model(project: pc.Project) -> tuple[str, str]:
     models = local_model.models() if project.agent in local_model.AGENTS else []
     if not models:
         return "company", ""
-    offered = uses(project)
-    print(f"\n이 PC에 Ollama로 받은 오픈 모델이 있습니다. 나중에 바꿀 수 있습니다.\n{about_models(project)}")
-    use = offered[ask_number("어느 모델을 쓸까요?", [local_model.ABOUT[each] for each in offered])]
-    return use, "" if use == "company" else ask_pc_model(models, "")
+    print("\n이 PC에 Ollama로 받은 오픈소스 모델이 있습니다. 무료 한도가 없지만 답의 질은 상용 AI 모델보다 낮고, 코딩 에이전트 창에서만 쓸 수 있습니다.")
+    while True:
+        use = list(local_model.USES)[ask_number("어느 AI 모델을 쓸까요? 나중에 바꿀 수 있습니다.", list(local_model.ABOUT.values()))]
+        if use != "only" or project.isolated:
+            return use, "" if use == "company" else ask_pc_model(models, "")
+        print(f"\n{NO_PROMISE} 다른 번호를 고르세요.")
 
 
 def ask_place() -> str:
-    print("\n바탕 화면의 프로젝트 아이콘을 누르면 어디에서 열까요? 나중에 바꿀 수 있습니다.")
-    print("  1. 에이전트 화면 (기본): 코딩 에이전트만 있는 창")
-    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
+    print("\n프로젝트 아이콘을 누르면 어느 화면에서 열까요? 나중에 바꿀 수 있습니다.")
+    print("  1. 코딩 에이전트 창 (기본): 코딩 에이전트만 있는 창")
+    print("  2. VS Code: 파일을 보면서 옆에서 대화 (VS Code와 그 코딩 에이전트의 확장이 있어야 합니다. 매뉴얼 03)")
     while True:
         answer = input("번호 (그냥 Enter: 1): ").strip()
         if answer in ("", "1", "2"):
@@ -491,8 +484,8 @@ class Plan:
         print(f"프로젝트: {repo}")
         print(f"코딩 에이전트: {HOSTS[project.agent].NAME} ({'격리 모드' if project.isolated else '격리 없음: 룰과 스킬만 넣고, 승인과 차단은 이 에이전트의 내 설정을 따름'})")
         if project.model:
-            print(f"모델: {local_model.ABOUT[project.use]}{f', {project.local}' if project.local else ''}")
-        print(f"아이콘이 여는 곳: {PLACES[project.opens_in]}")
+            print(f"AI 모델: {local_model.USES[project.use]}{f', {project.local}' if project.local else ''}")
+        print(f"여는 화면: {PLACES[project.opens_in]}")
         print(f"룰: {', '.join(project.rules)}")
         print(f"명령이 접속할 수 있는 사이트: {', '.join(project.sites)}\n")
         rows: dict[tuple[str, str], int] = {}
@@ -507,6 +500,9 @@ class Plan:
             print(f"  {pad[action]} {count:>3}개  {kind}")
         for path in self.changed_outside:
             print(f"  {pad['고침' if path.is_file() else '새로 만듦']}    PC  {path}")
+        self.show_edited()
+
+    def show_edited(self) -> None:
         edited = self.edited_by_hand()
         if edited:
             print("\n주의: 아래 파일은 준비 뒤에 고친 흔적이 있고, AIGenEnv의 내용으로 바뀝니다. 고친 내용은 git 기록에 남아 있습니다.")
@@ -617,8 +613,8 @@ def confirm(plan: Plan) -> bool:
             return answer == "y"
 
 
-def run(arguments: argparse.Namespace) -> bool:
-    """Whether the project is ready."""
+def run(arguments: argparse.Namespace, brief: bool = False) -> bool:
+    """Whether the project is ready. Brief: the project's own icon asks, has said what changes, and opens the project next."""
     repo = Path(arguments.project).expanduser().resolve()
     check_folder(repo)
     project, previous = choose(arguments, repo)
@@ -633,8 +629,11 @@ def run(arguments: argparse.Namespace) -> bool:
         dirty = git(repo, "status", "--porcelain", "--", *plan.ours, *NOT_OURS)
         if dirty:
             raise pc.SetupError(f"커밋하지 않은 변경이 있습니다. 먼저 커밋하거나 되돌리세요.\n{dirty}")
-    plan.show()
-    if previous and previous != project.agent:
+    if brief:
+        plan.show_edited()
+    else:
+        plan.show()
+    if not brief and previous and previous != project.agent:
         print(f"\n{HOSTS[previous].NAME}에서 {HOSTS[project.agent].NAME}(으)로 바꿉니다. 앞 에이전트의 창을 먼저 닫으세요.")
     if not arguments.yes and not confirm(plan):
         print("아무것도 바꾸지 않았습니다.")
@@ -646,6 +645,8 @@ def run(arguments: argparse.Namespace) -> bool:
     plan.write()
     commit(plan, previous)
     log(plan)
+    if brief:
+        return True
     if not arguments.no_shortcut:
         print(f"바로가기: {shortcut.make(project)}")
         if not pc.PROGRAMS.exists():  # the install script, which makes this icon, never ran here
@@ -659,14 +660,15 @@ def run(arguments: argparse.Namespace) -> bool:
 
 
 def about_change(before: pc.Project, now: pc.Project) -> str:
-    """What the human should know when another model answers from now on."""
-    if now.only:
-        text = "상용 AI로 보내지 않는 것은 이 아이콘으로 열 때만 지켜집니다. 에이전트의 이름을 직접 치거나 VS Code의 채팅 칸에서 열면 상용 AI가 답할 수 있습니다."
-        return text if before.only else f"{text}\n지금까지 상용 AI에 보낸 내용은 되돌릴 수 없습니다."
-    if before.only:
-        return "앞에서 하던 대화를 이어서 열면 그 내용이 상용 AI로 나갈 수 있으니, 새 대화로 시작하세요."
-    if (before.use, before.local) != (now.use, now.local):
-        return '프로젝트를 열면 "이어서 하자"라고 말하세요.'
+    """The one line the human should read when another agent or model answers from now on."""
+    if now.only and not before.only:
+        return "전에 상용 AI 모델로 보낸 내용은 되돌릴 수 없습니다."
+    if before.only and not now.local:
+        return "이제 파일과 대화가 상용 AI 모델의 회사 서버로 갑니다. 새 대화로 시작하세요."
+    if before.only and not now.only:
+        return "이제 상용 AI 모델로도 바꿀 수 있는 상태입니다."
+    if (before.agent, before.local) != (now.agent, now.local):
+        return '프로젝트가 열리면 "이어서 하자"라고 말하세요. 파일과 기록은 그대로 이어집니다.'
     return ""
 
 

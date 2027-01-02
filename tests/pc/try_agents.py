@@ -616,10 +616,28 @@ def try_local(agent: str, folder: Path) -> list[tuple[str, str]]:
                 run(["git", "-C", str(repo), "config", key, value])
         found += [(f"{name}: {what}", wrong) for what, wrong in talk_to_local(agent, repo, use, options)]
     repo = folder / f"local-{agent}"
-    back = set_up(repo, "--use", "company")
+    # As the project's icon does it: the agent stays, the model is a company's, the account and the window stay.
+    back = icon(repo, "1", "", "1", "", "", "")
     settings = "".join(file.read_text(encoding="utf-8") for file in (repo / ".claude/settings.json", repo / "opencode.json", repo / ".codex/config.toml") if file.is_file())
-    found.append(("back to a company's model", back.stderr if back.returncode else "settings of the PC's model are left" if LOCAL_MODEL in settings else ""))
-    return found
+    found.append(("back to a company's model with the icon", back.stdout + back.stderr if back.returncode or "company" not in back.stdout else "settings of the PC's model are left" if LOCAL_MODEL in settings else ""))
+    return [*found, *sign_in_commands(agent)]
+
+
+def icon(repo: Path, *answers: str) -> subprocess.CompletedProcess[str]:
+    """What a person answers after a double click. It ends where the coding agent would open, with the model that then answers."""
+    code = "import sys, pathlib; sys.path.insert(0, sys.argv[1]); import project_screen as s; p = pathlib.Path(sys.argv[2]); s.ask(p); print(s.load_project(p).use)"
+    return subprocess.run([*UV, "python", "-c", code, str(ROOT / "hosts"), str(repo)], input="".join(f"{answer}\n" for answer in answers),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+
+
+def sign_in_commands(agent: str) -> list[tuple[str, str]]:
+    """Signing in needs a person. That the agent still has the command does not."""
+    sys.path.insert(0, str(ROOT / "hosts"))
+    import account
+    import start
+    program = start.find_program({"antigravity": "agy"}.get(agent, agent))
+    ended = [run([program, *words, "--help"]) for words in account.COMMANDS[agent]]
+    return [("the command to sign in", "".join(each.stdout + each.stderr for each in ended if each.returncode))]
 
 
 def talk_to_local(agent: str, repo: Path, use: str, options: tuple[str, ...]) -> list[tuple[str, str]]:

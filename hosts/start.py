@@ -28,7 +28,7 @@ def find_program(name: str) -> str:
     folders = [str(pc.AGENT_PROGRAMS), str(own), os.environ.get("PATH", "")]
     found = shutil.which(name, path=os.pathsep.join(folders))
     if not found:
-        raise pc.SetupError(f"{name}이(가) 설치되어 있지 않습니다. 설치 스크립트를 실행해 이 에이전트를 고르거나, 격리 없이 쓰려면 이 에이전트를 직접 설치하세요.")
+        raise pc.SetupError(f"{name}이(가) 설치되어 있지 않습니다. 설치 스크립트를 실행해 이 에이전트를 고르거나, 보호 없이 쓰려면 이 에이전트를 직접 설치하세요.")
     return found
 
 
@@ -42,7 +42,7 @@ def check(project: pc.Project) -> None:
         return
     reason = fence.problem(project.agent)
     if reason:
-        raise pc.SetupError(f"격리를 켤 수 없어 시작하지 않았습니다. {reason}")
+        raise pc.SetupError(f"보호를 켤 수 없어 시작하지 않았습니다. {reason}")
     changed = changed_settings(project)
     if changed:
         raise pc.SetupError(
@@ -73,14 +73,14 @@ def try_wrapper(project: pc.Project) -> None:
         result = subprocess.run([str(pc.WRAPPER), "-c", look], cwd=project.repo, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=90, check=False)
     except subprocess.TimeoutExpired:
-        raise pc.SetupError("격리 시험이 90초 안에 끝나지 않았습니다. 창을 닫고 바로가기를 다시 눌러 보세요.") from None
+        raise pc.SetupError("보호 시험이 90초 안에 끝나지 않았습니다. 창을 닫고 바로가기를 다시 눌러 보세요.") from None
     if result.returncode == 0:
         return
     if result.returncode == HOME_OPEN:
-        raise pc.SetupError(f"격리된 명령이 내 사용자 폴더({pc.HOME})를 볼 수 있어 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요.")
+        raise pc.SetupError(f"보호 안에서 실행한 명령이 내 사용자 폴더({pc.HOME})를 볼 수 있어 시작하지 않았습니다. 설치 스크립트를 다시 실행하세요.")
     if "$Extend" in result.stderr:
-        raise pc.SetupError("VS Code가 이 폴더의 파일을 쥐고 있어 격리를 켜지 못했습니다. VS Code를 닫고 다시 시작하세요.")
-    raise pc.SetupError(f"격리 시험이 실패했습니다.\n{result.stderr.strip()}")
+        raise pc.SetupError("VS Code가 이 폴더의 파일을 쥐고 있어 보호를 켜지 못했습니다. VS Code를 닫고 다시 시작하세요.")
+    raise pc.SetupError(f"보호 시험이 실패했습니다.\n{result.stderr.strip()}")
 
 
 def full_environment(project: pc.Project, own: dict[str, str]) -> dict[str, str]:
@@ -99,13 +99,13 @@ def ready_model(project: pc.Project) -> tuple[pc.Project | None, int]:
         return project, 0
     try:
         local_model.check(project.local)
-        say(f"내 PC의 오픈 모델 {project.local}을(를) 켜고 있습니다. 몇 분 걸릴 수 있습니다.")
+        say(f"오픈소스 모델 {project.local}을(를) 켜고 있습니다. 몇 분 걸릴 수 있습니다.")
         return project, local_model.load(project.local)
     except pc.SetupError as error:
         if project.only or not sys.stdin.isatty():
             raise
         print(f"\n{error}")
-    if input("\n이번부터 상용 AI로 열까요? (y: 예 / 그냥 Enter: 닫기) ").strip().lower() != "y":
+    if input("\n이번부터 상용 AI 모델로 열까요? (y: 예 / 그냥 Enter: 닫기) ").strip().lower() != "y":
         return None, 0
     with contextlib.redirect_stdout(io.StringIO()):  # the set-up's own report
         run(parse([str(project.repo), "--use", "company", "--yes", "--no-shortcut", *([] if project.isolated else ["--not-isolated"])]))
@@ -122,7 +122,7 @@ def main(arguments: list[str]) -> int:
         if project is None:
             return 1
         if project.isolated:
-            say("격리가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
+            say("보호가 켜지는지 확인하고 있습니다. 20초 넘게 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.")
         check(project)
         command, own = HOSTS[project.agent].start(project)
         program = find_program(command[0])
@@ -146,9 +146,6 @@ def main(arguments: list[str]) -> int:
         changed.ask(project)
     if project.agent == "codex" and (notice := HOSTS["codex"].notice(project)):
         say(notice)
-    if project.model:  # who never chose a model on this PC need not hear of it
-        model = f" ({project.local})" if project.local else ""
-        say(f"지금 모델: {local_model.ABOUT[project.use]}{model}. 바꾸려면 창을 닫고 바탕 화면의 AIGenEnv에서 \"{local_model.MENU}\"를 누르세요.")
     say(f"{HOSTS[project.agent].NAME}을(를) 불러오고 있습니다.")
     ended = subprocess.run([program, *command[1:], *arguments[1:]], cwd=project.repo, env=environment, check=False).returncode
     if sys.stdin.isatty():

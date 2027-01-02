@@ -12,9 +12,15 @@ import urllib.request
 
 import pc
 
-USES = {"company": "상용 AI", "pc": "내 PC의 오픈 모델", "only": "내 PC의 오픈 모델만"}
-ABOUT = {**USES, "only": f"{USES['only']} (상용 AI로 보내지 않음)"}
-MENU = "AI 모델 고르기"  # the menu's name for changing it
+USES = {"company": "상용 AI 모델", "pc": "오픈소스 모델", "only": "오픈소스 모델 전용"}
+ABOUT = {
+    "company": "상용 AI 모델 (Claude, GPT처럼 회사 서버에서 답하는 모델)",
+    "pc": "오픈소스 모델 (Ollama로 내 PC에서 답하는 모델. 상용 AI 모델로 언제든 전환)",
+    "only": "오픈소스 모델 전용 (상용 AI 모델로 보내지 않음. AI의 웹 검색도 꺼짐)",
+}
+CHANGE = '바탕 화면의 프로젝트 아이콘을 누르고 "1: 설정 바꾸기"'  # where the human changes it
+ONLY = ("오픈소스 모델 전용은 바탕 화면의 이 프로젝트 아이콘으로 열 때만 지켜집니다."
+        " 코딩 에이전트를 직접 켜거나 VS Code에서 열면 상용 AI 모델이 답할 수 있습니다.")
 NONE = "Ollama가 켜져 있지 않거나, 코딩 에이전트에 쓸 수 있는 모델이 없습니다."
 AGENTS = ("opencode", "copilot", "codex", "claude")  # Antigravity has no official way to use another model
 ADDRESS = "http://127.0.0.1:11434"
@@ -47,10 +53,10 @@ def models() -> list[str]:
 def check(model: str) -> None:
     here = models()
     if not here:
-        raise pc.SetupError(f"이 프로젝트는 내 PC의 오픈 모델({model})을 쓰는데, {NONE}\nOllama를 켜고 다시 여세요(매뉴얼 11).")
+        raise pc.SetupError(f"이 프로젝트는 오픈소스 모델({model})을 쓰는데, {NONE}\nOllama를 켜고 다시 여세요(매뉴얼 11). 다른 모델을 쓰려면 {CHANGE}를 고르세요.")
     if model not in here:
-        raise pc.SetupError(f"이 프로젝트가 쓰는 오픈 모델이 이 PC에 없습니다: {model}\n"
-                            f"받으려면 ollama pull {model} 을 실행하고, 다른 모델로 바꾸려면 바탕 화면의 AIGenEnv에서 \"{MENU}\"를 누르세요.")
+        raise pc.SetupError(f"이 프로젝트가 쓰는 오픈소스 모델이 이 PC에 없습니다: {model}\n"
+                            f"받으려면 ollama pull {model} 을 실행하고, 다른 모델로 바꾸려면 {CHANGE}를 고르세요.")
 
 
 def load(model: str) -> int:
