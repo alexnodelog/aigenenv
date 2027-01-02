@@ -62,6 +62,7 @@ uv run --no-project "$checkout/tests/pc/try_agents.py" "$folder" --elsewhere && 
 echo "::group::uninstall"; bash "$source/install/$script" --source "$source" --uninstall --yes; echo "::endgroup::"
 check "uninstall: the menu icon" test -z "$(find "$HOME/Desktop" "$HOME/.local/share/applications" -name '*AIGenEnv.*' 2>/dev/null)"
 check "uninstall: my own settings" test -z "$(grep -ls 'permissions.elsewhere\|strictAllowlist\|only-projects\|failIfUnavailable\|AIGENENV_WORKTREES' "$HOME/.codex/config.toml" "$HOME/.claude/settings.json" "$HOME/.copilot/settings.json" "$HOME/.copilot/hooks/aigenenv.json")"
+check "uninstall: the project-setup skill" test -z "$(find "$HOME/.agents" "$HOME/.gemini/config" "$HOME/.claude/plugins" "$HOME/.codex" "$HOME/.copilot" -path '*project-setup*' 2>/dev/null; grep -ls 'aigenenv@aigenenv' "$HOME/.claude/settings.json" "$HOME/.claude/plugins/installed_plugins.json" "$HOME/.codex/config.toml" "$HOME/.copilot/settings.json")"
 check "uninstall: the projects' fence settings" test -z "$(ls "$folder"/*/.claude/settings.json "$folder"/*/.codex/config.toml 2>/dev/null)"
 check "uninstall: VS Code stays" "$code" --version
 [ "$system" = linux ] || check "uninstall: gh" test ! -e /opt/aigenenv/bin/gh
